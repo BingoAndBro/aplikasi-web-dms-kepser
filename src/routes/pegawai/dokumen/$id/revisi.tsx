@@ -8,6 +8,7 @@ import { useAppToast } from '#/components/ui/AppToast'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
+import { BatalkanDokumenButton } from '#/components/dokumen/BatalkanDokumenButton'
 import { AttachmentEditor, type KelengkapanItem } from '#/components/dokumen/AttachmentEditor'
 import {
   kelengkapanSelectionFromDokumen,
@@ -693,6 +694,21 @@ function DokumenRevisiPage() {
                   <ChevronLeft size={15} />
                   Kembali
                 </Button>
+                {!isNonMaterial && (
+                  <BatalkanDokumenButton
+                    dokumenId={dok.id}
+                    judul={dok.judul}
+                    onDibatalkan={() => {
+                      // Perubahan yang belum diajukan memang ditinggalkan (sudah diingatkan di dialog).
+                      void navigate({
+                        to: '/pegawai/dokumen/$id',
+                        params: { id: dok.id },
+                        replace: true,
+                        ignoreBlocker: true,
+                      })
+                    }}
+                  />
+                )}
               </div>
             </div>
           </aside>

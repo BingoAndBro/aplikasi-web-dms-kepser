@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // PATCH /api/dokumen/$id (Pegawai):
@@ -17,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   dbSelect: vi.fn(),
   dbTransaction: vi.fn(),
   txUpdateSet: vi.fn(),
+  txUpdateWhere: vi.fn(),
+  updatedRows: { value: [{ id: 'x' }] as unknown[] },
 }))
 
 vi.mock('#/lib/auth/local-server-auth', () => ({
@@ -102,6 +106,7 @@ const updatedRow = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.updatedRows.value = [{ id: DOKUMEN_ID }]
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   mocks.getLocalServerSession.mockResolvedValue({
     user: { id: USER_ID, username: 'pegawai' },
@@ -113,7 +118,12 @@ beforeEach(() => {
     update: () => ({
       set: (values: Record<string, unknown>) => {
         mocks.txUpdateSet(values)
-        return { where: () => ({ returning: async () => [{ id: DOKUMEN_ID }] }) }
+        return {
+          where: (condition: SQL) => {
+            mocks.txUpdateWhere(condition)
+            return { returning: async () => mocks.updatedRows.value }
+          },
+        }
       },
     }),
     insert: () => ({ values: async () => undefined }),
@@ -210,5 +220,21 @@ describe('PATCH /api/dokumen/$id — nominal follows the SUBMIT rule (D-2)', () 
 
     expect(response.status).toBe(400)
     expect(mocks.dbTransaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /api/dokumen/$id — dokumen berpindah status saat disimpan', () => {
+  it.each([
+    ['material', materialRevisionRow(), { nominalRealisasi: 1000 }, ['NEED_REVISION', 'USER']],
+    ['non-material', nonMaterialRow(), { namaDokumen: 'Nama baru' }, ['TERSIMPAN']],
+  ])('%s: bersyarat pada status lama dan menjawab 409', async (_label, row, body, params) => {
+    queueSelectResults([row])
+    mocks.updatedRows.value = []
+
+    const response = await patch(body)
+
+    expect(response.status).toBe(409)
+    expect(new PgDialect().sqlToQuery(mocks.txUpdateWhere.mock.calls[0][0] as SQL).params)
+      .toEqual([DOKUMEN_ID, ...params])
   })
 })

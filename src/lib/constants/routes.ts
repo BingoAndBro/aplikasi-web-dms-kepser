@@ -76,6 +76,10 @@ export const GOOGLE_DRIVE_API = {
   COBA_LAGI_PENGHAPUSAN: '/api/admin/google-drive/coba-lagi-penghapusan',
 } as const
 
+export const DOKUMEN_API = {
+  batalkan: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/batalkan`,
+} as const
+
 export const TAUTAN_API = {
   cobaLagi: (id: string) => `/api/laporan/tautan/${encodeURIComponent(id)}/coba-lagi`,
 } as const

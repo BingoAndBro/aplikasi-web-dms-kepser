@@ -467,7 +467,7 @@ function WorkflowPanel({
         <div>
           <p className="text-[9px] font-black uppercase tracking-[0.16em] text-zinc-500">Status Saat Ini</p>
           <div className="mt-1.5 flex items-center gap-2">
-            <span className={cn('size-2.5 rounded-full', statusTone === 'success' ? 'bg-emerald-500' : 'bg-brand-solid')} />
+            <span className={cn('size-2.5 rounded-full', statusTone === 'success' ? 'bg-emerald-500' : statusTone === 'neutral' ? 'bg-zinc-400' : 'bg-brand-solid')} />
             <StatusBadge status={status} className="border-0 bg-transparent px-0 text-sm font-bold text-zinc-950 shadow-none hover:bg-transparent" />
           </div>
         </div>
@@ -478,7 +478,8 @@ function WorkflowPanel({
           </p>
         </div>
 
-        <div className="border-y border-dashed border-brand-border py-3.5">
+        {/* Dokumen yang dibatalkan sudah keluar dari alur, jadi langkahnya tidak ditampilkan. */}
+        <div className={cn('border-y border-dashed border-brand-border py-3.5', status === 'DIBATALKAN' && 'hidden')}>
           <div className="flex items-center gap-0">
             {workflowSteps.map((step, i) => {
               const isCurrent = step.key === status
@@ -527,7 +528,8 @@ function WorkflowPanel({
   )
 }
 
-function getStatusTone(status: string): 'success' | 'attention' {
+function getStatusTone(status: string): 'success' | 'neutral' | 'attention' {
+  if (status === 'DIBATALKAN') return 'neutral'
   return status === 'COMPLETED' || status === 'TERSIMPAN' ? 'success' : 'attention'
 }
 
@@ -549,6 +551,9 @@ function getStatusDescription(status: string, isNonMaterial: boolean): string {
   }
   if (status === 'COMPLETED') {
     return 'Dokumen selesai disetujui.'
+  }
+  if (status === 'DIBATALKAN') {
+    return 'Dokumen dibatalkan oleh pengaju. Alasannya tercatat di tab Riwayat.'
   }
   return 'Dokumen sedang dipantau dalam alur workflow.'
 }

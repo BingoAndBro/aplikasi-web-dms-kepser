@@ -55,7 +55,10 @@ describe('Phase 15L.2 Revisi Dokumen parity source guard', () => {
     expect(source).toContain('border-brand-border bg-bg-surface text-sm font-bold text-zinc-950')
     expect(source).toContain('setSubmitRequestSignal(current => current + 1)')
     expect(source).toContain('setCancelRequestSignal(current => current + 1)')
-    expect(source).not.toContain('Batal')
+    // Tombol batal generik tetap dilarang; "Batalkan Dokumen" adalah aksi tersendiri.
+    expect(source).not.toMatch(/>\s*Batal\s*</)
+    expect(source).not.toContain("cancelLabel=\"Batal\"")
+    expect(source).toContain('{!isNonMaterial && (\n                  <BatalkanDokumenButton')
   })
 
   it('preserves Revisi endpoint sequence and payload shape', () => {

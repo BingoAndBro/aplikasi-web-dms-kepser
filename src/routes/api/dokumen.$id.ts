@@ -2,7 +2,7 @@ import { lstat, realpath, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { createFileRoute } from '@tanstack/react-router'
 import { requireSameOrigin } from '#/lib/security/same-origin'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { berkasArsip, berkasArsipItem } from '#/db/schema/arsip'
 import { auditLog } from '#/db/schema/audit'
@@ -45,6 +45,10 @@ import {
 } from '#/lib/storage/local-attachment-replacement'
 import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
+import {
+  DokumenTransitionConflictError,
+  dokumenTransitionConflictResponse,
+} from '#/lib/dokumen/transition-conflict'
 import { cleanupUnreferencedReplacedLocalAttachments } from '#/lib/storage/local-attachment-reference-cleanup'
 
 function isUuid(value: string): boolean {
@@ -593,11 +597,19 @@ export const Route = createFileRoute('/api/dokumen/$id')({
             const updatedRows = await tx
               .update(dokumenTransaksi)
               .set(updatePayload)
-              .where(eq(dokumenTransaksi.id, params.id))
+              // Bersyarat pada status yang tadi lolos cek: dokumen yang baru saja
+              // diajukan ulang, dibatalkan, atau dibersihkan tidak boleh berubah lagi.
+              .where(and(
+                eq(dokumenTransaksi.id, params.id),
+                eq(dokumenTransaksi.status, dok.status),
+                isNonMaterial
+                  ? isNull(dokumenTransaksi.lampiranDibersihkanAt)
+                  : eq(dokumenTransaksi.revisionTarget, 'USER'),
+              ))
               .returning({ id: dokumenTransaksi.id })
 
             if (updatedRows.length === 0) {
-              throw new Error('DOCUMENT_UPDATE_NOT_FOUND')
+              throw new DokumenTransitionConflictError()
             }
 
             if (isNonMaterial) {
@@ -610,7 +622,8 @@ export const Route = createFileRoute('/api/dokumen/$id')({
             }
           })
         } catch (err) {
-          console.error('[API/dokumen/:id] PATCH local update error:', err)
+          const isConflict = err instanceof DokumenTransitionConflictError
+          if (!isConflict) console.error('[API/dokumen/:id] PATCH local update error:', err)
           const rollbackOk = await rollbackMovedAttachmentsForDbFailure(movedAttachments)
           if (!rollbackOk) {
             return Response.json({
@@ -620,6 +633,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
             }, { status: 500 })
           }
 
+          if (isConflict) return dokumenTransitionConflictResponse()
           return Response.json({ error: 'Gagal memperbarui dokumen' }, { status: 500 })
         }
 

@@ -60,7 +60,7 @@ Aturan:
 - **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan Ketua Tim tanpa persetujuan,
   langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
-- `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur. `DIBATALKAN` bersifat final.
+- `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: dokumen, lampiran, dan riwayat tetap ada.
 - Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).
 - **Non-material** (tanpa nominal): langsung `TERSIMPAN` oleh handler submit, tanpa PPK/PPSPM.
@@ -151,7 +151,7 @@ memaksa logout seperti simpan tema/identitas.
 | Ekspor ZIP | 500 dokumen | `src/lib/export/document-zip.ts` |
 | Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
-| Catatan penolakan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
+| Catatan penolakan, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
 | Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
 

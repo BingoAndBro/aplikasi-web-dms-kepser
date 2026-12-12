@@ -156,6 +156,7 @@ import { Route as ApiKasubagBerkasOpenRouteImport } from './routes/api/kasubag/b
 import { Route as ApiKasubagBerkasIdRouteImport } from './routes/api/kasubag/berkas/$id'
 import { Route as ApiDokumenIdSubmitRouteImport } from './routes/api/dokumen.$id.submit'
 import { Route as ApiDokumenIdLogRouteImport } from './routes/api/dokumen.$id.log'
+import { Route as ApiDokumenIdBatalkanRouteImport } from './routes/api/dokumen.$id.batalkan'
 import { Route as ApiAdminGoogleDriveMulaiHubungRouteImport } from './routes/api/admin/google-drive/mulai-hubung'
 import { Route as ApiAdminGoogleDriveHubungkanRouteImport } from './routes/api/admin/google-drive/hubungkan'
 import { Route as ApiAdminGoogleDriveCobaLagiPenghapusanRouteImport } from './routes/api/admin/google-drive/coba-lagi-penghapusan'
@@ -940,6 +941,11 @@ const ApiDokumenIdLogRoute = ApiDokumenIdLogRouteImport.update({
   path: '/log',
   getParentRoute: () => ApiDokumenIdRoute,
 } as any)
+const ApiDokumenIdBatalkanRoute = ApiDokumenIdBatalkanRouteImport.update({
+  id: '/batalkan',
+  path: '/batalkan',
+  getParentRoute: () => ApiDokumenIdRoute,
+} as any)
 const ApiAdminGoogleDriveMulaiHubungRoute =
   ApiAdminGoogleDriveMulaiHubungRouteImport.update({
     id: '/api/admin/google-drive/mulai-hubung',
@@ -1256,6 +1262,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
+  '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
@@ -1430,6 +1437,7 @@ export interface FileRoutesByTo {
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
+  '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
@@ -1613,6 +1621,7 @@ export interface FileRoutesById {
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
+  '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
@@ -1797,6 +1806,7 @@ export interface FileRouteTypes {
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
+    | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
     | '/api/kasubag/berkas/$id'
@@ -1971,6 +1981,7 @@ export interface FileRouteTypes {
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
+    | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
     | '/api/kasubag/berkas/$id'
@@ -2153,6 +2164,7 @@ export interface FileRouteTypes {
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
+    | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
     | '/api/kasubag/berkas/$id'
@@ -3330,6 +3342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDokumenIdLogRouteImport
       parentRoute: typeof ApiDokumenIdRoute
     }
+    '/api/dokumen/$id/batalkan': {
+      id: '/api/dokumen/$id/batalkan'
+      path: '/batalkan'
+      fullPath: '/api/dokumen/$id/batalkan'
+      preLoaderRoute: typeof ApiDokumenIdBatalkanRouteImport
+      parentRoute: typeof ApiDokumenIdRoute
+    }
     '/api/admin/google-drive/mulai-hubung': {
       id: '/api/admin/google-drive/mulai-hubung'
       path: '/api/admin/google-drive/mulai-hubung'
@@ -3853,6 +3872,7 @@ const ApiPembersihanDokumenRouteWithChildren =
   )
 
 interface ApiDokumenIdRouteChildren {
+  ApiDokumenIdBatalkanRoute: typeof ApiDokumenIdBatalkanRoute
   ApiDokumenIdLogRoute: typeof ApiDokumenIdLogRoute
   ApiDokumenIdSubmitRoute: typeof ApiDokumenIdSubmitRoute
   ApiDokumenIdDownloadLampiranIndexRoute: typeof ApiDokumenIdDownloadLampiranIndexRoute
@@ -3860,6 +3880,7 @@ interface ApiDokumenIdRouteChildren {
 }
 
 const ApiDokumenIdRouteChildren: ApiDokumenIdRouteChildren = {
+  ApiDokumenIdBatalkanRoute: ApiDokumenIdBatalkanRoute,
   ApiDokumenIdLogRoute: ApiDokumenIdLogRoute,
   ApiDokumenIdSubmitRoute: ApiDokumenIdSubmitRoute,
   ApiDokumenIdDownloadLampiranIndexRoute:

@@ -9,8 +9,8 @@ dimulai setelah bagian sebelumnya di-commit, supaya perubahan tidak bercampur.
 | # | Bagian | Bergantung pada | Status |
 |---|---|---|---|
 | 1 | Fondasi: migrasi `0025`, status/aksi/jalur, FSM, helper non-material | — | selesai (`90324b6`) |
-| 2 | Hak baca `DIBATALKAN` dan jalur `KETUA_TIM` | 1 | selesai, menunggu commit |
-| 3 | Batalkan Dokumen: rute, dialog, filter | 1, 2 | belum |
+| 2 | Hak baca `DIBATALKAN` dan jalur `KETUA_TIM` | 1 | selesai (`a46f04a`) |
+| 3 | Batalkan Dokumen: rute, dialog, filter | 1, 2 | selesai, menunggu commit |
 | 4 | Penambahan Dokumen Ketua Tim: skema, layanan, rute, form, menu | 1 | belum |
 | 5 | Kembalikan: layanan, tiga rute, penguncian klasifikasi, salinan Drive | 1, 4 | belum |
 | 6 | Revisi dan kirim ulang jalur `KETUA_TIM` | 4, 5 | belum |
