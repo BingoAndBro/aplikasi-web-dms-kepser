@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getLocalServerSession: vi.fn(),
   dbSelect: vi.fn(),
   dbTransaction: vi.fn(),
+  rowLock: vi.fn(),
   txInsert: vi.fn(),
   txInsertValues: vi.fn(),
   txInsertReturning: vi.fn(),
@@ -352,6 +353,21 @@ describe('workflow classification to berkas route', () => {
     expect(mocks.txUpdate).not.toHaveBeenCalled()
   })
 
+  it('mengunci baris dokumen lalu menjawab 409 tanpa menulis bila statusnya berubah setelah pemeriksaan awal', async () => {
+    queueSelectResults([dokumenRow()])
+    queueSuccessfulTransaction({ lockedStatus: 'NEED_REVISION' })
+
+    const response = await postHandler({
+      request: createPostRequest(validArchiveBody()),
+      params: { id: DOCUMENT_ID },
+    })
+
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toContain('sudah diproses oleh pengguna lain')
+    expect(mocks.rowLock).toHaveBeenCalledWith('update')
+    expect(mocks.txInsertValues).not.toHaveBeenCalled()
+  })
+
   it('keeps ADMIN-only users out of workflow archive writes', async () => {
     mocks.getLocalServerSession.mockResolvedValue(createSession(['ADMIN']))
 
@@ -506,6 +522,10 @@ function createSelectBuilder(result: unknown[]): Record<string, unknown> {
   query.leftJoin = vi.fn(() => query)
   query.where = vi.fn(() => query)
   query.limit = vi.fn(async () => result)
+  query.for = vi.fn(async (mode: string) => {
+    mocks.rowLock(mode)
+    return result
+  })
   query.then = (resolve: (value: unknown[]) => unknown, reject: (reason: unknown) => unknown) => {
     return Promise.resolve(result).then(resolve, reject)
   }
@@ -516,10 +536,12 @@ function createSelectBuilder(result: unknown[]): Record<string, unknown> {
 function queueSuccessfulTransaction(options: {
   txSelectResults?: unknown[][]
   txInsertReturningByCall?: Record<number, unknown>
+  /** Status yang terbaca saat baris dokumen dikunci di dalam transaksi. */
+  lockedStatus?: string
 } = {}) {
   mocks.dbTransaction.mockImplementation(async (operation: (tx: unknown) => Promise<unknown>) => {
     let txInsertCall = 0
-    const txSelectResults = [...(options.txSelectResults ?? [
+    const txSelectResults = [[{ status: options.lockedStatus ?? 'COMPLETED' }], ...(options.txSelectResults ?? [
       [klasifikasiRow()],
       [],
       [],

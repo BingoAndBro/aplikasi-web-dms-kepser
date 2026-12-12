@@ -45,6 +45,7 @@ let hapus: typeof import('#/lib/google-drive/hapus')
 let penghapusan: typeof import('#/lib/google-drive/penghapusan')
 let berkasService: typeof import('#/lib/archive/berkas-arsip-service')
 let pembersihan: typeof import('#/lib/dokumen/pembersihan-service')
+let kembalikan: typeof import('#/lib/dokumen/kembalikan-ketua-tim')
 let base: { fungsiId: string; kegiatanId: string; komponenId: string; userId: string; klasifikasiId: string }
 
 const NOW = new Date('2026-10-22T03:00:00.000Z')
@@ -69,6 +70,7 @@ beforeAll(async () => {
   penghapusan = await import('#/lib/google-drive/penghapusan')
   berkasService = await import('#/lib/archive/berkas-arsip-service')
   pembersihan = await import('#/lib/dokumen/pembersihan-service')
+  kembalikan = await import('#/lib/dokumen/kembalikan-ketua-tim')
 
   const komponen = await client.pool.query<{ id: string; kegiatan_id: string; fungsi_id: string }>(
     `select k.id, k.kegiatan_id, g.fungsi_id
@@ -494,6 +496,33 @@ describe('Pembersihan Dokumen (applyCleanupInTransaction)', () => {
       expect(dok.lampiranDibersihkanAt).toEqual(NOW)
       expect((await filesOf(tx, tautanId)).map((f) => [f.status, f.keteranganHapus])).toEqual([['MENGHAPUS', 'DIBERSIHKAN']])
       expect(await jobsOf(tx, tautanId)).toContainEqual({ jenis: 'HAPUS_FILE', status: 'MENUNGGU' })
+    })
+  })
+})
+
+describe('pengembalian dokumen Ketua Tim', () => {
+  it('salinan Drive DIKEMBALIKAN + HAPUS_FILE lahir di transaksi pengembalian; gagal -> tidak ada apa pun; runner menghapusnya', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await inRollback(async (tx) => {
+      const { drive, deps, dokumenId, tautanId } = await driveSiap(tx, (id) => [rencanaDokumen(id, 1)])
+      await tx.update(dokumen.dokumenTransaksi)
+        .set({ jalur: 'KETUA_TIM', status: 'COMPLETED', isNonMaterial: false, komponenId: base.komponenId })
+        .where(eq(dokumen.dokumenTransaksi.id, dokumenId))
+      const input = { dokumenId, actorUserId: base.userId, peran: 'PPK' as const, catatan: 'Nominal tidak sesuai kuitansi.' }
+
+      await inSavepointRolledBack(tx, async (sp) => {
+        await kembalikan.kembalikanDokumenKetuaTim(input, sp)
+      })
+      expect((await filesOf(tx, tautanId)).map((f) => f.status)).toEqual(['TERUNGGAH'])
+      expect((await jobsOf(tx, tautanId)).filter((j) => j.jenis === 'HAPUS_FILE')).toEqual([])
+
+      expect(await kembalikan.kembalikanDokumenKetuaTim(input, tx)).toEqual({ tautanDriveTerdampak: 1 })
+      expect((await filesOf(tx, tautanId)).map((f) => [f.status, f.keteranganHapus])).toEqual([['MENGHAPUS', 'DIKEMBALIKAN']])
+      expect(await jobsOf(tx, tautanId)).toContainEqual({ jenis: 'HAPUS_FILE', status: 'MENUNGGU' })
+
+      await runner.runDriveRunnerOnce({ now: setelahPemicu, deps })
+      expect(lampiranDi(drive)).toEqual([])
+      expect((await filesOf(tx, tautanId)).map((f) => f.status)).toEqual(['DIHAPUS'])
     })
   })
 })

@@ -19,7 +19,12 @@ import {
 } from '#/lib/archive/berkas-arsip-service'
 import { statusForBerkasServiceError } from '#/lib/archive/berkas-arsip-api'
 import { BERKAS_STATUS } from '#/lib/constants/archive-status'
+import { DOC_STATUS } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
+import {
+  DokumenTransitionConflictError,
+  dokumenTransitionConflictResponse,
+} from '#/lib/dokumen/transition-conflict'
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
@@ -100,10 +105,19 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id/archive')({
 
         const dok = dokRows[0]
         if (!dok) return Response.json({ error: 'Dokumen tidak ditemukan' }, { status: 404 })
-        if (dok.status !== 'COMPLETED') return Response.json({ error: 'Dokumen belum berstatus Selesai' }, { status: 400 })
+        if (dok.status !== DOC_STATUS.COMPLETED) return Response.json({ error: 'Dokumen belum berstatus Selesai' }, { status: 400 })
 
         try {
           await db.transaction(async (tx) => {
+            // Kunci baris dokumen dan periksa ulang: sejak pemeriksaan di atas,
+            // dokumen Ketua Tim bisa saja sudah dikembalikan oleh PPK atau PPSPM.
+            const [terkunci] = await tx
+              .select({ status: dokumenTransaksi.status })
+              .from(dokumenTransaksi)
+              .where(eq(dokumenTransaksi.id, params.id))
+              .for('update')
+            if (terkunci?.status !== DOC_STATUS.COMPLETED) throw new DokumenTransitionConflictError()
+
             const berkasRepository = createWorkflowArchiveBerkasRepository(tx, data.klasifikasi_id)
             const openBerkas = await getOrCreateOpenBerkasForKlasifikasi({
               klasifikasiId: data.klasifikasi_id,
@@ -118,6 +132,7 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id/archive')({
             }, { repository: berkasRepository })
           })
         } catch (err) {
+          if (err instanceof DokumenTransitionConflictError) return dokumenTransitionConflictResponse()
           if (err instanceof BerkasArsipServiceError) {
             return Response.json(
               { error: err.message },

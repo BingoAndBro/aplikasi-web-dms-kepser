@@ -84,10 +84,12 @@ import { Route as ApiSettingsGeneralRouteImport } from './routes/api/settings/ge
 import { Route as ApiSettingsEpochRouteImport } from './routes/api/settings/epoch'
 import { Route as ApiPpspmSelesaiRouteImport } from './routes/api/ppspm/selesai'
 import { Route as ApiPpspmInboxRouteImport } from './routes/api/ppspm/inbox'
+import { Route as ApiPpspmDokumenKetuaTimRouteImport } from './routes/api/ppspm/dokumen-ketua-tim'
 import { Route as ApiPpspmDitolakRouteImport } from './routes/api/ppspm/ditolak'
 import { Route as ApiPpkTervalidasiRouteImport } from './routes/api/ppk/tervalidasi'
 import { Route as ApiPpkRevisiRouteImport } from './routes/api/ppk/revisi'
 import { Route as ApiPpkInboxRouteImport } from './routes/api/ppk/inbox'
+import { Route as ApiPpkDokumenKetuaTimRouteImport } from './routes/api/ppk/dokumen-ketua-tim'
 import { Route as ApiPpkDitolakRouteImport } from './routes/api/ppk/ditolak'
 import { Route as ApiPembersihanDokumenBersihkanRouteImport } from './routes/api/pembersihan-dokumen.bersihkan'
 import { Route as ApiPegawaiRevisiRouteImport } from './routes/api/pegawai/revisi'
@@ -165,11 +167,14 @@ import { Route as ApiAdminGoogleDriveCobaLagiPenghapusanRouteImport } from './ro
 import { Route as LampiranTautanIdDokumenIdRefSigRouteImport } from './routes/lampiran.$tautanId.$dokumenId.$ref.$sig'
 import { Route as ApiUsersMeIsKetuaTimKegiatanIdRouteImport } from './routes/api/users/me/is-ketua-tim/$kegiatanId'
 import { Route as ApiPpspmDokumenIdRejectRouteImport } from './routes/api/ppspm/dokumen/$id/reject'
+import { Route as ApiPpspmDokumenIdKembalikanKetuaTimRouteImport } from './routes/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
 import { Route as ApiPpspmDokumenIdApproveRouteImport } from './routes/api/ppspm/dokumen/$id/approve'
 import { Route as ApiPpkDokumenIdRejectRouteImport } from './routes/api/ppk/dokumen/$id/reject'
+import { Route as ApiPpkDokumenIdKembalikanKetuaTimRouteImport } from './routes/api/ppk/dokumen/$id/kembalikan-ketua-tim'
 import { Route as ApiPpkDokumenIdApproveRouteImport } from './routes/api/ppk/dokumen/$id/approve'
 import { Route as ApiLaporanTautanIdRevokeRouteImport } from './routes/api/laporan/tautan.$id.revoke'
 import { Route as ApiLaporanTautanIdCobaLagiRouteImport } from './routes/api/laporan/tautan.$id.coba-lagi'
+import { Route as ApiKasubagDokumenIdKembalikanKetuaTimRouteImport } from './routes/api/kasubag/dokumen.$id.kembalikan-ketua-tim'
 import { Route as ApiKasubagDokumenIdArchiveRouteImport } from './routes/api/kasubag/dokumen.$id.archive'
 import { Route as ApiKasubagBerkasIdLifecycleRouteImport } from './routes/api/kasubag/berkas/$id/lifecycle'
 import { Route as ApiKasubagBerkasIdItemsRouteImport } from './routes/api/kasubag/berkas/$id/items'
@@ -575,6 +580,11 @@ const ApiPpspmInboxRoute = ApiPpspmInboxRouteImport.update({
   path: '/api/ppspm/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPpspmDokumenKetuaTimRoute = ApiPpspmDokumenKetuaTimRouteImport.update({
+  id: '/api/ppspm/dokumen-ketua-tim',
+  path: '/api/ppspm/dokumen-ketua-tim',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPpspmDitolakRoute = ApiPpspmDitolakRouteImport.update({
   id: '/api/ppspm/ditolak',
   path: '/api/ppspm/ditolak',
@@ -593,6 +603,11 @@ const ApiPpkRevisiRoute = ApiPpkRevisiRouteImport.update({
 const ApiPpkInboxRoute = ApiPpkInboxRouteImport.update({
   id: '/api/ppk/inbox',
   path: '/api/ppk/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPpkDokumenKetuaTimRoute = ApiPpkDokumenKetuaTimRouteImport.update({
+  id: '/api/ppk/dokumen-ketua-tim',
+  path: '/api/ppk/dokumen-ketua-tim',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPpkDitolakRoute = ApiPpkDitolakRouteImport.update({
@@ -995,6 +1010,12 @@ const ApiPpspmDokumenIdRejectRoute = ApiPpspmDokumenIdRejectRouteImport.update({
   path: '/reject',
   getParentRoute: () => ApiPpspmDokumenIdRoute,
 } as any)
+const ApiPpspmDokumenIdKembalikanKetuaTimRoute =
+  ApiPpspmDokumenIdKembalikanKetuaTimRouteImport.update({
+    id: '/kembalikan-ketua-tim',
+    path: '/kembalikan-ketua-tim',
+    getParentRoute: () => ApiPpspmDokumenIdRoute,
+  } as any)
 const ApiPpspmDokumenIdApproveRoute =
   ApiPpspmDokumenIdApproveRouteImport.update({
     id: '/approve',
@@ -1006,6 +1027,12 @@ const ApiPpkDokumenIdRejectRoute = ApiPpkDokumenIdRejectRouteImport.update({
   path: '/reject',
   getParentRoute: () => ApiPpkDokumenIdRoute,
 } as any)
+const ApiPpkDokumenIdKembalikanKetuaTimRoute =
+  ApiPpkDokumenIdKembalikanKetuaTimRouteImport.update({
+    id: '/kembalikan-ketua-tim',
+    path: '/kembalikan-ketua-tim',
+    getParentRoute: () => ApiPpkDokumenIdRoute,
+  } as any)
 const ApiPpkDokumenIdApproveRoute = ApiPpkDokumenIdApproveRouteImport.update({
   id: '/approve',
   path: '/approve',
@@ -1022,6 +1049,12 @@ const ApiLaporanTautanIdCobaLagiRoute =
     id: '/$id/coba-lagi',
     path: '/$id/coba-lagi',
     getParentRoute: () => ApiLaporanTautanRoute,
+  } as any)
+const ApiKasubagDokumenIdKembalikanKetuaTimRoute =
+  ApiKasubagDokumenIdKembalikanKetuaTimRouteImport.update({
+    id: '/kembalikan-ketua-tim',
+    path: '/kembalikan-ketua-tim',
+    getParentRoute: () => ApiKasubagDokumenIdRoute,
   } as any)
 const ApiKasubagDokumenIdArchiveRoute =
   ApiKasubagDokumenIdArchiveRouteImport.update({
@@ -1248,10 +1281,12 @@ export interface FileRoutesByFullPath {
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
+  '/api/ppk/dokumen-ketua-tim': typeof ApiPpkDokumenKetuaTimRoute
   '/api/ppk/inbox': typeof ApiPpkInboxRoute
   '/api/ppk/revisi': typeof ApiPpkRevisiRoute
   '/api/ppk/tervalidasi': typeof ApiPpkTervalidasiRoute
   '/api/ppspm/ditolak': typeof ApiPpspmDitolakRoute
+  '/api/ppspm/dokumen-ketua-tim': typeof ApiPpspmDokumenKetuaTimRoute
   '/api/ppspm/inbox': typeof ApiPpspmInboxRoute
   '/api/ppspm/selesai': typeof ApiPpspmSelesaiRoute
   '/api/settings/epoch': typeof ApiSettingsEpochRoute
@@ -1320,11 +1355,14 @@ export interface FileRoutesByFullPath {
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
+  '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
   '/api/laporan/tautan/$id/revoke': typeof ApiLaporanTautanIdRevokeRoute
   '/api/ppk/dokumen/$id/approve': typeof ApiPpkDokumenIdApproveRoute
+  '/api/ppk/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpkDokumenIdKembalikanKetuaTimRoute
   '/api/ppk/dokumen/$id/reject': typeof ApiPpkDokumenIdRejectRoute
   '/api/ppspm/dokumen/$id/approve': typeof ApiPpspmDokumenIdApproveRoute
+  '/api/ppspm/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpspmDokumenIdKembalikanKetuaTimRoute
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
@@ -1427,10 +1465,12 @@ export interface FileRoutesByTo {
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
+  '/api/ppk/dokumen-ketua-tim': typeof ApiPpkDokumenKetuaTimRoute
   '/api/ppk/inbox': typeof ApiPpkInboxRoute
   '/api/ppk/revisi': typeof ApiPpkRevisiRoute
   '/api/ppk/tervalidasi': typeof ApiPpkTervalidasiRoute
   '/api/ppspm/ditolak': typeof ApiPpspmDitolakRoute
+  '/api/ppspm/dokumen-ketua-tim': typeof ApiPpspmDokumenKetuaTimRoute
   '/api/ppspm/inbox': typeof ApiPpspmInboxRoute
   '/api/ppspm/selesai': typeof ApiPpspmSelesaiRoute
   '/api/settings/epoch': typeof ApiSettingsEpochRoute
@@ -1497,11 +1537,14 @@ export interface FileRoutesByTo {
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
+  '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
   '/api/laporan/tautan/$id/revoke': typeof ApiLaporanTautanIdRevokeRoute
   '/api/ppk/dokumen/$id/approve': typeof ApiPpkDokumenIdApproveRoute
+  '/api/ppk/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpkDokumenIdKembalikanKetuaTimRoute
   '/api/ppk/dokumen/$id/reject': typeof ApiPpkDokumenIdRejectRoute
   '/api/ppspm/dokumen/$id/approve': typeof ApiPpspmDokumenIdApproveRoute
+  '/api/ppspm/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpspmDokumenIdKembalikanKetuaTimRoute
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
@@ -1611,10 +1654,12 @@ export interface FileRoutesById {
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
+  '/api/ppk/dokumen-ketua-tim': typeof ApiPpkDokumenKetuaTimRoute
   '/api/ppk/inbox': typeof ApiPpkInboxRoute
   '/api/ppk/revisi': typeof ApiPpkRevisiRoute
   '/api/ppk/tervalidasi': typeof ApiPpkTervalidasiRoute
   '/api/ppspm/ditolak': typeof ApiPpspmDitolakRoute
+  '/api/ppspm/dokumen-ketua-tim': typeof ApiPpspmDokumenKetuaTimRoute
   '/api/ppspm/inbox': typeof ApiPpspmInboxRoute
   '/api/ppspm/selesai': typeof ApiPpspmSelesaiRoute
   '/api/settings/epoch': typeof ApiSettingsEpochRoute
@@ -1683,11 +1728,14 @@ export interface FileRoutesById {
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
+  '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
   '/api/laporan/tautan/$id/revoke': typeof ApiLaporanTautanIdRevokeRoute
   '/api/ppk/dokumen/$id/approve': typeof ApiPpkDokumenIdApproveRoute
+  '/api/ppk/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpkDokumenIdKembalikanKetuaTimRoute
   '/api/ppk/dokumen/$id/reject': typeof ApiPpkDokumenIdRejectRoute
   '/api/ppspm/dokumen/$id/approve': typeof ApiPpspmDokumenIdApproveRoute
+  '/api/ppspm/dokumen/$id/kembalikan-ketua-tim': typeof ApiPpspmDokumenIdKembalikanKetuaTimRoute
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
@@ -1798,10 +1846,12 @@ export interface FileRouteTypes {
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
+    | '/api/ppk/dokumen-ketua-tim'
     | '/api/ppk/inbox'
     | '/api/ppk/revisi'
     | '/api/ppk/tervalidasi'
     | '/api/ppspm/ditolak'
+    | '/api/ppspm/dokumen-ketua-tim'
     | '/api/ppspm/inbox'
     | '/api/ppspm/selesai'
     | '/api/settings/epoch'
@@ -1870,11 +1920,14 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
     | '/api/kasubag/dokumen/$id/archive'
+    | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
     | '/api/laporan/tautan/$id/revoke'
     | '/api/ppk/dokumen/$id/approve'
+    | '/api/ppk/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppk/dokumen/$id/reject'
     | '/api/ppspm/dokumen/$id/approve'
+    | '/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
@@ -1977,10 +2030,12 @@ export interface FileRouteTypes {
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
+    | '/api/ppk/dokumen-ketua-tim'
     | '/api/ppk/inbox'
     | '/api/ppk/revisi'
     | '/api/ppk/tervalidasi'
     | '/api/ppspm/ditolak'
+    | '/api/ppspm/dokumen-ketua-tim'
     | '/api/ppspm/inbox'
     | '/api/ppspm/selesai'
     | '/api/settings/epoch'
@@ -2047,11 +2102,14 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
     | '/api/kasubag/dokumen/$id/archive'
+    | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
     | '/api/laporan/tautan/$id/revoke'
     | '/api/ppk/dokumen/$id/approve'
+    | '/api/ppk/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppk/dokumen/$id/reject'
     | '/api/ppspm/dokumen/$id/approve'
+    | '/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
@@ -2160,10 +2218,12 @@ export interface FileRouteTypes {
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
+    | '/api/ppk/dokumen-ketua-tim'
     | '/api/ppk/inbox'
     | '/api/ppk/revisi'
     | '/api/ppk/tervalidasi'
     | '/api/ppspm/ditolak'
+    | '/api/ppspm/dokumen-ketua-tim'
     | '/api/ppspm/inbox'
     | '/api/ppspm/selesai'
     | '/api/settings/epoch'
@@ -2232,11 +2292,14 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
     | '/api/kasubag/dokumen/$id/archive'
+    | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
     | '/api/laporan/tautan/$id/revoke'
     | '/api/ppk/dokumen/$id/approve'
+    | '/api/ppk/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppk/dokumen/$id/reject'
     | '/api/ppspm/dokumen/$id/approve'
+    | '/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
@@ -2300,10 +2363,12 @@ export interface RootRouteChildren {
   ApiPegawaiPenambahanDokumenRoute: typeof ApiPegawaiPenambahanDokumenRoute
   ApiPegawaiRevisiRoute: typeof ApiPegawaiRevisiRoute
   ApiPpkDitolakRoute: typeof ApiPpkDitolakRoute
+  ApiPpkDokumenKetuaTimRoute: typeof ApiPpkDokumenKetuaTimRoute
   ApiPpkInboxRoute: typeof ApiPpkInboxRoute
   ApiPpkRevisiRoute: typeof ApiPpkRevisiRoute
   ApiPpkTervalidasiRoute: typeof ApiPpkTervalidasiRoute
   ApiPpspmDitolakRoute: typeof ApiPpspmDitolakRoute
+  ApiPpspmDokumenKetuaTimRoute: typeof ApiPpspmDokumenKetuaTimRoute
   ApiPpspmInboxRoute: typeof ApiPpspmInboxRoute
   ApiPpspmSelesaiRoute: typeof ApiPpspmSelesaiRoute
   ApiSettingsEpochRoute: typeof ApiSettingsEpochRoute
@@ -2865,6 +2930,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPpspmInboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ppspm/dokumen-ketua-tim': {
+      id: '/api/ppspm/dokumen-ketua-tim'
+      path: '/api/ppspm/dokumen-ketua-tim'
+      fullPath: '/api/ppspm/dokumen-ketua-tim'
+      preLoaderRoute: typeof ApiPpspmDokumenKetuaTimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ppspm/ditolak': {
       id: '/api/ppspm/ditolak'
       path: '/api/ppspm/ditolak'
@@ -2891,6 +2963,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ppk/inbox'
       fullPath: '/api/ppk/inbox'
       preLoaderRoute: typeof ApiPpkInboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ppk/dokumen-ketua-tim': {
+      id: '/api/ppk/dokumen-ketua-tim'
+      path: '/api/ppk/dokumen-ketua-tim'
+      fullPath: '/api/ppk/dokumen-ketua-tim'
+      preLoaderRoute: typeof ApiPpkDokumenKetuaTimRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ppk/ditolak': {
@@ -3432,6 +3511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPpspmDokumenIdRejectRouteImport
       parentRoute: typeof ApiPpspmDokumenIdRoute
     }
+    '/api/ppspm/dokumen/$id/kembalikan-ketua-tim': {
+      id: '/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
+      path: '/kembalikan-ketua-tim'
+      fullPath: '/api/ppspm/dokumen/$id/kembalikan-ketua-tim'
+      preLoaderRoute: typeof ApiPpspmDokumenIdKembalikanKetuaTimRouteImport
+      parentRoute: typeof ApiPpspmDokumenIdRoute
+    }
     '/api/ppspm/dokumen/$id/approve': {
       id: '/api/ppspm/dokumen/$id/approve'
       path: '/approve'
@@ -3444,6 +3530,13 @@ declare module '@tanstack/react-router' {
       path: '/reject'
       fullPath: '/api/ppk/dokumen/$id/reject'
       preLoaderRoute: typeof ApiPpkDokumenIdRejectRouteImport
+      parentRoute: typeof ApiPpkDokumenIdRoute
+    }
+    '/api/ppk/dokumen/$id/kembalikan-ketua-tim': {
+      id: '/api/ppk/dokumen/$id/kembalikan-ketua-tim'
+      path: '/kembalikan-ketua-tim'
+      fullPath: '/api/ppk/dokumen/$id/kembalikan-ketua-tim'
+      preLoaderRoute: typeof ApiPpkDokumenIdKembalikanKetuaTimRouteImport
       parentRoute: typeof ApiPpkDokumenIdRoute
     }
     '/api/ppk/dokumen/$id/approve': {
@@ -3466,6 +3559,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/laporan/tautan/$id/coba-lagi'
       preLoaderRoute: typeof ApiLaporanTautanIdCobaLagiRouteImport
       parentRoute: typeof ApiLaporanTautanRoute
+    }
+    '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': {
+      id: '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
+      path: '/kembalikan-ketua-tim'
+      fullPath: '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
+      preLoaderRoute: typeof ApiKasubagDokumenIdKembalikanKetuaTimRouteImport
+      parentRoute: typeof ApiKasubagDokumenIdRoute
     }
     '/api/kasubag/dokumen/$id/archive': {
       id: '/api/kasubag/dokumen/$id/archive'
@@ -4066,10 +4166,13 @@ const ApiKasubagBerkasIdRouteWithChildren =
 
 interface ApiKasubagDokumenIdRouteChildren {
   ApiKasubagDokumenIdArchiveRoute: typeof ApiKasubagDokumenIdArchiveRoute
+  ApiKasubagDokumenIdKembalikanKetuaTimRoute: typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
 }
 
 const ApiKasubagDokumenIdRouteChildren: ApiKasubagDokumenIdRouteChildren = {
   ApiKasubagDokumenIdArchiveRoute: ApiKasubagDokumenIdArchiveRoute,
+  ApiKasubagDokumenIdKembalikanKetuaTimRoute:
+    ApiKasubagDokumenIdKembalikanKetuaTimRoute,
 }
 
 const ApiKasubagDokumenIdRouteWithChildren =
@@ -4113,6 +4216,7 @@ const ApiLaporanManualArsipIdRouteWithChildren =
 
 interface ApiPpkDokumenIdRouteChildren {
   ApiPpkDokumenIdApproveRoute: typeof ApiPpkDokumenIdApproveRoute
+  ApiPpkDokumenIdKembalikanKetuaTimRoute: typeof ApiPpkDokumenIdKembalikanKetuaTimRoute
   ApiPpkDokumenIdRejectRoute: typeof ApiPpkDokumenIdRejectRoute
   ApiPpkDokumenIdDownloadLampiranIndexRoute: typeof ApiPpkDokumenIdDownloadLampiranIndexRoute
   ApiPpkDokumenIdPreviewLampiranIndexRoute: typeof ApiPpkDokumenIdPreviewLampiranIndexRoute
@@ -4120,6 +4224,8 @@ interface ApiPpkDokumenIdRouteChildren {
 
 const ApiPpkDokumenIdRouteChildren: ApiPpkDokumenIdRouteChildren = {
   ApiPpkDokumenIdApproveRoute: ApiPpkDokumenIdApproveRoute,
+  ApiPpkDokumenIdKembalikanKetuaTimRoute:
+    ApiPpkDokumenIdKembalikanKetuaTimRoute,
   ApiPpkDokumenIdRejectRoute: ApiPpkDokumenIdRejectRoute,
   ApiPpkDokumenIdDownloadLampiranIndexRoute:
     ApiPpkDokumenIdDownloadLampiranIndexRoute,
@@ -4133,6 +4239,7 @@ const ApiPpkDokumenIdRouteWithChildren = ApiPpkDokumenIdRoute._addFileChildren(
 
 interface ApiPpspmDokumenIdRouteChildren {
   ApiPpspmDokumenIdApproveRoute: typeof ApiPpspmDokumenIdApproveRoute
+  ApiPpspmDokumenIdKembalikanKetuaTimRoute: typeof ApiPpspmDokumenIdKembalikanKetuaTimRoute
   ApiPpspmDokumenIdRejectRoute: typeof ApiPpspmDokumenIdRejectRoute
   ApiPpspmDokumenIdDownloadLampiranIndexRoute: typeof ApiPpspmDokumenIdDownloadLampiranIndexRoute
   ApiPpspmDokumenIdPreviewLampiranIndexRoute: typeof ApiPpspmDokumenIdPreviewLampiranIndexRoute
@@ -4140,6 +4247,8 @@ interface ApiPpspmDokumenIdRouteChildren {
 
 const ApiPpspmDokumenIdRouteChildren: ApiPpspmDokumenIdRouteChildren = {
   ApiPpspmDokumenIdApproveRoute: ApiPpspmDokumenIdApproveRoute,
+  ApiPpspmDokumenIdKembalikanKetuaTimRoute:
+    ApiPpspmDokumenIdKembalikanKetuaTimRoute,
   ApiPpspmDokumenIdRejectRoute: ApiPpspmDokumenIdRejectRoute,
   ApiPpspmDokumenIdDownloadLampiranIndexRoute:
     ApiPpspmDokumenIdDownloadLampiranIndexRoute,
@@ -4194,10 +4303,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPegawaiPenambahanDokumenRoute: ApiPegawaiPenambahanDokumenRoute,
   ApiPegawaiRevisiRoute: ApiPegawaiRevisiRoute,
   ApiPpkDitolakRoute: ApiPpkDitolakRoute,
+  ApiPpkDokumenKetuaTimRoute: ApiPpkDokumenKetuaTimRoute,
   ApiPpkInboxRoute: ApiPpkInboxRoute,
   ApiPpkRevisiRoute: ApiPpkRevisiRoute,
   ApiPpkTervalidasiRoute: ApiPpkTervalidasiRoute,
   ApiPpspmDitolakRoute: ApiPpspmDitolakRoute,
+  ApiPpspmDokumenKetuaTimRoute: ApiPpspmDokumenKetuaTimRoute,
   ApiPpspmInboxRoute: ApiPpspmInboxRoute,
   ApiPpspmSelesaiRoute: ApiPpspmSelesaiRoute,
   ApiSettingsEpochRoute: ApiSettingsEpochRoute,

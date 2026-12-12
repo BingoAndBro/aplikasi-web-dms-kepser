@@ -109,6 +109,11 @@ export const batalkanDokumenSchema = z.object({
   alasan: z.string().trim().min(10, 'Alasan minimal 10 karakter').max(2000, 'Alasan maksimal 2000 karakter'),
 }).strict()
 
+// Pengembalian dokumen jalur KETUA_TIM oleh PPK, PPSPM, atau Kasubag
+export const kembalikanKetuaTimSchema = z.object({
+  catatan: z.string().trim().min(10, 'Catatan minimal 10 karakter').max(2000, 'Catatan maksimal 2000 karakter'),
+}).strict()
+
 // Resubmit by PPK after Ppspm rejection — optional lampiran update
 export const resubmitDokumenSchema = z.object({
   lampiranUrls: requestLampiranUrlsSchema.optional(),

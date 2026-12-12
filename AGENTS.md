@@ -62,6 +62,9 @@ Aturan:
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
   Penambahannya lewat `POST /api/pegawai/penambahan-dokumen` (`src/lib/dokumen/penambahan-ketua-tim.ts`); penugasan diperiksa
   ulang di dalam transaksi, dan file kembali ke area tertunda bila penyimpanan gagal.
+  Pengembaliannya lewat `POST /api/{ppk,ppspm,kasubag}/dokumen/$id/kembalikan-ketua-tim` (satu layanan,
+  `src/lib/dokumen/kembalikan-ketua-tim.ts`; catatan ≥ 10 karakter). Dokumen yang sudah diklasifikasikan tidak bisa
+  dikembalikan (409). Pengembalian dan klasifikasi (`archive`) mengunci baris dokumen yang sama, jadi hanya satu yang berhasil.
 - `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: dokumen, lampiran, dan riwayat tetap ada.
 - Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).
@@ -113,6 +116,7 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
    Drive + riwayat berkas commit bersama.
 3. **Pembersihan Dokumen** → `DIBERSIHKAN` + `HAPUS_FILE`.
 4. **Hapus permanen dokumen non-material `TERSIMPAN`** → `DIHAPUS_PEMILIK` + `HAPUS_FILE`.
+5. **Pengembalian dokumen Ketua Tim** → `DIKEMBALIKAN` + `HAPUS_FILE`.
 
 `HAPUS_FILE` juga menulis ulang `DAFTAR_ISI.txt`. Job hapus yang `GAGAL` tampil di ADMIN → Pengaturan → "Perlu dihapus manual
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
@@ -154,7 +158,7 @@ memaksa logout seperti simpan tema/identitas.
 | Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
 | Lampiran penambahan dokumen Ketua Tim | 1–5 file | `src/lib/schemas/penambahan-dokumen.ts` |
-| Catatan penolakan, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
+| Catatan penolakan dan pengembalian, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
 | Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
 
