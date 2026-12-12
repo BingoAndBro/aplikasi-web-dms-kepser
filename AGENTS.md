@@ -53,9 +53,15 @@ Aturan:
 
 ### Dokumen (`src/lib/constants/document-status.ts`)
 
-`DRAFT`, `IN_PPK_VALIDATION`, `IN_PPSPM_APPROVAL`, `NEED_REVISION`, `COMPLETED`, `TERSIMPAN`.
+`DRAFT`, `IN_PPK_VALIDATION`, `IN_PPSPM_APPROVAL`, `NEED_REVISION`, `COMPLETED`, `TERSIMPAN`, `DIBATALKAN`.
 
-- **Material** (punya nominal realisasi): seluruh transisi lewat `transition()` di `src/lib/fsm.ts`. Aksi: `SUBMIT`, `APPROVE`, `REJECT`, `RESUBMIT`, `RESUBMIT_PPK`, `KEMBALIKAN`.
+- **Material** (punya nominal realisasi): seluruh transisi lewat `transition()` di `src/lib/fsm.ts`. Aksi: `SUBMIT`, `APPROVE`, `REJECT`, `RESUBMIT`, `RESUBMIT_PPK`, `KEMBALIKAN`,
+  `TAMBAH_KETUA_TIM`, `KEMBALIKAN_KETUA_TIM`, `RESUBMIT_KETUA_TIM`, `BATALKAN`.
+- **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan Ketua Tim tanpa persetujuan,
+  langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
+  mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
+- `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur. `DIBATALKAN` bersifat final.
+- Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).
 - **Non-material** (tanpa nominal): langsung `TERSIMPAN` oleh handler submit, tanpa PPK/PPSPM.
 - `nominal_realisasi` khusus material dan terkunci setelah `COMPLETED`.
@@ -88,7 +94,7 @@ Modul `src/lib/google-drive/`. Spec: `docs/superpowers/specs/2026-10-22-tautan-g
 |---|---|---|
 | `google_drive_akun` | Akun Google yang dihubungkan ADMIN; refresh token terenkripsi AES-256-GCM (`DMS_DRIVE_TOKEN_KEY`), `NULL` setelah diputus | `AKTIF` (paling banyak satu) / `NONAKTIF` / `DIPUTUS`; `perlu_hubung_ulang_sejak` bila token ditolak |
 | `laporan_tautan` (kolom `drive_*`) | Folder tautan di Drive, link folder, ID `DAFTAR_ISI.txt` | `drive_status`: `MENUNGGU` → `MENGUNGGAH` → `SIAP` / `GAGAL`; setelah dicabut `MENGHAPUS` → `DIHAPUS` |
-| `laporan_tautan_drive_file` | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`) |
+| `laporan_tautan_drive_file` | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`, `DIKEMBALIKAN`) |
 | `drive_job` | Antrean `SINKRON_TAUTAN` / `HAPUS_TAUTAN` / `HAPUS_FILE` | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (tautan, jenis) |
 
 **Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
@@ -131,7 +137,7 @@ memaksa logout seperti simpan tema/identitas.
 6. **Rahasia hanya di env.** Jangan menulis atau mencetak isi `.env`, `DATABASE_URL`, hash kata sandi, token sesi, token file, token tautan, atau path fisik penyimpanan.
 7. **File tidak pernah dilayani statis.** Semua pratinjau/unduhan lewat rute API yang memeriksa ulang hak akses dan status terkini; cegah path traversal.
 8. **Perubahan skema lewat Drizzle.** Ubah `src/db/schema/**` → `pnpm db:local:generate` → baca SQL → `pnpm db:local:migrate`. Jangan `drizzle-kit push`, jangan mengedit migrasi lama.
-   Catatan: migrasi `0001`–`0024` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
+   Catatan: migrasi `0001`–`0025` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
    hanya sampai `0000`, sehingga `db:local:generate` belum bisa dipakai sampai snapshot diperbaiki. Migrasi baru ditulis
    tangan dengan pola idempoten yang sama (`IF NOT EXISTS`, blok `DO $$`).
 

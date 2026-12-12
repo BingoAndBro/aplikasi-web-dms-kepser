@@ -24,6 +24,7 @@ export const LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES = [
   'DIMUSNAHKAN',
   'DIBERSIHKAN',
   'DIHAPUS_PEMILIK',
+  'DIKEMBALIKAN',
 ] as const
 export type LaporanTautanDriveFileKeteranganHapus =
   typeof LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES[number]
@@ -74,7 +75,7 @@ export const laporanTautanDriveFile = appSchema.table(
     ),
     check(
       'laporan_tautan_drive_file_keterangan_hapus_check',
-      sql`${table.keteranganHapus} IS NULL OR ${table.keteranganHapus} in ('DICABUT', 'DIMUSNAHKAN', 'DIBERSIHKAN', 'DIHAPUS_PEMILIK')`,
+      sql`${table.keteranganHapus} IS NULL OR ${table.keteranganHapus} in ('DICABUT', 'DIMUSNAHKAN', 'DIBERSIHKAN', 'DIHAPUS_PEMILIK', 'DIKEMBALIKAN')`,
     ),
     check(
       'laporan_tautan_drive_file_sumber_kolom_check',

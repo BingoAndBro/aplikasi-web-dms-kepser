@@ -26,6 +26,7 @@ import {
   Send,
 } from 'lucide-react'
 import type { DokumenRow, LampiranUrl } from '#/lib/dokumen-helpers'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
@@ -181,8 +182,7 @@ function DokumenRevisiPage() {
       setGuardEnabled(true)
       setResubmitSuccess(null)
 
-      const nonMaterial = dokumen.is_non_material === true ||
-        (!dokumen.jenis_permintaan_id && !dokumen.kategori_permintaan_id && !dokumen.detail_permintaan_id)
+      const nonMaterial = isDokumenNonMaterial(dokumen)
       setIsNonMaterial(nonMaterial)
       setKelengkapan([])
 

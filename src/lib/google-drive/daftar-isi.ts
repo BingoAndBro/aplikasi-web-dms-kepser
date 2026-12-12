@@ -30,6 +30,7 @@ const KETERANGAN_LABEL: Partial<Record<LaporanTautanDriveFileKeteranganHapus, st
   DIMUSNAHKAN: 'telah dimusnahkan',
   DIBERSIHKAN: 'telah dibersihkan',
   DIHAPUS_PEMILIK: 'telah dihapus pemiliknya',
+  DIKEMBALIKAN: 'dikembalikan untuk diperbaiki',
 }
 
 const waktuJakarta = new Intl.DateTimeFormat('en-CA', {

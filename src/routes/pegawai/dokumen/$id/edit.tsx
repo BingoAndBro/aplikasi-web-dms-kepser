@@ -14,6 +14,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import type { DokumenRow, LampiranUrl } from '#/lib/dokumen-helpers'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import { apiMutation } from '#/lib/api-mutation'
@@ -74,8 +75,7 @@ function EditDokumenPage() {
       const dokumen = json.dokumen as DokumenRow
 
       // Check if Non-Material and TERSIMPAN
-      const isNonMaterial = dokumen.is_non_material === true ||
-        (!dokumen.jenis_permintaan_id && !dokumen.kategori_permintaan_id && !dokumen.detail_permintaan_id)
+      const isNonMaterial = isDokumenNonMaterial(dokumen)
 
       if (!isNonMaterial || dokumen.status !== 'TERSIMPAN' || dokumen.lampiran_dibersihkan_at) {
         setError(

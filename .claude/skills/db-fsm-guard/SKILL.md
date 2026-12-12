@@ -20,7 +20,7 @@ tidak ada otorisasi tingkat basis data.
 ## 1. Status Dokumen Material — hanya lewat `src/lib/fsm.ts`
 
 ```ts
-transition(currentStatus, action, actorRole, revisionTarget?) => {
+transition(currentStatus, action, actorRole, revisionTarget?, jalur = 'PENGAJUAN') => {
   success, newStatus, newCurrentStep, newRevisionTarget, stepUrutan, error?
 }
 ```
@@ -37,6 +37,12 @@ Transisi sah (lihat juga `tests/fsm.test.ts`):
 | `NEED_REVISION` (USER) | `RESUBMIT` | PEGAWAI | `IN_PPK_VALIDATION` | null |
 | `NEED_REVISION` (PPK) | `RESUBMIT_PPK` | PPK | `IN_PPSPM_APPROVAL` | null |
 | `NEED_REVISION` (PPK) | `KEMBALIKAN` | PPK | `NEED_REVISION` | `USER` |
+| `DRAFT` | `TAMBAH_KETUA_TIM` † | PEGAWAI (Ketua Tim kegiatan) | `COMPLETED` | null |
+| `COMPLETED` | `KEMBALIKAN_KETUA_TIM` † | PPK / PPSPM / KEPALA_SUB_BAGIAN_UMUM | `NEED_REVISION` | `USER` |
+| `NEED_REVISION` (USER) | `RESUBMIT_KETUA_TIM` † | PEGAWAI | `COMPLETED` | null |
+| `NEED_REVISION` (USER) | `BATALKAN` | PEGAWAI (pembuat) | `DIBATALKAN` | null |
+
+† Hanya jalur `KETUA_TIM`; kirim `dok.jalur` sebagai argumen kelima. `SUBMIT` dan `RESUBMIT` hanya jalur `PENGAJUAN`.
 
 Di luar FSM:
 - Dokumen non-material langsung `TERSIMPAN` oleh handler submit non-material, bukan oleh `transition()`.

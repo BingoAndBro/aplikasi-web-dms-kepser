@@ -7,6 +7,7 @@ import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-aut
 import { transition } from '#/lib/fsm'
 import type { StatusDokumen } from '#/lib/types/fsm'
 import { parseLampiranUrls } from '#/lib/dokumen'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { validateResubmitRequirements } from '#/lib/dokumen/resubmit-validation'
 import {
   DokumenTransitionConflictError,
@@ -92,8 +93,7 @@ export const Route = createFileRoute('/api/dokumen/$id/submit')({
           return Response.json({ error: 'Anda tidak memiliki akses' }, { status: 403 })
         }
 
-        const isNonMaterial = dok.is_non_material === true ||
-          (dok.is_non_material == null && !dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id)
+        const isNonMaterial = isDokumenNonMaterial(dok)
 
         // Only the revision path lives here; new submissions go through
         // POST /api/dokumen/submit (combined create + submit).

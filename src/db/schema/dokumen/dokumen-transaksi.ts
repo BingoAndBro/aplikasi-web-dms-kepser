@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { DokumenJalur } from '#/lib/constants/document-status'
 import { users } from '../auth/users'
 import {
   masterDetailPermintaan,
@@ -42,8 +43,11 @@ export const dokumenTransaksi = dokumenSchema.table(
       .notNull()
       .references(() => masterKegiatan.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     isKetuaTim: boolean('is_ketua_tim').notNull().default(false),
+    // PENGAJUAN (alur PPK -> PPSPM) atau KETUA_TIM (ditambahkan Ketua Tim,
+    // langsung COMPLETED). is_ketua_tim hanya menandai pengajunya.
+    jalur: text('jalur').$type<DokumenJalur>().notNull().default('PENGAJUAN'),
     // Canonical values: DRAFT, IN_PPK_VALIDATION, IN_PPSPM_APPROVAL,
-    // NEED_REVISION, COMPLETED, TERSIMPAN.
+    // NEED_REVISION, COMPLETED, TERSIMPAN, DIBATALKAN.
     status: text('status').notNull().default('DRAFT'),
     // Canonical values: PPK, PPSPM, null.
     currentStep: text('current_step'),
@@ -98,6 +102,12 @@ export const dokumenTransaksi = dokumenSchema.table(
     index('idx_dokumen_transaksi_detail_permintaan_id').on(table.detailPermintaanId),
     index('idx_dokumen_transaksi_komponen_id').on(table.komponenId),
     index('idx_dokumen_transaksi_lampiran_dibersihkan_at').on(table.lampiranDibersihkanAt),
+    index('idx_dokumen_transaksi_jalur_status').on(table.jalur, table.status),
+    check('dokumen_transaksi_jalur_check', sql`${table.jalur} in ('PENGAJUAN', 'KETUA_TIM')`),
+    check(
+      'dokumen_transaksi_jalur_ketua_tim_material_check',
+      sql`${table.jalur} <> 'KETUA_TIM' OR (${table.isNonMaterial} IS FALSE AND ${table.komponenId} IS NOT NULL)`,
+    ),
     check(
       'dokumen_nominal_realisasi_positive',
       sql`${table.nominalRealisasi} is null or ${table.nominalRealisasi} >= 0`,

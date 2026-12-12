@@ -370,4 +370,138 @@ describe('FSM transition()', () => {
     })
   })
 
+  // ═══════════════════════════════════════════════════════
+  // JALUR KETUA_TIM — ditambahkan Ketua Tim tanpa PPK/PPSPM
+  // ═══════════════════════════════════════════════════════
+
+  const jalurError = (action: string, jalur: string) =>
+    `Aksi '${action}' tidak berlaku untuk dokumen jalur '${jalur}'`
+  const TERSISA = { newCurrentStep: null, stepUrutan: null }
+
+  describe('Jalur KETUA_TIM', () => {
+    it('DRAFT + TAMBAH_KETUA_TIM → COMPLETED', () => {
+      expect(transition('DRAFT', 'TAMBAH_KETUA_TIM', 'PEGAWAI', null, 'KETUA_TIM')).toEqual({
+        success: true, newStatus: 'COMPLETED', newRevisionTarget: null, ...TERSISA,
+      })
+    })
+
+    it.each(['PPK', 'PPSPM', 'KEPALA_SUB_BAGIAN_UMUM'] as const)(
+      'COMPLETED + KEMBALIKAN_KETUA_TIM by %s → NEED_REVISION, target=USER',
+      (role) => {
+        expect(transition('COMPLETED', 'KEMBALIKAN_KETUA_TIM', role, null, 'KETUA_TIM')).toEqual({
+          success: true, newStatus: 'NEED_REVISION', newRevisionTarget: 'USER', ...TERSISA,
+        })
+      },
+    )
+
+    it('NEED_REVISION + RESUBMIT_KETUA_TIM → COMPLETED', () => {
+      expect(transition('NEED_REVISION', 'RESUBMIT_KETUA_TIM', 'PEGAWAI', 'USER', 'KETUA_TIM')).toEqual({
+        success: true, newStatus: 'COMPLETED', newRevisionTarget: null, ...TERSISA,
+      })
+    })
+
+    it.each(['PEGAWAI', 'PENANGGUNG_JAWAB_KINERJA', 'ADMIN'] as const)(
+      'KEMBALIKAN_KETUA_TIM by %s → error',
+      (role) => {
+        assertError(
+          transition('COMPLETED', 'KEMBALIKAN_KETUA_TIM', role, null, 'KETUA_TIM'),
+          actorError(role, 'KEMBALIKAN_KETUA_TIM', 'COMPLETED'),
+        )
+      },
+    )
+
+    it.each(['PPK', 'PPSPM', 'KEPALA_SUB_BAGIAN_UMUM', 'ADMIN'] as const)(
+      'TAMBAH_KETUA_TIM dan RESUBMIT_KETUA_TIM by %s → error',
+      (role) => {
+        assertError(
+          transition('DRAFT', 'TAMBAH_KETUA_TIM', role, null, 'KETUA_TIM'),
+          actorError(role, 'TAMBAH_KETUA_TIM', 'DRAFT'),
+        )
+        assertError(
+          transition('NEED_REVISION', 'RESUBMIT_KETUA_TIM', role, 'USER', 'KETUA_TIM'),
+          actorError(role, 'RESUBMIT_KETUA_TIM', 'NEED_REVISION'),
+        )
+      },
+    )
+
+    it('dokumen hasil persetujuan PPSPM tidak bisa dikembalikan lewat KEMBALIKAN_KETUA_TIM', () => {
+      assertError(
+        transition('COMPLETED', 'KEMBALIKAN_KETUA_TIM', 'PPK', null, 'PENGAJUAN'),
+        jalurError('KEMBALIKAN_KETUA_TIM', 'PENGAJUAN'),
+      )
+      // Jalur yang tidak disebut dianggap PENGAJUAN.
+      assertError(
+        transition('COMPLETED', 'KEMBALIKAN_KETUA_TIM', 'PPK'),
+        jalurError('KEMBALIKAN_KETUA_TIM', 'PENGAJUAN'),
+      )
+    })
+
+    it('aksi jalur yang satu ditolak di jalur lainnya', () => {
+      assertError(
+        transition('DRAFT', 'TAMBAH_KETUA_TIM', 'PEGAWAI', null, 'PENGAJUAN'),
+        jalurError('TAMBAH_KETUA_TIM', 'PENGAJUAN'),
+      )
+      assertError(
+        transition('NEED_REVISION', 'RESUBMIT_KETUA_TIM', 'PEGAWAI', 'USER', 'PENGAJUAN'),
+        jalurError('RESUBMIT_KETUA_TIM', 'PENGAJUAN'),
+      )
+      assertError(
+        transition('DRAFT', 'SUBMIT', 'PEGAWAI', null, 'KETUA_TIM'),
+        jalurError('SUBMIT', 'KETUA_TIM'),
+      )
+      assertError(
+        transition('NEED_REVISION', 'RESUBMIT', 'PEGAWAI', 'USER', 'KETUA_TIM'),
+        jalurError('RESUBMIT', 'KETUA_TIM'),
+      )
+    })
+
+    it('KEMBALIKAN_KETUA_TIM hanya dari COMPLETED', () => {
+      assertError(
+        transition('NEED_REVISION', 'KEMBALIKAN_KETUA_TIM', 'PPK', 'USER', 'KETUA_TIM'),
+        tableError('KEMBALIKAN_KETUA_TIM', 'NEED_REVISION'),
+      )
+    })
+  })
+
+  // ═══════════════════════════════════════════════════════
+  // BATALKAN — oleh pembuat, saat dokumen ada di tangannya
+  // ═══════════════════════════════════════════════════════
+
+  describe('BATALKAN', () => {
+    const TARGET_ERROR = "BATALKAN only valid when revisionTarget is 'USER'"
+
+    it.each(['PENGAJUAN', 'KETUA_TIM'] as const)('NEED_REVISION (USER) jalur %s → DIBATALKAN', (jalur) => {
+      expect(transition('NEED_REVISION', 'BATALKAN', 'PEGAWAI', 'USER', jalur)).toEqual({
+        success: true, newStatus: 'DIBATALKAN', newRevisionTarget: null, ...TERSISA,
+      })
+    })
+
+    it('NEED_REVISION yang masih di PPK (target PPK) → error', () => {
+      assertError(transition('NEED_REVISION', 'BATALKAN', 'PEGAWAI', 'PPK'), TARGET_ERROR)
+      assertError(transition('NEED_REVISION', 'BATALKAN', 'PEGAWAI', null), TARGET_ERROR)
+    })
+
+    it.each(['DRAFT', 'IN_PPK_VALIDATION', 'IN_PPSPM_APPROVAL', 'COMPLETED', 'TERSIMPAN', 'DIBATALKAN'] as const)(
+      'dari %s → error',
+      (status) => {
+        assertError(transition(status, 'BATALKAN', 'PEGAWAI', 'USER'), tableError('BATALKAN', status))
+      },
+    )
+
+    it.each(['PPK', 'PPSPM', 'KEPALA_SUB_BAGIAN_UMUM', 'ADMIN'] as const)('by %s → error', (role) => {
+      assertError(
+        transition('NEED_REVISION', 'BATALKAN', role, 'USER'),
+        actorError(role, 'BATALKAN', 'NEED_REVISION'),
+      )
+    })
+
+    it('DIBATALKAN bersifat final', () => {
+      assertError(transition('DIBATALKAN', 'RESUBMIT', 'PEGAWAI', 'USER'), tableError('RESUBMIT', 'DIBATALKAN'))
+      assertError(
+        transition('DIBATALKAN', 'RESUBMIT_KETUA_TIM', 'PEGAWAI', 'USER', 'KETUA_TIM'),
+        tableError('RESUBMIT_KETUA_TIM', 'DIBATALKAN'),
+      )
+    })
+  })
+
 })

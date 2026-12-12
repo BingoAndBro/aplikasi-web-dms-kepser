@@ -20,6 +20,7 @@ import {
   Info,
   Pencil,
 } from 'lucide-react'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
@@ -162,8 +163,7 @@ function DokumenDetailPage() {
     )
   }
 
-  const isNonMaterial = dok.is_non_material === true ||
-    (dok.is_non_material === undefined && !dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id)
+  const isNonMaterial = isDokumenNonMaterial(dok)
 
   const workflowSteps = isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS_MATERIAL
   const workflowIdx = isNonMaterial

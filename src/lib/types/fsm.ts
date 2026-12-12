@@ -11,6 +11,7 @@ import type {
 
 export type {
   CurrentStep,
+  DokumenJalur,
   FSMAction,
   RevisionTarget,
   StatusDokumen,

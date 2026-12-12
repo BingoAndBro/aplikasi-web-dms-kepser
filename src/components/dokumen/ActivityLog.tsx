@@ -32,6 +32,13 @@ const AKSI_CONFIG: Record<string, { label: string; icon: typeof FileText; color:
   RESUBMIT: { label: 'Diajukan ulang ke PPK', icon: Upload, color: 'text-amber-600 bg-amber-50' },
   RESUBMIT_PPK: { label: 'Diajukan ulang ke PPSPM', icon: ArrowRight, color: 'text-blue-600 bg-blue-50' },
   PPK_KEMBALIKAN: { label: 'Dikembalikan ke Pegawai', icon: XCircle, color: 'text-red-600 bg-red-50' },
+  // Dokumen yang ditambahkan Ketua Tim (tanpa PPK/PPSPM) dan pembatalan
+  TAMBAH_KETUA_TIM: { label: 'Ditambahkan Ketua Tim', icon: Upload, color: 'text-green-600 bg-green-50' },
+  PPK_KEMBALIKAN_KETUA_TIM: { label: 'Dikembalikan PPK ke Ketua Tim', icon: XCircle, color: 'text-red-600 bg-red-50' },
+  PPSPM_KEMBALIKAN_KETUA_TIM: { label: 'Dikembalikan PPSPM ke Ketua Tim', icon: XCircle, color: 'text-red-600 bg-red-50' },
+  KSBU_KEMBALIKAN_KETUA_TIM: { label: 'Dikembalikan Kepala Sub Bagian Umum ke Ketua Tim', icon: XCircle, color: 'text-red-600 bg-red-50' },
+  RESUBMIT_KETUA_TIM: { label: 'Diperbaiki dan dikirim ulang Ketua Tim', icon: Upload, color: 'text-green-600 bg-green-50' },
+  BATALKAN: { label: 'Dibatalkan pengaju', icon: XCircle, color: 'text-gray-600 bg-gray-50' },
   ARCHIVE: { label: 'Diberkaskan', icon: FileText, color: 'text-purple-600 bg-purple-50' },
   // Non-Material documents
   STORE: { label: 'Laporan kegiatan disimpan', icon: Upload, color: 'text-purple-600 bg-purple-50' },

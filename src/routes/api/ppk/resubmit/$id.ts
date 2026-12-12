@@ -32,6 +32,7 @@ import {
   type LocalAttachmentReplacementIssue,
 } from '#/lib/storage/local-attachment-replacement'
 import { cleanupUnreferencedReplacedLocalAttachments } from '#/lib/storage/local-attachment-reference-cleanup'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { validateResubmitRequirements } from '#/lib/dokumen/resubmit-validation'
 import {
   DokumenTransitionConflictError,
@@ -226,8 +227,7 @@ export const Route = createFileRoute('/api/ppk/resubmit/$id')({
           return Response.json({ error: 'Dokumen ini tidak memerlukan revisi oleh PPK' }, { status: 400 })
         }
 
-        const isNonMaterial = dok.is_non_material === true ||
-          (!dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id)
+        const isNonMaterial = isDokumenNonMaterial(dok)
 
         return Response.json({
           dokumen: {
@@ -312,8 +312,7 @@ export const Route = createFileRoute('/api/ppk/resubmit/$id')({
         }
 
         // Same Material/Non-Material reading as GET, same nominal rule as SUBMIT.
-        const isNonMaterial = dok.is_non_material === true ||
-          (!dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id)
+        const isNonMaterial = isDokumenNonMaterial(dok)
         const nominalCheck = validateNominalUpdate(isNonMaterial, body.nominalRealisasi)
         if (!nominalCheck.valid) {
           return Response.json({ error: nominalCheck.error }, { status: 400 })
@@ -456,8 +455,7 @@ export const Route = createFileRoute('/api/ppk/resubmit/$id')({
         try {
           requirements = await validateResubmitRequirements({
             dokumen: {
-              isNonMaterial: dok.is_non_material === true
-                || (!dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id),
+              isNonMaterial: isDokumenNonMaterial(dok),
               kegiatanId: dok.kegiatan_jenis_id,
               isKetuaTim: dok.is_ketua_tim,
               komponenId: dok.komponen_id,

@@ -43,6 +43,7 @@ import {
   type LocalAttachmentMovedFile,
   type LocalAttachmentReplacementIssue,
 } from '#/lib/storage/local-attachment-replacement'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cleanupUnreferencedReplacedLocalAttachments } from '#/lib/storage/local-attachment-reference-cleanup'
 
 function isUuid(value: string): boolean {
@@ -508,8 +509,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
         }
 
         // Check if Non-Material
-        const isNonMaterial = dok.is_non_material === true ||
-          (!dok.jenis_permintaan_id && !dok.kategori_permintaan_id && !dok.detail_permintaan_id)
+        const isNonMaterial = isDokumenNonMaterial(dok)
 
         // Allow edit for:
         // 1. Non-Material with TERSIMPAN status, lampiran belum dibersihkan

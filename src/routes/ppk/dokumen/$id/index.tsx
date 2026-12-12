@@ -22,6 +22,7 @@ import {
   Loader2,
   X,
 } from 'lucide-react'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
@@ -271,8 +272,7 @@ function PpkDokumenDetailIndexPage() {
     )
   }
 
-  const isNonMaterial = dokumen.is_non_material === true ||
-    (dokumen.is_non_material === undefined && !dokumen.jenis_permintaan_id && !dokumen.kategori_permintaan_id && !dokumen.detail_permintaan_id)
+  const isNonMaterial = isDokumenNonMaterial(dokumen)
   const workflowSteps = isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS
   const workflowIdx = isNonMaterial
     ? getWorkflowIndexNonMaterial(dokumen.status)

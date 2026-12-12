@@ -23,8 +23,13 @@ const MIGRATION_TAG = '0024_google_drive_tautan'
 const MIGRATION_PATH = `drizzle/${MIGRATION_TAG}.sql`
 const dialect = new PgDialect()
 
-function readMigration() {
-  return readFileSync(MIGRATION_PATH, 'utf8')
+// CHECK yang nilainya diperluas migrasi sesudah 0024: SQL yang berlaku ada di sana.
+const CHECK_DIGANTI: Record<string, string> = {
+  laporan_tautan_drive_file_keterangan_hapus_check: 'drizzle/0025_dokumen_jalur_ketua_tim.sql',
+}
+
+function readMigration(path = MIGRATION_PATH) {
+  return readFileSync(path, 'utf8')
 }
 
 /** Isi kurung CHECK (...) milik constraint bernama `name` di SQL migrasi. */
@@ -81,14 +86,13 @@ describe(`${MIGRATION_TAG} migration`, () => {
 
     expect(entry).toMatchObject({ tag: MIGRATION_TAG, version: '7', breakpoints: true })
     expect(entry!.when).toBe(previous!.when + 86_400_000)
-    expect(journal.entries.at(-1)?.idx).toBe(24)
     expect(existsSync(MIGRATION_PATH)).toBe(true)
   })
 
   it.each(VALUE_CHECKS.map(([table, name, values]) => [name, table, values] as const))(
     'CHECK %s di SQL dan di Drizzle memuat persis nilai konstanta',
     (name, table, values) => {
-      expect(quotedValues(sqlCheckBody(readMigration(), name))).toEqual([...values])
+      expect(quotedValues(sqlCheckBody(readMigration(CHECK_DIGANTI[name]), name))).toEqual([...values])
       expect(quotedValues(drizzleCheckBody(table, name))).toEqual([...values])
     },
   )

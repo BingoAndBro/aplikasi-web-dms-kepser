@@ -15,6 +15,7 @@ import {
   ChevronLeft, ChevronRight, AlertTriangle,
   CheckCircle2, FileText, History, Info, Loader2, X, Banknote,
 } from 'lucide-react'
+import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
@@ -250,8 +251,7 @@ function PpspmDokumenDetailPage() {
     )
   }
 
-  const isNonMaterial = dokumen.is_non_material === true ||
-    (dokumen.is_non_material === undefined && !dokumen.jenis_permintaan_id && !dokumen.kategori_permintaan_id && !dokumen.detail_permintaan_id)
+  const isNonMaterial = isDokumenNonMaterial(dokumen)
   const workflowSteps = isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS
   const workflowIdx = isNonMaterial
     ? getWorkflowIdxNonMaterial(dokumen.status)
