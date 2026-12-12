@@ -4,6 +4,8 @@ import { db } from '#/db/client'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import { ambilPengembalianTerakhir } from '#/lib/dokumen/daftar-ketua-tim'
 
 // ---------------------------------------------------------------------------
 // GET /api/pegawai/revisi - list NEED_REVISION where revision_target='USER'
@@ -28,6 +30,7 @@ export const Route = createFileRoute('/api/pegawai/revisi')({
               status: dokumenTransaksi.status,
               current_step: dokumenTransaksi.currentStep,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               fungsi_nama: masterFungsi.nama,
               kegiatan_nama: masterKegiatan.nama,
               tahun: dokumenTransaksi.tahun,
@@ -46,6 +49,10 @@ export const Route = createFileRoute('/api/pegawai/revisi')({
             ))
             .orderBy(desc(dokumenTransaksi.updatedAt))
 
+          const pengembalian = await ambilPengembalianTerakhir(
+            docs.filter((d) => d.jalur === DOKUMEN_JALUR.KETUA_TIM).map((d) => d.id),
+          )
+
           return Response.json({
             dokumen: docs.map((d) => ({
               id: d.id,
@@ -53,6 +60,8 @@ export const Route = createFileRoute('/api/pegawai/revisi')({
               status: d.status,
               current_step: d.current_step,
               revision_target: d.revision_target,
+              jalur: d.jalur,
+              pengembalian: pengembalian.get(d.id) ?? null,
               fungsi_nama: d.fungsi_nama ?? '\u2014',
               kegiatan_nama: d.kegiatan_nama ?? '\u2014',
               tahun: d.tahun,

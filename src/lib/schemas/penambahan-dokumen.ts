@@ -54,3 +54,13 @@ export const penambahanDokumenSchema = z.object({
 }).strict()
 
 export type PenambahanDokumenInput = z.infer<typeof penambahanDokumenSchema>
+
+/**
+ * Perbaikan dokumen jalur KETUA_TIM yang dikembalikan. Fungsi dan kegiatan terkunci:
+ * bila kegiatannya salah, dokumen dibatalkan lalu ditambahkan ulang.
+ */
+export const perbaikanDokumenKetuaTimSchema = penambahanDokumenSchema
+  .omit({ fungsiId: true, kegiatanId: true })
+  .strict()
+
+export type PerbaikanDokumenKetuaTimInput = z.infer<typeof perbaikanDokumenKetuaTimSchema>

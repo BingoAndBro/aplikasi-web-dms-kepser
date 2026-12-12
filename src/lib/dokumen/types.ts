@@ -14,6 +14,8 @@ export type DokumenRow = {
   status: string
   current_step: string | null
   revision_target: string | null
+  /** `PENGAJUAN` atau `KETUA_TIM`; tidak semua rute mengirimkannya. */
+  jalur?: string
   revision_notes: string | null
   lampiran_urls: LampiranUrl[]
   tahun: number

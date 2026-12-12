@@ -15,12 +15,17 @@ import { PageLayout } from '#/components/dashboard/PageLayout'
 import { KelengkapanChecklist } from '#/components/dokumen/KelengkapanChecklist'
 import { SummaryGroup, SummaryItem } from '#/components/dokumen/ReviewSummary'
 import { StepIndicator } from '#/components/dokumen/StepIndicator'
+import {
+  IsianDokumenKetuaTim,
+  isianKetuaTimLengkap,
+  PilihKomponenKetuaTim,
+  useKomponenKegiatan,
+  type IsianKetuaTim,
+} from '#/components/dokumen/form/IsianKetuaTim'
 import { StepFungsiTanggal } from '#/components/dokumen/form/StepFungsiTanggal'
 import { StepKegiatan } from '#/components/dokumen/form/StepKegiatan'
-import { StepKomponen } from '#/components/dokumen/form/StepKomponen'
-import { StepNamaDokumen } from '#/components/dokumen/form/StepNamaDokumen'
 import { StepperControls } from '#/components/dokumen/form/StepperControls'
-import type { KomponenRow, LampiranUrl } from '#/components/dokumen/form/dokumen-form-types'
+import type { LampiranUrl } from '#/components/dokumen/form/dokumen-form-types'
 import { PegawaiPanel } from '#/components/pegawai/PegawaiPagePrimitives'
 import { useAppToast } from '#/components/ui/AppToast'
 import { Button } from '#/components/ui/button'
@@ -33,13 +38,7 @@ import { useUnsavedChangesGuard } from '#/hooks/useUnsavedChangesGuard'
 import { apiFetch } from '#/lib/api-client'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
 import { DOKUMEN_API, ROUTES } from '#/lib/constants/routes'
-import {
-  hariIniLokal,
-  PENAMBAHAN_DOKUMEN_MAX_KETERANGAN,
-  PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN,
-  PENAMBAHAN_DOKUMEN_MAX_NOMINAL,
-  PENAMBAHAN_DOKUMEN_MIN_KETERANGAN,
-} from '#/lib/schemas/penambahan-dokumen'
+import { hariIniLokal, PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN } from '#/lib/schemas/penambahan-dokumen'
 import { requestPendingUploadCleanup } from '#/lib/storage/pending-upload-cleanup-client'
 import { collectUnreferencedPendingUploadUrls } from '#/lib/storage/pending-upload-session'
 import { formatDate } from '#/lib/utils/format'
@@ -159,14 +158,9 @@ function FormPenambahan({
   const [fungsiId, setFungsiId] = useState(satuKegiatan?.fungsi_id ?? '')
   const [kegiatanId, setKegiatanId] = useState(satuKegiatan?.id ?? '')
   const [komponenId, setKomponenId] = useState('')
-  const [komponenList, setKomponenList] = useState<KomponenRow[]>([])
-  const [memuatKomponen, setMemuatKomponen] = useState(false)
-  const [komponenGagal, setKomponenGagal] = useState(false)
-  const [muatUlangKomponen, setMuatUlangKomponen] = useState(0)
-  const [namaDokumen, setNamaDokumen] = useState('')
-  const [tanggal, setTanggal] = useState(hariIni)
-  const [nominal, setNominal] = useState(0)
-  const [keterangan, setKeterangan] = useState('')
+  const [isian, setIsian] = useState<IsianKetuaTim>({
+    namaDokumen: '', tanggal: hariIni, nominal: 0, keterangan: '',
+  })
   const [lampiranUrls, setLampiranUrls] = useState<LampiranUrl[]>([])
   const [lampiranBerubah, setLampiranBerubah] = useState(false)
   const [konfirmasi, setKonfirmasi] = useState(false)
@@ -175,29 +169,21 @@ function FormPenambahan({
 
   const kegiatanList = kegiatanDipimpin.filter((item) => item.fungsi_id === fungsiId)
   const kegiatan = kegiatanDipimpin.find((item) => item.id === kegiatanId)
-  const komponen = komponenList.find((item) => item.id === komponenId)
-  const tahun = Number(tanggal.slice(0, 4))
-  const tanggalGalat = tanggal > hariIni ? 'Tanggal tidak boleh melewati hari ini' : ''
-  const keteranganBersih = keterangan.trim()
-  const nominalTeks = nominal > 0 ? nominal.toLocaleString('id-ID') : ''
+  const komponenKegiatan = useKomponenKegiatan(kegiatanId)
+  const komponen = komponenKegiatan.list.find((item) => item.id === komponenId)
+  const namaDokumen = isian.namaDokumen.trim()
+  const keterangan = isian.keterangan.trim()
+  const nominalTeks = isian.nominal.toLocaleString('id-ID')
 
-  const informasiLengkap = Boolean(
-    kegiatan
-    && komponen
-    && namaDokumen.trim()
-    && tanggal
-    && !tanggalGalat
-    && nominal > 0
-    && keteranganBersih.length >= PENAMBAHAN_DOKUMEN_MIN_KETERANGAN,
-  )
+  const informasiLengkap = Boolean(kegiatan && komponen && isianKetuaTimLengkap(isian))
   const lampiranLengkap = lampiranUrls.length >= 1 && lampiranUrls.length <= PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN
 
   const berubah = !menyimpan && Boolean(
     komponenId
-    || namaDokumen.trim()
-    || nominal
-    || keteranganBersih
-    || tanggal !== hariIni
+    || namaDokumen
+    || isian.nominal
+    || keterangan
+    || isian.tanggal !== hariIni
     || lampiranBerubah
     || lampiranUrls.length > 0,
   )
@@ -206,22 +192,6 @@ function FormPenambahan({
   // Semua lampiran di halaman ini masih tertunda; yang ditinggalkan dihapus.
   const pendingRef = useRef<Set<string>>(new Set())
   useDiscardPendingUploadsOnLeave(pendingRef, 'penambahan-ketua-tim')
-
-  useEffect(() => {
-    if (!kegiatanId) {
-      setKomponenList([])
-      return
-    }
-    let dibatalkan = false
-    setKomponenList([])
-    setMemuatKomponen(true)
-    setKomponenGagal(false)
-    apiFetch<KomponenRow[]>('/master-komponen', { query: { kegiatan_id: kegiatanId } })
-      .then((data) => { if (!dibatalkan) setKomponenList(data) })
-      .catch(() => { if (!dibatalkan) setKomponenGagal(true) })
-      .finally(() => { if (!dibatalkan) setMemuatKomponen(false) })
-    return () => { dibatalkan = true }
-  }, [kegiatanId, muatUlangKomponen])
 
   function pilihFungsi(id: string) {
     if (id === fungsiId) return
@@ -235,11 +205,6 @@ function FormPenambahan({
     if (id === kegiatanId) return
     setKegiatanId(id)
     setKomponenId('')
-  }
-
-  function ubahNominal(value: string) {
-    const angka = Number(value.replace(/\D/g, ''))
-    if (angka <= PENAMBAHAN_DOKUMEN_MAX_NOMINAL) setNominal(angka)
   }
 
   const terimaLampiran = useCallback((lampiran: LampiranUrl[]) => {
@@ -262,10 +227,10 @@ function FormPenambahan({
           fungsiId,
           kegiatanId,
           komponenId,
-          namaDokumen: namaDokumen.trim(),
-          tanggal,
-          nominalRealisasi: nominal,
-          keterangan: keteranganBersih,
+          namaDokumen,
+          tanggal: isian.tanggal,
+          nominalRealisasi: isian.nominal,
+          keterangan,
           lampiranUrls,
         },
       })
@@ -305,12 +270,12 @@ function FormPenambahan({
               fungsiId={fungsiId}
               fungsiList={fungsiList}
               loadingFungsi={false}
-              tanggal={tanggal}
+              tanggal={isian.tanggal}
               tanggalError=""
-              tahun={tahun}
+              tahun={Number(isian.tanggal.slice(0, 4))}
               canAdvanceFromStep1
               onFungsiChange={pilihFungsi}
-              onTanggalChange={setTanggal}
+              onTanggalChange={() => {}}
               onNext={() => {}}
             />
 
@@ -328,94 +293,16 @@ function FormPenambahan({
               />
             )}
 
-            {kegiatan && komponenGagal && (
-              <ErrorState
-                variant="destructive"
-                title="Daftar komponen gagal dimuat"
-                description="Periksa koneksi lalu coba lagi."
-                action={(
-                  <Button type="button" variant="outline" size="sm" onClick={() => setMuatUlangKomponen((n) => n + 1)}>
-                    Coba Lagi
-                  </Button>
-                )}
-              />
-            )}
-            {kegiatan && !komponenGagal && (
-              <StepKomponen
-                grouped
+            {kegiatan && (
+              <PilihKomponenKetuaTim
                 kegiatanNama={kegiatan.nama}
+                komponen={komponenKegiatan}
                 komponenId={komponenId}
-                komponenList={komponenList}
-                loadingKomponen={memuatKomponen}
-                canAdvanceFromKomponen
-                onKomponenChange={setKomponenId}
-                onBack={() => {}}
-                onNext={() => {}}
+                onChange={setKomponenId}
               />
             )}
 
-            <StepNamaDokumen
-              grouped
-              namaDokumen={namaDokumen}
-              contoh="Contoh: Belanja Bahan Survei"
-              canAdvanceFromStep3
-              onNamaDokumenChange={setNamaDokumen}
-              onBack={() => {}}
-              onNext={() => {}}
-            />
-
-            <StepFungsiTanggal
-              grouped
-              showFungsi={false}
-              labelTanggal="Tanggal Dokumen"
-              fungsiId={fungsiId}
-              fungsiList={fungsiList}
-              loadingFungsi={false}
-              tanggal={tanggal}
-              tanggalError={tanggalGalat}
-              tahun={tahun}
-              canAdvanceFromStep1
-              onFungsiChange={pilihFungsi}
-              onTanggalChange={(value) => { if (value) setTanggal(value) }}
-              onNext={() => {}}
-            />
-
-            <div className="space-y-2">
-              <label htmlFor="penambahan-nominal" className="text-[11px] font-bold text-zinc-700">
-                Nominal Realisasi <span className="text-warning-solid">*</span>
-              </label>
-              <div className="flex min-h-10 items-center rounded-xl border border-brand-border bg-bg-surface px-4 focus-within:border-brand-solid focus-within:ring-2 focus-within:ring-brand-surface-strong">
-                <span className="mr-2 text-xs font-medium text-zinc-400">Rp</span>
-                <input
-                  id="penambahan-nominal"
-                  type="text"
-                  inputMode="numeric"
-                  value={nominalTeks}
-                  onChange={(event) => ubahNominal(event.target.value)}
-                  placeholder="Masukkan nominal realisasi"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-sm font-semibold text-zinc-950 outline-none placeholder:font-normal placeholder:text-zinc-400"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="penambahan-keterangan" className="text-[11px] font-bold text-zinc-700">
-                Keterangan <span className="text-warning-solid">*</span>
-              </label>
-              <textarea
-                id="penambahan-keterangan"
-                value={keterangan}
-                onChange={(event) => setKeterangan(event.target.value)}
-                maxLength={PENAMBAHAN_DOKUMEN_MAX_KETERANGAN}
-                rows={4}
-                aria-describedby="penambahan-keterangan-petunjuk"
-                placeholder="Alasan dokumen tidak melalui alur pengajuan"
-                className="w-full resize-none rounded-xl border border-brand-border bg-bg-surface px-4 py-3 text-sm leading-relaxed text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-brand-solid focus:ring-2 focus:ring-brand-surface-strong"
-              />
-              <p id="penambahan-keterangan-petunjuk" className="text-[10px] text-zinc-500">
-                Tulis alasan dokumen ini tidak melalui alur pengajuan, minimal {PENAMBAHAN_DOKUMEN_MIN_KETERANGAN} karakter.
-              </p>
-            </div>
+            <IsianDokumenKetuaTim isian={isian} onChange={(ubah) => setIsian((lama) => ({ ...lama, ...ubah }))} />
 
             <div className="flex border-t border-brand-border pt-4 sm:justify-end">
               <Button
@@ -480,13 +367,13 @@ function FormPenambahan({
               </SummaryGroup>
               <SummaryGroup icon={<FileCheck2 size={15} />} title="Dokumen" subtitle="Nama, tanggal, dan nominal">
                 <div className="grid min-w-0 gap-2">
-                  <SummaryItem label="Nama Dokumen" value={namaDokumen.trim()} />
-                  <SummaryItem label="Tanggal Dokumen" value={formatDate(tanggal)} />
+                  <SummaryItem label="Nama Dokumen" value={namaDokumen} />
+                  <SummaryItem label="Tanggal Dokumen" value={formatDate(isian.tanggal)} />
                   <SummaryItem label="Nominal Realisasi" value={`Rp ${nominalTeks}`} />
                 </div>
               </SummaryGroup>
             </div>
-            <SummaryItem label="Keterangan" value={<span className="whitespace-pre-wrap">{keteranganBersih}</span>} />
+            <SummaryItem label="Keterangan" value={<span className="whitespace-pre-wrap">{keterangan}</span>} />
 
             <section className="rounded-xl border border-brand-border bg-bg-surface p-3">
               <h3 className="text-xs font-bold text-zinc-950">Lampiran ({lampiranUrls.length})</h3>

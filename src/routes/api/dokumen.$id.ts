@@ -43,6 +43,8 @@ import {
   type LocalAttachmentMovedFile,
   type LocalAttachmentReplacementIssue,
 } from '#/lib/storage/local-attachment-replacement'
+import { DOC_STATUS, DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import { ambilPengembalianTerakhir } from '#/lib/dokumen/daftar-ketua-tim'
 import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import {
@@ -408,6 +410,10 @@ export const Route = createFileRoute('/api/dokumen/$id')({
             return Response.json({ error: 'Anda tidak memiliki akses ke dokumen ini' }, { status: 403 })
           }
 
+          const pengembalian = row.jalur === DOKUMEN_JALUR.KETUA_TIM && row.status === DOC_STATUS.NEED_REVISION
+            ? (await ambilPengembalianTerakhir([row.id])).get(row.id) ?? null
+            : null
+
           return Response.json({
             dokumen: {
               ...parseDokumen({
@@ -415,6 +421,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
                 nominal_realisasi: normalizeNumericValue(row.nominal_realisasi),
               }),
               berkas_dimusnahkan: row.berkas_status_arsip === BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN,
+              pengembalian,
             },
           })
         } catch (err) {
@@ -459,6 +466,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
           created_by: string
           status: string
           revision_target: string | null
+          jalur: string
           lampiran_urls: unknown
           is_non_material: boolean | null
           jenis_permintaan_id: string | null
@@ -476,6 +484,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
               created_by: dokumenTransaksi.createdBy,
               status: dokumenTransaksi.status,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               lampiran_urls: dokumenTransaksi.lampiranUrls,
               is_non_material: dokumenTransaksi.isNonMaterial,
               jenis_permintaan_id: dokumenTransaksi.jenisPermintaanId,
@@ -500,6 +509,11 @@ export const Route = createFileRoute('/api/dokumen/$id')({
 
         if (dok.created_by !== session.user.id) {
           return Response.json({ error: 'Anda tidak memiliki akses' }, { status: 403 })
+        }
+
+        // Jalur ini menyimpan perbaikan sekaligus mengirim ulang lewat POST .../submit.
+        if (dok.jalur === DOKUMEN_JALUR.KETUA_TIM) {
+          return Response.json({ error: 'Perbaikan dokumen ini disimpan lewat Kirim Ulang' }, { status: 400 })
         }
 
         // Check if Non-Material

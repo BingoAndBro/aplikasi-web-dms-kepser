@@ -7,7 +7,7 @@ interface StepKomponenProps {
   grouped?: boolean
   kegiatanNama: string
   komponenId: string
-  komponenList: KomponenRow[]
+  komponenList: Pick<KomponenRow, 'id' | 'nama' | 'deskripsi'>[]
   loadingKomponen: boolean
   canAdvanceFromKomponen: boolean
   onKomponenChange: (id: string) => void

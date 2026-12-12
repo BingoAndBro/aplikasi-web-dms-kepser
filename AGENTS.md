@@ -65,6 +65,9 @@ Aturan:
   Pengembaliannya lewat `POST /api/{ppk,ppspm,kasubag}/dokumen/$id/kembalikan-ketua-tim` (satu layanan,
   `src/lib/dokumen/kembalikan-ketua-tim.ts`; catatan ≥ 10 karakter). Dokumen yang sudah diklasifikasikan tidak bisa
   dikembalikan (409). Pengembalian dan klasifikasi (`archive`) mengunci baris dokumen yang sama, jadi hanya satu yang berhasil.
+  Perbaikannya dikirim lewat `POST /api/dokumen/$id/submit` dengan seluruh isian di body (`src/lib/dokumen/kirim-ulang-ketua-tim.ts`):
+  disimpan dan langsung `COMPLETED` dalam satu transaksi. Fungsi dan kegiatan terkunci, penugasan tidak diperiksa ulang (D-12),
+  dan `PATCH /api/dokumen/$id` menolak jalur ini.
 - `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: dokumen, lampiran, dan riwayat tetap ada.
 - Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).

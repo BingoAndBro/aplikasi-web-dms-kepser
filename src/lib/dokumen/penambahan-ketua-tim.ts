@@ -34,7 +34,7 @@ export type PenambahanDokumenResult = {
 
 const BUKAN_KETUA_TIM = 'Anda bukan Ketua Tim untuk kegiatan ini'
 const GAGAL_MENYIMPAN = 'Gagal menambahkan dokumen, silakan coba lagi'
-const LAMPIRAN_TIDAK_VALID = 'Lampiran tidak valid. Unggah ulang filenya, lalu simpan kembali.'
+export const LAMPIRAN_TIDAK_VALID = 'Lampiran tidak valid. Unggah ulang filenya, lalu simpan kembali.'
 
 export async function tambahDokumenKetuaTim(
   userId: string,
@@ -176,9 +176,9 @@ async function periksaRantaiMaster(input: PenambahanDokumenInput): Promise<void>
   }
 }
 
-function lampiranError(
+export function lampiranError(
   issues: LocalAttachmentReplacementIssue[],
-  input: PenambahanDokumenInput,
+  input: Pick<PenambahanDokumenInput, 'lampiranUrls'>,
 ): PenambahanDokumenError {
   if (issues.some((issue) => issue.code === 'owner-mismatch')) {
     return new PenambahanDokumenError('Anda tidak memiliki akses ke lampiran ini', 403)

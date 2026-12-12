@@ -26,6 +26,7 @@ export function parseDokumen(raw: any): DokumenRow {
     status: raw.status,
     current_step: raw.current_step,
     revision_target: raw.revision_target,
+    jalur: raw.jalur,
     revision_notes: raw.revision_notes,
     lampiran_urls: parseLampiranUrls(raw.lampiran_urls),
     tahun: raw.tahun,

@@ -9,6 +9,7 @@ import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
 import { BatalkanDokumenButton } from '#/components/dokumen/BatalkanDokumenButton'
+import { RevisiKetuaTim } from '#/components/dokumen/RevisiKetuaTim'
 import { AttachmentEditor, type KelengkapanItem } from '#/components/dokumen/AttachmentEditor'
 import {
   kelengkapanSelectionFromDokumen,
@@ -27,7 +28,9 @@ import {
   Send,
 } from 'lucide-react'
 import type { DokumenRow, LampiranUrl } from '#/lib/dokumen-helpers'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
+import type { PengembalianInfo } from '#/lib/dokumen/pengembalian'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
@@ -117,6 +120,7 @@ function DokumenRevisiPage() {
   const manualLeaveResolveRef = useRef<(() => void) | null>(null)
 
   const [dok, setDok] = useState<DokumenRow | null>(null)
+  const [pengembalian, setPengembalian] = useState<PengembalianInfo | null>(null)
   const [kelengkapan, setKelengkapan] = useState<KelengkapanItem[]>([])
   const [lampiranUrls, setLampiranUrls] = useState<LampiranUrl[]>([])
   const [loading, setLoading] = useState(true)
@@ -169,8 +173,8 @@ function DokumenRevisiPage() {
     setLoading(true)
     setError(null)
     try {
-      const json = await apiFetch<{ dokumen: DokumenRow }>(`/dokumen/${id}`)
-      const dokumen = json.dokumen as DokumenRow
+      const json = await apiFetch<{ dokumen: DokumenRow & { pengembalian?: PengembalianInfo | null } }>(`/dokumen/${id}`)
+      const dokumen = json.dokumen
 
       if (dokumen.status !== 'NEED_REVISION' || dokumen.revision_target !== 'USER') {
         navigate({ to: '/pegawai/dokumen/$id', params: { id }, replace: true })
@@ -178,6 +182,7 @@ function DokumenRevisiPage() {
       }
 
       setDok(dokumen)
+      setPengembalian(dokumen.pengembalian ?? null)
       setLampiranUrls(dokumen.lampiran_urls as LampiranUrl[] ?? [])
       setAttachmentDirty(false)
       setGuardEnabled(true)
@@ -187,7 +192,7 @@ function DokumenRevisiPage() {
       setIsNonMaterial(nonMaterial)
       setKelengkapan([])
 
-      if (!nonMaterial && dokumen.kegiatan_jenis_id) {
+      if (!nonMaterial && dokumen.jalur !== DOKUMEN_JALUR.KETUA_TIM && dokumen.kegiatan_jenis_id) {
         try {
           const kelData = await fetchKelengkapanForDokumen(dokumen)
           setKelengkapan(kelData)
@@ -353,6 +358,10 @@ function DokumenRevisiPage() {
   }
 
   if (!dok) return null
+
+  if (dok.jalur === DOKUMEN_JALUR.KETUA_TIM) {
+    return <RevisiKetuaTim key={dok.id} dokumen={dok} pengembalian={pengembalian} />
+  }
 
   if (resubmitSuccess) {
     return (

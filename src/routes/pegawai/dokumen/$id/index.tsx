@@ -6,6 +6,7 @@ import { Button } from '#/components/ui/button'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { StatusBadge } from '#/components/ui/StatusBadge'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
 import { AttachmentViewer } from '#/components/dokumen/AttachmentViewer'
@@ -20,7 +21,9 @@ import {
   Info,
   Pencil,
 } from 'lucide-react'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
+import { labelPengembali, type PengembalianInfo } from '#/lib/dokumen/pengembalian'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
@@ -58,6 +61,8 @@ type DokumenDetail = {
   kategori_permintaan_nama?: string
   detail_permintaan_nama?: string
   nama_dokumen?: string | null
+  jalur?: string
+  pengembalian?: PengembalianInfo | null
 }
 
 const WORKFLOW_STEPS_MATERIAL = [
@@ -70,6 +75,11 @@ const WORKFLOW_STEPS_MATERIAL = [
 const WORKFLOW_STEPS_NON_MATERIAL = [
   { key: 'DRAFT', label: 'Draft' },
   { key: 'TERSIMPAN', label: 'Tersimpan' },
+]
+
+const WORKFLOW_STEPS_KETUA_TIM = [
+  { key: 'DRAFT', label: 'Ditambahkan' },
+  { key: 'COMPLETED', label: 'Selesai' },
 ]
 
 const DETAIL_TABS = [
@@ -165,7 +175,11 @@ function DokumenDetailPage() {
 
   const isNonMaterial = isDokumenNonMaterial(dok)
 
-  const workflowSteps = isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS_MATERIAL
+  const dariKetuaTim = dok.jalur === DOKUMEN_JALUR.KETUA_TIM
+
+  const workflowSteps = isNonMaterial
+    ? WORKFLOW_STEPS_NON_MATERIAL
+    : dariKetuaTim ? WORKFLOW_STEPS_KETUA_TIM : WORKFLOW_STEPS_MATERIAL
   const workflowIdx = isNonMaterial
     ? getWorkflowIndexNonMaterial(dok.status)
     : getWorkflowIndexMaterial(dok.status)
@@ -191,6 +205,7 @@ function DokumenDetailPage() {
               <span className="font-medium text-zinc-800">Dokumen</span>
               <ChevronRight size={12} className="text-zinc-300" />
               <span>Detail Dokumen</span>
+              <LabelKetuaTim jalur={dok.jalur} />
             </div>
           </div>
           <div className="hidden shrink-0 items-center gap-2 sm:flex">
@@ -255,7 +270,7 @@ function DokumenDetailPage() {
 
             <div className="min-w-0 rounded-b-[1.5rem] border border-t-0 border-brand-border bg-bg-surface p-4 shadow-sm shadow-zinc-950/5 sm:p-5">
               <section className={cn(activeTab === 'metadata' ? 'block' : 'hidden')}>
-                <MetadataDetailCard dok={dok} isNonMaterial={isNonMaterial} />
+                <MetadataDetailCard dok={dok} isNonMaterial={isNonMaterial} dariKetuaTim={dariKetuaTim} />
               </section>
 
               <section className={cn(activeTab === 'lampiran' ? 'block' : 'hidden')}>
@@ -271,6 +286,7 @@ function DokumenDetailPage() {
           <aside className="min-w-0 space-y-1.5 xl:sticky xl:top-3">
             <WorkflowPanel
               isNonMaterial={isNonMaterial}
+              dariKetuaTim={dariKetuaTim}
               status={dok.status}
               revisionTarget={dok.revision_target}
               workflowIdx={workflowIdx}
@@ -281,6 +297,7 @@ function DokumenDetailPage() {
               <RevisionNoteCard
                 revisionTarget={dok.revision_target}
                 revisionNotes={dok.revision_notes}
+                pengembalian={dok.pengembalian}
               />
             )}
 
@@ -311,9 +328,19 @@ function DokumenDetailPage() {
   )
 }
 
-function MetadataDetailCard({ dok, isNonMaterial }: { dok: DokumenDetail; isNonMaterial: boolean }) {
-  const jenisLabel = isNonMaterial ? 'Nama Dokumen' : 'Jenis Permintaan'
-  const jenisValue = isNonMaterial ? dok.nama_dokumen : dok.jenis_permintaan_nama
+function MetadataDetailCard({
+  dok,
+  isNonMaterial,
+  dariKetuaTim,
+}: {
+  dok: DokumenDetail
+  isNonMaterial: boolean
+  dariKetuaTim: boolean
+}) {
+  // Dokumen dari Ketua Tim tidak punya jenis, kategori, dan detail permintaan.
+  const tanpaJenis = isNonMaterial || dariKetuaTim
+  const jenisLabel = tanpaJenis ? 'Nama Dokumen' : 'Jenis Permintaan'
+  const jenisValue = tanpaJenis ? dok.nama_dokumen : dok.jenis_permintaan_nama
   const pengajuLabel = getDisplaySubmitter(dok)
 
   const metadataItems = [
@@ -334,7 +361,7 @@ function MetadataDetailCard({ dok, isNonMaterial }: { dok: DokumenDetail; isNonM
         </span>
       ),
     },
-    ...(!isNonMaterial
+    ...(!tanpaJenis
       ? [
           { label: 'Kategori Permintaan', value: dok.kategori_permintaan_nama ?? '-' },
           { label: 'Detail Bidang / Permintaan', value: dok.detail_permintaan_nama ?? '-' },
@@ -353,15 +380,15 @@ function MetadataDetailCard({ dok, isNonMaterial }: { dok: DokumenDetail; isNonM
       label: 'Tahun / Tanggal',
       value: `${dok.tahun}${dok.tanggal ? ` - ${formatDate(dok.tanggal)}` : ''}`,
     },
-    { label: 'Peran Pengaju', value: dok.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
+    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dok.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
     {
-      label: 'Diajukan Oleh',
+      label: dariKetuaTim ? 'Ditambahkan Oleh' : 'Diajukan Oleh',
       value: (
         <span>
           <span>{pengajuLabel}</span>
           {dok.created_at && (
             <span className="mt-1 block text-[11px] font-medium text-zinc-500">
-              Disubmit pada {formatDate(dok.created_at)}
+              {dariKetuaTim ? 'Ditambahkan' : 'Disubmit'} pada {formatDate(dok.created_at)}
             </span>
           )}
         </span>
@@ -393,7 +420,7 @@ function MetadataDetailCard({ dok, isNonMaterial }: { dok: DokumenDetail; isNonM
 function getDisplaySubmitter(dok: DokumenDetail): string {
   if (dok.pengaju_nama) return dok.pengaju_nama
   if (!dok.created_by || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(dok.created_by)) {
-    return 'Pegawai pengaju'
+    return dok.jalur === DOKUMEN_JALUR.KETUA_TIM ? 'Ketua Tim kegiatan ini' : 'Pegawai pengaju'
   }
   return dok.created_by
 }
@@ -401,12 +428,14 @@ function getDisplaySubmitter(dok: DokumenDetail): string {
 function RevisionNoteCard({
   revisionTarget,
   revisionNotes,
+  pengembalian,
 }: {
   revisionTarget: string | null
   revisionNotes: string
+  pengembalian?: PengembalianInfo | null
 }) {
-  const sourceLabel = getRevisionSourceLabel(revisionTarget)
-  const targetLabel = revisionTarget === 'PPK' ? 'PPK' : 'Pegawai'
+  const sourceLabel = pengembalian ? labelPengembali(pengembalian) : getRevisionSourceLabel(revisionTarget)
+  const targetLabel = pengembalian ? 'Ketua Tim' : revisionTarget === 'PPK' ? 'PPK' : 'Pegawai'
 
   return (
     <PegawaiPanel className="border-rose-100 bg-rose-50/55 p-2.5 shadow-none">
@@ -440,18 +469,20 @@ function getRevisionStepKey(revisionTarget: string | null): string {
 
 function WorkflowPanel({
   isNonMaterial,
+  dariKetuaTim,
   status,
   revisionTarget,
   workflowIdx,
   workflowSteps,
 }: {
   isNonMaterial: boolean
+  dariKetuaTim: boolean
   status: string
   revisionTarget: string | null
   workflowIdx: number
   workflowSteps: { key: string; label: string }[]
 }) {
-  const revisionStepKey = getRevisionStepKey(revisionTarget)
+  const revisionStepKey = dariKetuaTim ? 'DRAFT' : getRevisionStepKey(revisionTarget)
   const isRevisionStatus = status === 'NEED_REVISION'
   const revisionStepIdx = workflowSteps.findIndex(step => step.key === revisionStepKey)
   const isTerminalSuccess = status === 'COMPLETED' || status === 'TERSIMPAN'
@@ -474,7 +505,7 @@ function WorkflowPanel({
 
         <div className="rounded-xl border border-brand-border bg-bg-surface p-2.5 shadow-sm shadow-zinc-950/5">
           <p className="text-[11px] font-medium leading-relaxed text-zinc-700">
-            {getStatusDescription(status, isNonMaterial)}
+            {getStatusDescription(status, isNonMaterial, dariKetuaTim)}
           </p>
         </div>
 
@@ -533,7 +564,7 @@ function getStatusTone(status: string): 'success' | 'neutral' | 'attention' {
   return status === 'COMPLETED' || status === 'TERSIMPAN' ? 'success' : 'attention'
 }
 
-function getStatusDescription(status: string, isNonMaterial: boolean): string {
+function getStatusDescription(status: string, isNonMaterial: boolean, dariKetuaTim: boolean): string {
   if (isNonMaterial) {
     return status === 'TERSIMPAN'
       ? 'Non-material tersimpan tanpa alur PPK/PPSPM.'
@@ -550,6 +581,7 @@ function getStatusDescription(status: string, isNonMaterial: boolean): string {
     return 'Dokumen dikembalikan. Periksa catatan revisi.'
   }
   if (status === 'COMPLETED') {
+    if (dariKetuaTim) return 'Ditambahkan Ketua Tim dan langsung selesai, tanpa alur persetujuan.'
     return 'Dokumen selesai disetujui.'
   }
   if (status === 'DIBATALKAN') {

@@ -4,6 +4,8 @@ import { and, eq } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { dokumenTransaksi, logAktivitas } from '#/db/schema/dokumen'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import { tanganiKirimUlangKetuaTim } from '#/lib/dokumen/kirim-ulang-ketua-tim'
 import { transition } from '#/lib/fsm'
 import type { StatusDokumen } from '#/lib/types/fsm'
 import { parseLampiranUrls } from '#/lib/dokumen'
@@ -20,6 +22,7 @@ function isUuid(value: string): boolean {
 
 // ---------------------------------------------------------------------------
 // POST /api/dokumen/[id]/submit - Resubmit dokumen after PPK rejection (revision_target=USER)
+// Jalur KETUA_TIM: body berisi seluruh isian, disimpan sekaligus dan langsung COMPLETED.
 // ---------------------------------------------------------------------------
 
 export const Route = createFileRoute('/api/dokumen/$id/submit')({
@@ -48,6 +51,7 @@ export const Route = createFileRoute('/api/dokumen/$id/submit')({
           created_by: string
           status: string
           revision_target: string | null
+          jalur: string
           is_non_material: boolean | null
           kegiatan_jenis_id: string
           is_ketua_tim: boolean
@@ -66,6 +70,7 @@ export const Route = createFileRoute('/api/dokumen/$id/submit')({
               created_by: dokumenTransaksi.createdBy,
               status: dokumenTransaksi.status,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               is_non_material: dokumenTransaksi.isNonMaterial,
               kegiatan_jenis_id: dokumenTransaksi.kegiatanJenisId,
               is_ketua_tim: dokumenTransaksi.isKetuaTim,
@@ -91,6 +96,10 @@ export const Route = createFileRoute('/api/dokumen/$id/submit')({
 
         if (dok.created_by !== session.user.id) {
           return Response.json({ error: 'Anda tidak memiliki akses' }, { status: 403 })
+        }
+
+        if (dok.jalur === DOKUMEN_JALUR.KETUA_TIM) {
+          return tanganiKirimUlangKetuaTim(request, { dokumenId: dok.id, userId: session.user.id })
         }
 
         const isNonMaterial = isDokumenNonMaterial(dok)

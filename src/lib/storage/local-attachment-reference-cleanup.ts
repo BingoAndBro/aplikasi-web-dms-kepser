@@ -10,7 +10,7 @@ import {
   type LocalReplacedAttachmentCleanupResult,
 } from '#/lib/storage/local-attachment-replacement'
 
-type CleanupContext = 'dokumen-update' | 'ppk-resubmit-save' | 'ppk-resubmit-submit'
+type CleanupContext = 'dokumen-update' | 'ketua-tim-kirim-ulang' | 'ppk-resubmit-save' | 'ppk-resubmit-submit'
 
 export async function cleanupUnreferencedReplacedLocalAttachments({
   context,

@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **153 file** unit (di luar `tests/integration/`, per 12 Des 2026). Tabel di bawah mencatat 140 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **154 file** unit (di luar `tests/integration/`, per 12 Des 2026). Tabel di bawah mencatat 141 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -116,6 +116,7 @@ Catatan umum:
 | tests/unit/dokumen/batalkan-route.test.ts | Unit test | White-box | Menguji rute batalkan dokumen: 401/403/404/400/409, validasi alasan, update bersyarat, dan log. |
 | tests/unit/dokumen/penambahan-ketua-tim-route.test.ts | Unit test | White-box | Menguji rute penambahan dokumen Ketua Tim: 401/403 tiap peran, beda origin, validasi isian dan batas lampiran, pemetaan galat layanan, serta menunya. |
 | tests/unit/dokumen/kembalikan-ketua-tim-route.test.ts | Unit test | White-box | Menguji tiga rute pengembalian dan dua rute daftar dokumen Ketua Tim: 401/403 tiap peran, beda origin, validasi catatan, konflik 409, dan pemicu runner Drive. |
+| tests/unit/dokumen/kirim-ulang-ketua-tim-route.test.ts | Unit test | White-box | Menguji kirim ulang dokumen Ketua Tim: 401/403 tiap peran dan bukan pembuat, beda origin, validasi isian, kegiatan yang terkunci, konflik 409, dan label pengembali. |
 | tests/unit/dokumen/hak-baca.test.ts | Unit test | White-box | Menguji matriks status × target revisi × jalur untuk hak baca PPK, PPSPM, dan Ketua Tim kegiatan. |
 | tests/unit/dokumen/non-material.test.ts | Unit test | White-box | Menguji `isDokumenNonMaterial()`: nilai kolom diutamakan, rantai permintaan kosong hanya untuk baris lama yang NULL. |
 | tests/unit/dokumen/pembersihan-aging.test.ts | Unit test | White-box | Menguji perhitungan usia (aging) dokumen untuk proses pembersihan. |
@@ -266,6 +267,7 @@ Dijalankan terpisah dengan `vitest.integration.config.ts` (tidak termasuk `pnpm 
 | tests/integration/batalkan-dokumen.test.ts | Integration test | White-box | Menguji pembatalan dokumen di PostgreSQL: status final, satu log, penolakan di luar revisi pembuat, dan simpan revisi yang tetap berjalan. |
 | tests/integration/penambahan-dokumen-ketua-tim.test.ts | Integration test (PostgreSQL asli + folder sementara) | White-box | Menguji penambahan dokumen Ketua Tim: baris dan log yang tertulis, bukan Ketua Tim, rantai master tidak cocok, file tidak sah, penugasan dicabut di tengah jalan, dan file yang kembali saat gagal. |
 | tests/integration/kembalikan-ketua-tim.test.ts | Integration test (PostgreSQL asli) | White-box | Menguji pengembalian dokumen Ketua Tim oleh PPK/PPSPM/Kasubag, dua tab daftarnya, dokumen yang sudah diklasifikasikan, dan pengembalian yang bersamaan dengan klasifikasi. |
+| tests/integration/kirim-ulang-ketua-tim.test.ts | Integration test (PostgreSQL asli + folder sementara) | White-box | Menguji perbaikan dan kirim ulang dokumen Ketua Tim: isian, log, dan file yang diganti, pengembali yang terbaca dari log, komponen yang sah, file dokumen lain, PATCH yang ditolak, dan commit yang gagal. |
 | tests/integration/dokumen-jalur-schema.test.ts | Integration test | White-box | Menguji hasil migrasi 0025: nilai bawaan dan CHECK kolom `jalur`, serta nilai `keterangan_hapus` yang diperluas. |
 | tests/integration/google-drive-schema.test.ts | Integration test | White-box | Menguji hasil migrasi 0024: kolom/constraint/index sama dengan Drizzle, partial unique akun AKTIF dan email, check konsistensi tautan DRIVE, unique kunci lampiran, unique job MENUNGGU, dan aksi audit Drive. |
 | tests/integration/google-drive-jobs.test.ts | Integration test | White-box | Menguji antrean `app.drive_job` di PostgreSQL asli: enqueue + ON CONFLICT jadwal, urutan klaim, klaim ulang job macet, jeda akun perlu hubung ulang, selesai/gagal/tunda bersyarat PROSES, `resetFailedDeletionJobs` (tanpa AKUN_DIPUTUS/akun diputus/job kembar/tidak relevan), dan dua klaim bersamaan dari dua koneksi (`FOR UPDATE SKIP LOCKED`). |

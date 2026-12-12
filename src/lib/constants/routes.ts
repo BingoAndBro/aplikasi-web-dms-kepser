@@ -80,6 +80,7 @@ export const GOOGLE_DRIVE_API = {
 export const DOKUMEN_API = {
   penambahanKetuaTim: '/api/pegawai/penambahan-dokumen',
   batalkan: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/batalkan`,
+  kirimUlang: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/submit`,
 } as const
 
 export const TAUTAN_API = {

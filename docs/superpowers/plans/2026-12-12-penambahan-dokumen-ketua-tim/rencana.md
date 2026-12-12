@@ -12,8 +12,8 @@ dimulai setelah bagian sebelumnya di-commit, supaya perubahan tidak bercampur.
 | 2 | Hak baca `DIBATALKAN` dan jalur `KETUA_TIM` | 1 | selesai (`a46f04a`) |
 | 3 | Batalkan Dokumen: rute, dialog, filter | 1, 2 | selesai (`3cf22ba`) |
 | 4 | Penambahan Dokumen Ketua Tim: skema, layanan, rute, form, menu | 1 | selesai (`09b6d60`) |
-| 5 | Kembalikan: layanan, tiga rute, penguncian klasifikasi, salinan Drive | 1, 4 | selesai, menunggu commit |
-| 6 | Revisi dan kirim ulang jalur `KETUA_TIM` | 4, 5 | belum |
+| 5 | Kembalikan: layanan, tiga rute, penguncian klasifikasi, salinan Drive | 1, 4 | selesai (`4ece147`) |
+| 6 | Revisi dan kirim ulang jalur `KETUA_TIM` | 4, 5 | selesai, menunggu commit |
 | 7 | Halaman PPK, PPSPM, Kasubag | 5 | belum |
 | 8 | Laporan, nama file, E2E, dokumentasi | semua | belum |
 
@@ -52,7 +52,9 @@ dimulai setelah bagian sebelumnya di-commit, supaya perubahan tidak bercampur.
 
 ## 6. Revisi dan kirim ulang
 
-- PATCH dan submit bercabang menurut jalur; form revisi khusus; asal pengembalian dibaca dari log.
+- `POST /api/dokumen/$id/submit` bercabang menurut jalur: untuk `KETUA_TIM`, isian dan perubahan status disimpan dalam satu
+  permintaan dan satu transaksi. PATCH menolak jalur ini (400), supaya isian tidak bisa berubah tanpa kirim ulang.
+- Form revisi khusus (`RevisiKetuaTim`); asal pengembalian dibaca dari log.
 
 ## 7. Halaman PPK, PPSPM, Kasubag
 
