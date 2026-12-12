@@ -51,7 +51,8 @@ const kepalaSubBagianUmumDetailHandler = (KepalaSubBagianUmumDetailRoute as unkn
 
 describe('PPK detail and document log route UUID parity', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // reset (bukan clear): kasus 400 menyisakan mockReturnValueOnce yang tak terpakai.
+    vi.resetAllMocks()
   })
 
   it('allows an inbox-visible document id through the PPK detail lookup', async () => {
@@ -114,6 +115,28 @@ describe('PPK detail and document log route UUID parity', () => {
     expect(body.ppkValidation).toBeNull()
     expect(body.logs).toEqual([])
     expect(mocks.dbSelect).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    [ppkDetailHandler, 'PPK', 'NEED_REVISION', 'KETUA_TIM', 200],
+    [ppspmDetailHandler, 'PPSPM', 'NEED_REVISION', 'KETUA_TIM', 200],
+    [ppspmDetailHandler, 'PPSPM', 'NEED_REVISION', 'PENGAJUAN', 400],
+    [ppkDetailHandler, 'PPK', 'DIBATALKAN', 'KETUA_TIM', 400],
+    [ppspmDetailHandler, 'PPSPM', 'DIBATALKAN', 'KETUA_TIM', 400],
+  ])('detail %#: %s %s jalur %s', async (handler, role, status, jalur, expected) => {
+    mocks.getLocalServerSession.mockResolvedValue(createSession(PPK_ID, [role], role))
+    mocks.dbSelect
+      .mockReturnValueOnce(createQueryBuilder([{ ...createPpkDetailRow(), status, jalur, revision_target: 'USER' }]))
+      .mockReturnValueOnce(createQueryBuilder([], { orderByTerminal: role === 'PPK' }))
+      .mockReturnValueOnce(createQueryBuilder([]))
+
+    const response = await handler({
+      request: new Request(`http://localhost/api/dokumen/${DOKUMEN_ID}`),
+      params: { id: DOKUMEN_ID },
+    })
+
+    expect(response.status).toBe(expected)
+    if (expected === 200) expect((await response.json()).dokumen.jalur).toBe(jalur)
   })
 
   it('loads a COMPLETED document for Kepala Sub Bagian Umum detail without folder membership', async () => {
@@ -237,6 +260,7 @@ function createPpkDetailRow() {
     status: 'IN_PPK_VALIDATION',
     current_step: 'PPK',
     revision_target: null,
+    jalur: 'PENGAJUAN',
     revision_notes: null,
     lampiran_urls: [],
     tahun: 2026,

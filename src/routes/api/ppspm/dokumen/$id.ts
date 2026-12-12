@@ -11,6 +11,7 @@ import {
 } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { parseLampiranUrls } from '#/lib/dokumen'
+import { bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
@@ -22,12 +23,6 @@ function normalizeNumericValue(value: string | number | null): number | null {
 
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
-}
-
-function canPpspmRead(status: string, revisionTarget: string | null): boolean {
-  return status === 'IN_PPSPM_APPROVAL'
-    || status === 'COMPLETED'
-    || (status === 'NEED_REVISION' && revisionTarget === 'PPK')
 }
 
 // ---------------------------------------------------------------------------
@@ -57,6 +52,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
               status: dokumenTransaksi.status,
               current_step: dokumenTransaksi.currentStep,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               revision_notes: dokumenTransaksi.revisionNotes,
               lampiran_urls: dokumenTransaksi.lampiranUrls,
               tahun: dokumenTransaksi.tahun,
@@ -86,7 +82,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
           const dok = rows[0]
           if (!dok) return Response.json({ error: 'Dokumen tidak ditemukan' }, { status: 404 })
 
-          if (!canPpspmRead(dok.status, dok.revision_target)) {
+          if (!bisaDibacaPpspm({ status: dok.status, revisionTarget: dok.revision_target, jalur: dok.jalur })) {
             return Response.json({ error: 'Dokumen tidak tersedia untuk PPSPM' }, { status: 400 })
           }
 
@@ -129,6 +125,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
               kegiatan_nama: dok.kegiatan_nama ?? '\u2014',
               is_ketua_tim: dok.is_ketua_tim,
               status: dok.status,
+              jalur: dok.jalur,
               lampiran_urls: parseLampiranUrls(dok.lampiran_urls),
               tahun: dok.tahun,
               tanggal: dok.tanggal,

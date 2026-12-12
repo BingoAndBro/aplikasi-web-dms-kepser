@@ -15,6 +15,7 @@ import {
   BERKAS_STATUS,
 } from '#/lib/constants/archive-status'
 import { ROLES } from '#/lib/constants/roles'
+import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { assertSafeLogicalStoragePath } from '#/lib/storage/local-storage-paths'
 import { createInternalFileAccessUrl } from '#/lib/storage/internal-file-access-url'
 import type { FileAccessTokenPayload } from '#/lib/storage/file-access-token'
@@ -28,6 +29,7 @@ type DocumentRow = {
   createdBy: string
   status: string
   revisionTarget: string | null
+  jalur: string
   kegiatanJenisId: string
   lampiranUrls: unknown
   lampiranDibersihkanAt: Date | string | null
@@ -231,6 +233,7 @@ async function loadDocumentAccessContext(documentId: string): Promise<DocumentAc
       createdBy: dokumenTransaksi.createdBy,
       status: dokumenTransaksi.status,
       revisionTarget: dokumenTransaksi.revisionTarget,
+      jalur: dokumenTransaksi.jalur,
       kegiatanJenisId: dokumenTransaksi.kegiatanJenisId,
       lampiranUrls: dokumenTransaksi.lampiranUrls,
       lampiranDibersihkanAt: dokumenTransaksi.lampiranDibersihkanAt,
@@ -331,11 +334,11 @@ async function canRouteAccessDocument(
   // Route peran eksplisit (/api/ppk/..., /api/ppspm/...) tetap murni
   // role-gated -- tidak ada jalur ketua tim di sini.
   if (mode === 'ppk') {
-    return session.roles.includes(ROLES.PPK) && canPpkReadDocument(document)
+    return session.roles.includes(ROLES.PPK) && bisaDibacaPpk(document)
   }
 
   if (mode === 'ppspm') {
-    return session.roles.includes(ROLES.PPSPM) && canPpspmReadDocument(document)
+    return session.roles.includes(ROLES.PPSPM) && bisaDibacaPpspm(document)
   }
 
   return canSessionReadDocument(session, document)
@@ -350,8 +353,8 @@ async function canSessionReadDocument(
 
   // Cabang peran MEMBERI izin, bukan menolak: satu user bisa memegang
   // beberapa peran, jadi yang tidak cocok harus jatuh ke cek berikutnya.
-  if (session.roles.includes(ROLES.PPK) && canPpkReadDocument(document)) return true
-  if (session.roles.includes(ROLES.PPSPM) && canPpspmReadDocument(document)) return true
+  if (session.roles.includes(ROLES.PPK) && bisaDibacaPpk(document)) return true
+  if (session.roles.includes(ROLES.PPSPM) && bisaDibacaPpspm(document)) return true
   if (session.roles.includes(ROLES.KEPALA_SUB_BAGIAN_UMUM) && document.status === 'COMPLETED') {
     return true
   }
@@ -366,9 +369,9 @@ async function canSessionReadDocument(
 
   // Ketua tim boleh membuka lampiran dokumen di kegiatan yang ia pimpin --
   // konsisten dengan "Ekspor Semua File (ZIP)" di Laporan Kegiatan yang
-  // sudah memberi mereka seluruh file kegiatan itu. DRAFT tidak termasuk:
-  // belum diajukan, jadi masih ranah pribadi pengaju.
-  if (document.status === 'DRAFT') return false
+  // sudah memberi mereka seluruh file kegiatan itu. DRAFT dan DIBATALKAN
+  // tidak termasuk: keduanya ranah pribadi pembuat.
+  if (!bisaDibacaKetuaTimKegiatan(document)) return false
 
   const assignment = await db
     .select({ id: ketuaTimAssignments.id })
@@ -384,21 +387,6 @@ async function canSessionReadDocument(
 
 function isAdminOnlySession(session: DocumentAccessSession): boolean {
   return session.roles.length > 0 && session.roles.every(role => role === ROLES.ADMIN)
-}
-
-function canPpkReadDocument(document: DocumentRow): boolean {
-  return [
-    'IN_PPK_VALIDATION',
-    'IN_PPSPM_APPROVAL',
-    'NEED_REVISION',
-    'COMPLETED',
-  ].includes(document.status)
-}
-
-function canPpspmReadDocument(document: DocumentRow): boolean {
-  return document.status === 'IN_PPSPM_APPROVAL'
-    || document.status === 'COMPLETED'
-    || (document.status === 'NEED_REVISION' && document.revisionTarget === 'PPK')
 }
 
 function parseLampiranIndex(value: string | undefined): number | null {

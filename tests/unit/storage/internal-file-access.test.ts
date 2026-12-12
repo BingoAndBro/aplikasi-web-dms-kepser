@@ -249,6 +249,7 @@ describe('internal file access foundation', () => {
             createdBy: 'owner-user',
             status,
             revisionTarget,
+            jalur: 'PENGAJUAN',
             lampiranDibersihkanAt: null,
           }],
         })),
@@ -359,6 +360,7 @@ describe('internal file access foundation', () => {
           createdBy: 'admin-user',
           status: 'COMPLETED',
           revisionTarget: null,
+          jalur: 'PENGAJUAN',
           lampiranDibersihkanAt: null,
         }],
       })),
@@ -427,6 +429,7 @@ describe('internal file access foundation', () => {
           createdBy: 'owner-user',
           status: 'COMPLETED',
           revisionTarget: null,
+          jalur: 'PENGAJUAN',
           lampiranDibersihkanAt: null,
         }],
         folders: [{
@@ -457,6 +460,7 @@ describe('internal file access foundation', () => {
           createdBy: 'owner-user',
           status: 'TERSIMPAN',
           revisionTarget: null,
+          jalur: 'PENGAJUAN',
           lampiranDibersihkanAt: '2026-01-01T00:00:00.000Z',
         }],
       })),
@@ -486,6 +490,7 @@ describe('internal file access foundation', () => {
           createdBy: 'owner-user',
           status: 'COMPLETED',
           revisionTarget: null,
+          jalur: 'PENGAJUAN',
           lampiranDibersihkanAt: null,
         }],
         folders: [{
@@ -549,6 +554,7 @@ describe('internal file access foundation', () => {
           createdBy: 'owner-user',
           status: 'IN_PPK_VALIDATION',
           revisionTarget: null,
+          jalur: 'PENGAJUAN',
           lampiranDibersihkanAt: null,
         }],
       })),
@@ -655,6 +661,74 @@ describe('internal file access foundation', () => {
     expect(result).toEqual({ ok: false, status: 403, message: 'Akses ditolak' })
   })
 
+  describe('dokumen dibatalkan dan dokumen Ketua Tim yang dikembalikan', () => {
+    const LAMPIRAN = 'owner-user/document-id/file.pdf'
+    const DITOLAK = { ok: false, status: 403, message: 'Akses ditolak' }
+    const DIIZINKAN = { ok: true, logicalPath: LAMPIRAN }
+    const dokumen = (status: string, jalur: string, revisionTarget: string | null) => ({
+      id: '11111111-1111-4111-8111-111111111111',
+      createdBy: 'owner-user',
+      status,
+      jalur,
+      revisionTarget,
+      lampiranUrls: [{ url: LAMPIRAN }],
+    })
+
+    it.each(['PENGAJUAN', 'KETUA_TIM'])('lampiran DIBATALKAN jalur %s hanya untuk pembuatnya', async (jalur) => {
+      const document = dokumen('DIBATALKAN', jalur, null)
+      expect(await resolveDocumentTokenWithMockedContext({ document, session: session() })).toEqual(DIIZINKAN)
+
+      for (const role of Object.values(ROLES)) {
+        expect(await resolveDocumentTokenWithMockedContext({
+          document,
+          ketuaTimAssignment: true,
+          session: session('other-user', [role]),
+        }), role).toEqual(DITOLAK)
+      }
+    })
+
+    it.each([
+      [ROLES.PPK, 'KETUA_TIM', DIIZINKAN],
+      [ROLES.PPSPM, 'KETUA_TIM', DIIZINKAN],
+      [ROLES.PPSPM, 'PENGAJUAN', DITOLAK],
+      [ROLES.KEPALA_SUB_BAGIAN_UMUM, 'KETUA_TIM', DITOLAK],
+      [ROLES.PENANGGUNG_JAWAB_KINERJA, 'KETUA_TIM', DITOLAK],
+      [ROLES.PEGAWAI, 'KETUA_TIM', DITOLAK],
+      [ROLES.ADMIN, 'KETUA_TIM', DITOLAK],
+    ])('NEED_REVISION bertarget USER: %s pada jalur %s', async (role, jalur, hasil) => {
+      const document = dokumen('NEED_REVISION', jalur, 'USER')
+      expect(await resolveDocumentTokenWithMockedContext({
+        document,
+        session: session('other-user', [role]),
+      })).toEqual(hasil)
+
+      // Jalur path mentah harus memberi keputusan yang sama.
+      const mentah = await authorizeRawLogicalPathAccess({
+        session: session('other-user', [role]),
+        logicalPath: LAMPIRAN,
+        resolver: rawContextResolver(rawContext({
+          documents: [{ ...document, lampiranDibersihkanAt: null }],
+        })),
+      })
+      expect(mentah.ok).toBe(hasil.ok)
+    })
+
+    it('path mentah dokumen DIBATALKAN hanya untuk pembuatnya', async () => {
+      const resolver = rawContextResolver(rawContext({
+        documents: [{ ...dokumen('DIBATALKAN', 'PENGAJUAN', null), lampiranDibersihkanAt: null }],
+      }))
+      expect(await authorizeRawLogicalPathAccess({ session: session(), logicalPath: LAMPIRAN, resolver }))
+        .toEqual({ ok: true })
+      for (const role of Object.values(ROLES)) {
+        expect(await authorizeRawLogicalPathAccess({
+          session: session('other-user', [role]),
+          logicalPath: LAMPIRAN,
+          resolver,
+        }), role).toEqual(DITOLAK)
+      }
+    })
+  })
+
   it('reads the file token secret lazily without fallback defaults', () => {
     expect(getFileTokenSecret({ DMS_FILE_TOKEN_SECRET: ' configured-secret ' })).toBe('configured-secret')
     expect(() => getFileTokenSecret({})).toThrow('not configured')
@@ -740,6 +814,7 @@ type MockDocumentAccessDocument = {
   createdBy: string
   status: string
   revisionTarget: string | null
+  jalur?: string
   lampiranUrls: unknown
   lampiranDibersihkanAt?: string | Date | null
 }
@@ -747,15 +822,17 @@ type MockDocumentAccessDocument = {
 async function resolveDocumentTokenWithMockedContext({
   document,
   destroyedBerkasMembership = false,
+  ketuaTimAssignment = false,
   session: testSession,
 }: {
   document: MockDocumentAccessDocument
   destroyedBerkasMembership?: boolean
+  ketuaTimAssignment?: boolean
   session: ReturnType<typeof session>
 }) {
   vi.resetModules()
   vi.doMock('#/db/client', () => ({
-    db: createDocumentAccessDbMock(document, destroyedBerkasMembership),
+    db: createDocumentAccessDbMock(document, destroyedBerkasMembership, ketuaTimAssignment),
   }))
 
   try {
@@ -792,6 +869,7 @@ function createDocumentAccessDbMock(
   const documentRow = {
     lampiranDibersihkanAt: null,
     kegiatanJenisId: 'kegiatan-id',
+    jalur: 'PENGAJUAN',
     ...document,
   }
   const select = vi.fn()

@@ -45,7 +45,7 @@ Aturan:
 - Pengguna boleh punya beberapa peran non-admin dan berpindah peran aktif lewat header.
 - `ADMIN` berdiri sendiri: tidak digabung dengan peran lain dan **tidak bisa membaca atau memproses dokumen**.
 - **Ketua Tim bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu Ketua Tim. Pegawai yang ditugaskan mendapat menu Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
-- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; Ketua Tim dokumen non-`DRAFT` di kegiatan yang dipimpinnya. Logika ini ada di `src/lib/storage/document-file-access.ts`.
+- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; Ketua Tim dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/Ketua Tim ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
 
 ---
 

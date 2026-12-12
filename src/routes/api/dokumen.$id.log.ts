@@ -5,6 +5,7 @@ import { users } from '#/db/schema/auth'
 import { dokumenTransaksi, logAktivitas } from '#/db/schema/dokumen'
 import { ketuaTimAssignments } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
@@ -12,35 +13,23 @@ function isUuid(value: string): boolean {
 
 async function canSessionReadDokumenLog(
   session: Awaited<ReturnType<typeof getLocalServerSession>>,
-  dokumen: { created_by: string; status: string; revision_target: string | null; kegiatan_jenis_id: string },
+  dokumen: { created_by: string; status: string; revision_target: string | null; jalur: string; kegiatan_jenis_id: string },
 ): Promise<boolean> {
   if (!session) return false
   if (dokumen.created_by === session.user.id) return true
 
   // Cabang peran MEMBERI izin, bukan menolak -- lihat catatan yang sama di
   // `canSessionReadDokumen` (dokumen.$id.ts).
-  if (hasLocalRole(session, 'PPK') && [
-    'IN_PPK_VALIDATION',
-    'IN_PPSPM_APPROVAL',
-    'NEED_REVISION',
-    'COMPLETED',
-  ].includes(dokumen.status)) {
-    return true
-  }
-  if (hasLocalRole(session, 'PPSPM') && (
-    dokumen.status === 'IN_PPSPM_APPROVAL'
-    || dokumen.status === 'COMPLETED'
-    || (dokumen.status === 'NEED_REVISION' && dokumen.revision_target === 'PPK')
-  )) {
-    return true
-  }
+  const aturan = { status: dokumen.status, revisionTarget: dokumen.revision_target, jalur: dokumen.jalur }
+  if (hasLocalRole(session, 'PPK') && bisaDibacaPpk(aturan)) return true
+  if (hasLocalRole(session, 'PPSPM') && bisaDibacaPpspm(aturan)) return true
   if (hasLocalRole(session, 'KEPALA_SUB_BAGIAN_UMUM') && dokumen.status === 'COMPLETED') {
     return true
   }
 
   // Ketua tim kegiatan ini boleh membaca log dokumen di kegiatannya,
-  // konsisten dengan akses baca metadata dokumennya (DRAFT tidak termasuk).
-  if (dokumen.status === 'DRAFT') return false
+  // konsisten dengan akses baca metadata dokumennya (DRAFT dan DIBATALKAN tidak termasuk).
+  if (!bisaDibacaKetuaTimKegiatan(aturan)) return false
 
   const assignment = await db
     .select({ id: ketuaTimAssignments.id })
@@ -76,6 +65,7 @@ export const Route = createFileRoute('/api/dokumen/$id/log')({
               created_by: dokumenTransaksi.createdBy,
               status: dokumenTransaksi.status,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               kegiatan_jenis_id: dokumenTransaksi.kegiatanJenisId,
             })
             .from(dokumenTransaksi)

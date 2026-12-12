@@ -5,6 +5,7 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import { ROLES, type RoleName } from '#/lib/constants/roles'
 import type { LocalServerSession } from '#/lib/auth/local-server-auth'
+import { bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import {
   assertSafeLogicalStoragePath,
   classifyStoragePath,
@@ -43,6 +44,7 @@ type RawLogicalPathAccessDocument = {
   createdBy: string
   status: string
   revisionTarget: string | null
+  jalur: string
   lampiranDibersihkanAt: Date | string | null
 }
 type RawLogicalPathAccessFolder = {
@@ -296,6 +298,7 @@ async function loadRawLogicalPathAccessContext(
       createdBy: dokumenTransaksi.createdBy,
       status: dokumenTransaksi.status,
       revisionTarget: dokumenTransaksi.revisionTarget,
+      jalur: dokumenTransaksi.jalur,
       lampiranDibersihkanAt: dokumenTransaksi.lampiranDibersihkanAt,
     })
     .from(dokumenTransaksi)
@@ -355,8 +358,8 @@ function canSessionReadRawReferencedDocument(
   document: RawLogicalPathAccessDocument,
 ): boolean {
   if (!isAdminOnlySession(session) && document.createdBy === session.userId) return true
-  if (session.roles.includes(ROLES.PPK)) return canPpkReadRawReferencedDocument(document)
-  if (session.roles.includes(ROLES.PPSPM)) return canPpspmReadRawReferencedDocument(document)
+  if (session.roles.includes(ROLES.PPK)) return bisaDibacaPpk(document)
+  if (session.roles.includes(ROLES.PPSPM)) return bisaDibacaPpspm(document)
   if (session.roles.includes(ROLES.KEPALA_SUB_BAGIAN_UMUM)) {
     return document.status === 'COMPLETED'
   }
@@ -366,21 +369,6 @@ function canSessionReadRawReferencedDocument(
 
 function isAdminOnlySession(session: FileAccessSession): boolean {
   return session.roles.length > 0 && session.roles.every(role => role === ROLES.ADMIN)
-}
-
-function canPpkReadRawReferencedDocument(document: RawLogicalPathAccessDocument): boolean {
-  return [
-    'IN_PPK_VALIDATION',
-    'IN_PPSPM_APPROVAL',
-    'NEED_REVISION',
-    'COMPLETED',
-  ].includes(document.status)
-}
-
-function canPpspmReadRawReferencedDocument(document: RawLogicalPathAccessDocument): boolean {
-  return document.status === 'IN_PPSPM_APPROVAL'
-    || document.status === 'COMPLETED'
-    || (document.status === 'NEED_REVISION' && document.revisionTarget === 'PPK')
 }
 
 function jsonError(message: string, status: number): Response {

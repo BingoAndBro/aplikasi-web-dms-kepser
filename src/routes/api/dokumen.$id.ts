@@ -43,6 +43,7 @@ import {
   type LocalAttachmentMovedFile,
   type LocalAttachmentReplacementIssue,
 } from '#/lib/storage/local-attachment-replacement'
+import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { cleanupUnreferencedReplacedLocalAttachments } from '#/lib/storage/local-attachment-reference-cleanup'
 
@@ -60,7 +61,7 @@ function normalizeNumericValue(value: string | number | null): number | null {
 
 async function canSessionReadDokumen(
   session: Awaited<ReturnType<typeof getLocalServerSession>>,
-  dokumen: { created_by: string; status: string; revision_target: string | null; kegiatan_jenis_id: string },
+  dokumen: { created_by: string; status: string; revision_target: string | null; jalur: string; kegiatan_jenis_id: string },
 ): Promise<boolean> {
   if (!session) return false
   if (dokumen.created_by === session.user.id) return true
@@ -69,21 +70,9 @@ async function canSessionReadDokumen(
   // beberapa peran sekaligus (ada role switcher), jadi cabang yang tidak
   // cocok harus jatuh ke pengecekan berikutnya -- bukan `return false` yang
   // memotong jalur ketua tim di bawah.
-  if (hasLocalRole(session, 'PPK') && [
-    'IN_PPK_VALIDATION',
-    'IN_PPSPM_APPROVAL',
-    'NEED_REVISION',
-    'COMPLETED',
-  ].includes(dokumen.status)) {
-    return true
-  }
-  if (hasLocalRole(session, 'PPSPM') && (
-    dokumen.status === 'IN_PPSPM_APPROVAL'
-    || dokumen.status === 'COMPLETED'
-    || (dokumen.status === 'NEED_REVISION' && dokumen.revision_target === 'PPK')
-  )) {
-    return true
-  }
+  const aturan = { status: dokumen.status, revisionTarget: dokumen.revision_target, jalur: dokumen.jalur }
+  if (hasLocalRole(session, 'PPK') && bisaDibacaPpk(aturan)) return true
+  if (hasLocalRole(session, 'PPSPM') && bisaDibacaPpspm(aturan)) return true
   if (hasLocalRole(session, 'KEPALA_SUB_BAGIAN_UMUM') && dokumen.status === 'COMPLETED') {
     return true
   }
@@ -99,8 +88,8 @@ async function canSessionReadDokumen(
   // yang bukan miliknya) di kegiatan yang ia pimpin -- selaras dengan
   // "Laporan Kegiatan" & "Pembersihan Dokumen" yang sudah menampilkan
   // dokumen ini ke ketua tim. Read-only: guard PATCH/DELETE tidak berubah.
-  // DRAFT dikecualikan: belum diajukan, jadi masih ranah pribadi pengaju.
-  if (dokumen.status === 'DRAFT') return false
+  // DRAFT dan DIBATALKAN dikecualikan: keduanya ranah pribadi pembuat.
+  if (!bisaDibacaKetuaTimKegiatan(aturan)) return false
 
   const assignment = await db
     .select({ id: ketuaTimAssignments.id })
@@ -366,6 +355,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
               status: dokumenTransaksi.status,
               current_step: dokumenTransaksi.currentStep,
               revision_target: dokumenTransaksi.revisionTarget,
+              jalur: dokumenTransaksi.jalur,
               revision_notes: dokumenTransaksi.revisionNotes,
               lampiran_urls: dokumenTransaksi.lampiranUrls,
               tahun: dokumenTransaksi.tahun,

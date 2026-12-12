@@ -22,10 +22,15 @@ vi.mock('#/db/client', () => ({
 }))
 
 import { Route as DokumenIdRoute } from '#/routes/api/dokumen.$id'
+import { Route as DokumenLogRoute } from '#/routes/api/dokumen.$id.log'
 
 type RouteGetHandler = (args: { request: Request; params: Record<string, string> }) => Promise<Response>
 
 const getHandler = (DokumenIdRoute as unknown as {
+  options: { server: { handlers: { GET: RouteGetHandler } } }
+}).options.server.handlers.GET
+
+const getLogHandler = (DokumenLogRoute as unknown as {
   options: { server: { handlers: { GET: RouteGetHandler } } }
 }).options.server.handlers.GET
 
@@ -43,6 +48,7 @@ function baseDokumenRow(overrides: Partial<Record<string, unknown>> = {}) {
     status: 'TERSIMPAN',
     current_step: null,
     revision_target: null,
+    jalur: 'PENGAJUAN',
     revision_notes: null,
     lampiran_urls: [],
     tahun: 2026,
@@ -269,5 +275,65 @@ describe('GET /api/dokumen/$id -- PJ Kinerja read access (Laporan Kinerja detail
     ])
     const inaktif = await (await getHandler({ request: makeGetRequest(), params: { id: DOKUMEN_ID } })).json()
     expect(inaktif.dokumen.berkas_dimusnahkan).toBe(false)
+  })
+})
+
+describe('hak baca detail dan log: dokumen dibatalkan dan jalur Ketua Tim', () => {
+  const ORANG_LAIN = OTHER_PEGAWAI_ID
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  async function statusDetailDanLog(
+    userId: string,
+    roles: string[],
+    dokumen: Partial<Record<string, unknown>>,
+    { memimpinKegiatan = false } = {},
+  ) {
+    mocks.getLocalServerSession.mockResolvedValue({ user: { id: userId }, roles })
+    const row = baseDokumenRow({ is_non_material: false, lampiran_dibersihkan_at: null, ...dokumen })
+    const hasil: number[] = []
+    for (const handler of [getHandler, getLogHandler]) {
+      let panggilan = 0
+      mocks.dbSelect.mockImplementation(() => {
+        panggilan += 1
+        if (panggilan === 1) return chainable('limit', [row])
+        // Panggilan kedua: penugasan Ketua Tim (limit) atau daftar log (orderBy).
+        const node = chainable('limit', memimpinKegiatan ? [{ id: 'assignment-1' }] : [])
+        node.orderBy = vi.fn(async () => [])
+        return node
+      })
+      const response = await handler({ request: makeGetRequest(), params: { id: DOKUMEN_ID } })
+      hasil.push(response.status)
+    }
+    return hasil
+  }
+
+  it.each(['PENGAJUAN', 'KETUA_TIM'])('DIBATALKAN jalur %s hanya bisa dibuka pembuatnya', async (jalur) => {
+    const dokumen = { status: 'DIBATALKAN', jalur }
+    expect(await statusDetailDanLog(OWNER_ID, ['PEGAWAI'], dokumen)).toEqual([200, 200])
+
+    for (const role of ['PPK', 'PPSPM', 'KEPALA_SUB_BAGIAN_UMUM', 'PENANGGUNG_JAWAB_KINERJA', 'ADMIN']) {
+      expect(await statusDetailDanLog(ORANG_LAIN, [role], dokumen), role).toEqual([403, 403])
+    }
+    expect(await statusDetailDanLog(KETUA_TIM_ID, ['PEGAWAI'], dokumen, { memimpinKegiatan: true })).toEqual([403, 403])
+  })
+
+  it.each([
+    ['PPK', 'KETUA_TIM', 200],
+    ['PPSPM', 'KETUA_TIM', 200],
+    ['PPSPM', 'PENGAJUAN', 403],
+    ['KEPALA_SUB_BAGIAN_UMUM', 'KETUA_TIM', 403],
+    ['PENANGGUNG_JAWAB_KINERJA', 'KETUA_TIM', 403],
+    ['ADMIN', 'KETUA_TIM', 403],
+  ])('NEED_REVISION bertarget USER: %s pada jalur %s -> %i', async (role, jalur, status) => {
+    const dokumen = { status: 'NEED_REVISION', revision_target: 'USER', jalur }
+    expect(await statusDetailDanLog(ORANG_LAIN, [role], dokumen)).toEqual([status, status])
+  })
+
+  it('Ketua Tim kegiatan tetap bisa membaca dokumen jalur KETUA_TIM yang dikembalikan', async () => {
+    const dokumen = { status: 'NEED_REVISION', revision_target: 'USER', jalur: 'KETUA_TIM' }
+    expect(await statusDetailDanLog(KETUA_TIM_ID, ['PEGAWAI'], dokumen, { memimpinKegiatan: true })).toEqual([200, 200])
   })
 })

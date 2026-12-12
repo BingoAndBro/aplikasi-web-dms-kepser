@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **149 file** unit (di luar `tests/integration/`, per 12 Des 2026). Tabel di bawah mencatat 136 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **150 file** unit (di luar `tests/integration/`, per 12 Des 2026). Tabel di bawah mencatat 137 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -113,6 +113,7 @@ Catatan umum:
 | tests/unit/dokumen/local-submit-repository.test.ts | Unit test | White-box | Menguji fondasi repository submit dokumen lokal. |
 | tests/unit/dokumen/local-submit-write-bridge.test.ts | Unit test | White-box | Menguji fondasi helper write-bridge submit dokumen lokal. |
 | tests/unit/dokumen/aksi-labels.test.ts | Unit test | White-box | Menguji label dan peran pelaku untuk aksi dokumen Ketua Tim dan pembatalan di log aktivitas. |
+| tests/unit/dokumen/hak-baca.test.ts | Unit test | White-box | Menguji matriks status × target revisi × jalur untuk hak baca PPK, PPSPM, dan Ketua Tim kegiatan. |
 | tests/unit/dokumen/non-material.test.ts | Unit test | White-box | Menguji `isDokumenNonMaterial()`: nilai kolom diutamakan, rantai permintaan kosong hanya untuk baris lama yang NULL. |
 | tests/unit/dokumen/pembersihan-aging.test.ts | Unit test | White-box | Menguji perhitungan usia (aging) dokumen untuk proses pembersihan. |
 | tests/unit/dokumen/pembersihan-plan.test.ts | Unit test | White-box | Menguji pembentukan rencana pembersihan dokumen. |
