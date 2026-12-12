@@ -5,6 +5,7 @@ import { Input } from '#/components/ui/input'
 interface StepNamaDokumenProps {
   grouped?: boolean
   namaDokumen: string
+  contoh?: string
   canAdvanceFromStep3: boolean
   onNamaDokumenChange: (value: string) => void
   onBack: () => void
@@ -14,6 +15,7 @@ interface StepNamaDokumenProps {
 export function StepNamaDokumen({
   grouped = false,
   namaDokumen,
+  contoh = 'Contoh: Laporan Kegiatan Bulanan',
   canAdvanceFromStep3,
   onNamaDokumenChange,
   onBack,
@@ -35,7 +37,7 @@ export function StepNamaDokumen({
           id="nama-dokumen-non-material"
           value={namaDokumen}
           onChange={e => onNamaDokumenChange(e.target.value)}
-          placeholder="Contoh: Laporan Kegiatan Bulanan"
+          placeholder={contoh}
           maxLength={255}
           className="min-h-10 w-full rounded-xl border-brand-border bg-bg-surface px-4 text-sm hover:border-brand-border-strong"
         />

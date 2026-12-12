@@ -40,6 +40,7 @@ import { Route as PpkActivityLogRouteImport } from './routes/ppk/activity-log'
 import { Route as PenanggungJawabKinerjaLaporanKinerjaRouteImport } from './routes/penanggung-jawab-kinerja/laporan-kinerja'
 import { Route as PenanggungJawabKinerjaActivityLogRouteImport } from './routes/penanggung-jawab-kinerja/activity-log'
 import { Route as PegawaiRevisiRouteImport } from './routes/pegawai/revisi'
+import { Route as PegawaiPenambahanDokumenRouteImport } from './routes/pegawai/penambahan-dokumen'
 import { Route as PegawaiPembersihanDokumenRouteImport } from './routes/pegawai/pembersihan-dokumen'
 import { Route as PegawaiMonitoringDokumenTimRouteImport } from './routes/pegawai/monitoring-dokumen-tim'
 import { Route as PegawaiDokumenRouteImport } from './routes/pegawai/dokumen'
@@ -90,6 +91,7 @@ import { Route as ApiPpkInboxRouteImport } from './routes/api/ppk/inbox'
 import { Route as ApiPpkDitolakRouteImport } from './routes/api/ppk/ditolak'
 import { Route as ApiPembersihanDokumenBersihkanRouteImport } from './routes/api/pembersihan-dokumen.bersihkan'
 import { Route as ApiPegawaiRevisiRouteImport } from './routes/api/pegawai/revisi'
+import { Route as ApiPegawaiPenambahanDokumenRouteImport } from './routes/api/pegawai/penambahan-dokumen'
 import { Route as ApiMasterKomponenIdRouteImport } from './routes/api/master-komponen.$id'
 import { Route as ApiMasterKelengkapanIdRouteImport } from './routes/api/master-kelengkapan.$id'
 import { Route as ApiMasterKegiatanIdRouteImport } from './routes/api/master-kegiatan.$id'
@@ -350,6 +352,12 @@ const PegawaiRevisiRoute = PegawaiRevisiRouteImport.update({
   path: '/revisi',
   getParentRoute: () => PegawaiRoute,
 } as any)
+const PegawaiPenambahanDokumenRoute =
+  PegawaiPenambahanDokumenRouteImport.update({
+    id: '/penambahan-dokumen',
+    path: '/penambahan-dokumen',
+    getParentRoute: () => PegawaiRoute,
+  } as any)
 const PegawaiPembersihanDokumenRoute =
   PegawaiPembersihanDokumenRouteImport.update({
     id: '/pembersihan-dokumen',
@@ -603,6 +611,12 @@ const ApiPegawaiRevisiRoute = ApiPegawaiRevisiRouteImport.update({
   path: '/api/pegawai/revisi',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPegawaiPenambahanDokumenRoute =
+  ApiPegawaiPenambahanDokumenRouteImport.update({
+    id: '/api/pegawai/penambahan-dokumen',
+    path: '/api/pegawai/penambahan-dokumen',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMasterKomponenIdRoute = ApiMasterKomponenIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -1176,6 +1190,7 @@ export interface FileRoutesByFullPath {
   '/pegawai/dokumen': typeof PegawaiDokumenRouteWithChildren
   '/pegawai/monitoring-dokumen-tim': typeof PegawaiMonitoringDokumenTimRoute
   '/pegawai/pembersihan-dokumen': typeof PegawaiPembersihanDokumenRoute
+  '/pegawai/penambahan-dokumen': typeof PegawaiPenambahanDokumenRoute
   '/pegawai/revisi': typeof PegawaiRevisiRoute
   '/penanggung-jawab-kinerja/activity-log': typeof PenanggungJawabKinerjaActivityLogRoute
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
@@ -1229,6 +1244,7 @@ export interface FileRoutesByFullPath {
   '/api/master-kegiatan/$id': typeof ApiMasterKegiatanIdRoute
   '/api/master-kelengkapan/$id': typeof ApiMasterKelengkapanIdRoute
   '/api/master-komponen/$id': typeof ApiMasterKomponenIdRoute
+  '/api/pegawai/penambahan-dokumen': typeof ApiPegawaiPenambahanDokumenRoute
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
@@ -1353,6 +1369,7 @@ export interface FileRoutesByTo {
   '/pegawai/activity-log': typeof PegawaiActivityLogRoute
   '/pegawai/monitoring-dokumen-tim': typeof PegawaiMonitoringDokumenTimRoute
   '/pegawai/pembersihan-dokumen': typeof PegawaiPembersihanDokumenRoute
+  '/pegawai/penambahan-dokumen': typeof PegawaiPenambahanDokumenRoute
   '/pegawai/revisi': typeof PegawaiRevisiRoute
   '/penanggung-jawab-kinerja/activity-log': typeof PenanggungJawabKinerjaActivityLogRoute
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
@@ -1406,6 +1423,7 @@ export interface FileRoutesByTo {
   '/api/master-kegiatan/$id': typeof ApiMasterKegiatanIdRoute
   '/api/master-kelengkapan/$id': typeof ApiMasterKelengkapanIdRoute
   '/api/master-komponen/$id': typeof ApiMasterKomponenIdRoute
+  '/api/pegawai/penambahan-dokumen': typeof ApiPegawaiPenambahanDokumenRoute
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
@@ -1535,6 +1553,7 @@ export interface FileRoutesById {
   '/pegawai/dokumen': typeof PegawaiDokumenRouteWithChildren
   '/pegawai/monitoring-dokumen-tim': typeof PegawaiMonitoringDokumenTimRoute
   '/pegawai/pembersihan-dokumen': typeof PegawaiPembersihanDokumenRoute
+  '/pegawai/penambahan-dokumen': typeof PegawaiPenambahanDokumenRoute
   '/pegawai/revisi': typeof PegawaiRevisiRoute
   '/penanggung-jawab-kinerja/activity-log': typeof PenanggungJawabKinerjaActivityLogRoute
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
@@ -1588,6 +1607,7 @@ export interface FileRoutesById {
   '/api/master-kegiatan/$id': typeof ApiMasterKegiatanIdRoute
   '/api/master-kelengkapan/$id': typeof ApiMasterKelengkapanIdRoute
   '/api/master-komponen/$id': typeof ApiMasterKomponenIdRoute
+  '/api/pegawai/penambahan-dokumen': typeof ApiPegawaiPenambahanDokumenRoute
   '/api/pegawai/revisi': typeof ApiPegawaiRevisiRoute
   '/api/pembersihan-dokumen/bersihkan': typeof ApiPembersihanDokumenBersihkanRoute
   '/api/ppk/ditolak': typeof ApiPpkDitolakRoute
@@ -1720,6 +1740,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen'
     | '/pegawai/monitoring-dokumen-tim'
     | '/pegawai/pembersihan-dokumen'
+    | '/pegawai/penambahan-dokumen'
     | '/pegawai/revisi'
     | '/penanggung-jawab-kinerja/activity-log'
     | '/penanggung-jawab-kinerja/laporan-kinerja'
@@ -1773,6 +1794,7 @@ export interface FileRouteTypes {
     | '/api/master-kegiatan/$id'
     | '/api/master-kelengkapan/$id'
     | '/api/master-komponen/$id'
+    | '/api/pegawai/penambahan-dokumen'
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
@@ -1897,6 +1919,7 @@ export interface FileRouteTypes {
     | '/pegawai/activity-log'
     | '/pegawai/monitoring-dokumen-tim'
     | '/pegawai/pembersihan-dokumen'
+    | '/pegawai/penambahan-dokumen'
     | '/pegawai/revisi'
     | '/penanggung-jawab-kinerja/activity-log'
     | '/penanggung-jawab-kinerja/laporan-kinerja'
@@ -1950,6 +1973,7 @@ export interface FileRouteTypes {
     | '/api/master-kegiatan/$id'
     | '/api/master-kelengkapan/$id'
     | '/api/master-komponen/$id'
+    | '/api/pegawai/penambahan-dokumen'
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
@@ -2078,6 +2102,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen'
     | '/pegawai/monitoring-dokumen-tim'
     | '/pegawai/pembersihan-dokumen'
+    | '/pegawai/penambahan-dokumen'
     | '/pegawai/revisi'
     | '/penanggung-jawab-kinerja/activity-log'
     | '/penanggung-jawab-kinerja/laporan-kinerja'
@@ -2131,6 +2156,7 @@ export interface FileRouteTypes {
     | '/api/master-kegiatan/$id'
     | '/api/master-kelengkapan/$id'
     | '/api/master-komponen/$id'
+    | '/api/pegawai/penambahan-dokumen'
     | '/api/pegawai/revisi'
     | '/api/pembersihan-dokumen/bersihkan'
     | '/api/ppk/ditolak'
@@ -2271,6 +2297,7 @@ export interface RootRouteChildren {
   ApiLaporanKinerjaRoute: typeof ApiLaporanKinerjaRoute
   ApiLaporanSayaRoute: typeof ApiLaporanSayaRouteWithChildren
   ApiLaporanTautanRoute: typeof ApiLaporanTautanRouteWithChildren
+  ApiPegawaiPenambahanDokumenRoute: typeof ApiPegawaiPenambahanDokumenRoute
   ApiPegawaiRevisiRoute: typeof ApiPegawaiRevisiRoute
   ApiPpkDitolakRoute: typeof ApiPpkDitolakRoute
   ApiPpkInboxRoute: typeof ApiPpkInboxRoute
@@ -2528,6 +2555,13 @@ declare module '@tanstack/react-router' {
       path: '/revisi'
       fullPath: '/pegawai/revisi'
       preLoaderRoute: typeof PegawaiRevisiRouteImport
+      parentRoute: typeof PegawaiRoute
+    }
+    '/pegawai/penambahan-dokumen': {
+      id: '/pegawai/penambahan-dokumen'
+      path: '/penambahan-dokumen'
+      fullPath: '/pegawai/penambahan-dokumen'
+      preLoaderRoute: typeof PegawaiPenambahanDokumenRouteImport
       parentRoute: typeof PegawaiRoute
     }
     '/pegawai/pembersihan-dokumen': {
@@ -2878,6 +2912,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pegawai/revisi'
       fullPath: '/api/pegawai/revisi'
       preLoaderRoute: typeof ApiPegawaiRevisiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pegawai/penambahan-dokumen': {
+      id: '/api/pegawai/penambahan-dokumen'
+      path: '/api/pegawai/penambahan-dokumen'
+      fullPath: '/api/pegawai/penambahan-dokumen'
+      preLoaderRoute: typeof ApiPegawaiPenambahanDokumenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/master-komponen/$id': {
@@ -3680,6 +3721,7 @@ interface PegawaiRouteChildren {
   PegawaiDokumenRoute: typeof PegawaiDokumenRouteWithChildren
   PegawaiMonitoringDokumenTimRoute: typeof PegawaiMonitoringDokumenTimRoute
   PegawaiPembersihanDokumenRoute: typeof PegawaiPembersihanDokumenRoute
+  PegawaiPenambahanDokumenRoute: typeof PegawaiPenambahanDokumenRoute
   PegawaiRevisiRoute: typeof PegawaiRevisiRoute
   PegawaiLaporanKegiatanRoute: typeof PegawaiLaporanKegiatanRoute
   PegawaiLaporanSayaRoute: typeof PegawaiLaporanSayaRoute
@@ -3690,6 +3732,7 @@ const PegawaiRouteChildren: PegawaiRouteChildren = {
   PegawaiDokumenRoute: PegawaiDokumenRouteWithChildren,
   PegawaiMonitoringDokumenTimRoute: PegawaiMonitoringDokumenTimRoute,
   PegawaiPembersihanDokumenRoute: PegawaiPembersihanDokumenRoute,
+  PegawaiPenambahanDokumenRoute: PegawaiPenambahanDokumenRoute,
   PegawaiRevisiRoute: PegawaiRevisiRoute,
   PegawaiLaporanKegiatanRoute: PegawaiLaporanKegiatanRoute,
   PegawaiLaporanSayaRoute: PegawaiLaporanSayaRoute,
@@ -4148,6 +4191,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLaporanKinerjaRoute: ApiLaporanKinerjaRoute,
   ApiLaporanSayaRoute: ApiLaporanSayaRouteWithChildren,
   ApiLaporanTautanRoute: ApiLaporanTautanRouteWithChildren,
+  ApiPegawaiPenambahanDokumenRoute: ApiPegawaiPenambahanDokumenRoute,
   ApiPegawaiRevisiRoute: ApiPegawaiRevisiRoute,
   ApiPpkDitolakRoute: ApiPpkDitolakRoute,
   ApiPpkInboxRoute: ApiPpkInboxRoute,

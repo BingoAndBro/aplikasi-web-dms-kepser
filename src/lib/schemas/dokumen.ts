@@ -20,7 +20,7 @@ const lampiranUrlSchema = z.object({
 
 export const lampiranUrlsSchema = z.array(lampiranUrlSchema)
 
-const requestLampiranUrlsSchema = z.array(lampiranUrlSchema).superRefine((lampiranUrls, ctx) => {
+export const requestLampiranUrlsSchema = z.array(lampiranUrlSchema).superRefine((lampiranUrls, ctx) => {
   const duplicateName = findDuplicateAdditionalKelengkapanName(lampiranUrls)
   if (!duplicateName) return
 

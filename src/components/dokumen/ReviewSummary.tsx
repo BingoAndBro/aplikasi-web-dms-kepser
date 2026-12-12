@@ -20,7 +20,7 @@ type SummaryItemProps = {
   className?: string
 }
 
-function SummaryItem({ label, value, className = '' }: SummaryItemProps) {
+export function SummaryItem({ label, value, className = '' }: SummaryItemProps) {
   return (
     <div className={`min-w-0 rounded-lg border border-brand-border bg-bg-surface px-3 py-2.5 ${className}`}>
       <p className="text-[9px] font-semibold text-stone-400">{label}</p>
@@ -38,7 +38,7 @@ type SummaryGroupProps = {
   children: ReactNode
 }
 
-function SummaryGroup({ icon, title, subtitle, children }: SummaryGroupProps) {
+export function SummaryGroup({ icon, title, subtitle, children }: SummaryGroupProps) {
   return (
     <section className="min-w-0 rounded-xl border border-brand-border bg-bg-surface p-3">
       <div className="mb-3 flex items-center gap-2.5">

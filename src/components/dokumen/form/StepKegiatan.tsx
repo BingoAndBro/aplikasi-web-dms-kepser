@@ -7,7 +7,7 @@ interface StepKegiatanProps {
   grouped?: boolean
   fungsiId: string
   kegiatanId: string
-  kegiatanList: KegiatanRow[]
+  kegiatanList: Pick<KegiatanRow, 'id' | 'nama'>[]
   loadingKegiatan: boolean
   canAdvanceFromStep2: boolean
   onKegiatanChange: (id: string) => void

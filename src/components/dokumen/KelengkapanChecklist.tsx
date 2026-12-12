@@ -47,6 +47,8 @@ interface KelengkapanChecklistProps {
   kategoriPermintaanId?: string
   detailPermintaanId?: string
   isNonMaterial?: boolean  // NEW: jika true, skip admin kelengkapan
+  /** Batas jumlah dokumen pendukung; tanpa nilai berarti tidak dibatasi. */
+  maxDokumen?: number
 }
 
 export function KelengkapanChecklist({
@@ -60,6 +62,7 @@ export function KelengkapanChecklist({
   kategoriPermintaanId,
   detailPermintaanId,
   isNonMaterial = false,
+  maxDokumen = Infinity,
 }: KelengkapanChecklistProps) {
   const [items, setItems] = useState<KelengkapanItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -221,6 +224,7 @@ export function KelengkapanChecklist({
   ).length
 
   const totalCount = items.length + userDocs.length
+  const bisaTambah = userDocs.length < maxDokumen
   const requiredReady = requiredCount === 0 || uploadedCount >= requiredCount
   const attachmentReady = requiredReady && lampiranUrls.length > 0
 
@@ -311,7 +315,7 @@ export function KelengkapanChecklist({
                 Tambahkan dokumen pendukung untuk melengkapi
               </p>
             </div>
-            {!showAddForm && userDocs.length > 0 && (
+            {!showAddForm && userDocs.length > 0 && bisaTambah && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -421,6 +425,10 @@ export function KelengkapanChecklist({
                 Batal
               </Button>
             </div>
+          ) : !bisaTambah ? (
+            <p className="py-1.5 text-center text-[11px] text-on-surface-variant">
+              Batas {maxDokumen} lampiran sudah tercapai.
+            </p>
           ) : (
             <button
               type="button"

@@ -30,6 +30,7 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | Pegawai | Halaman Revisi Dokumen | `/pegawai/dokumen/:id/revisi` | `routes/pegawai/dokumen/$id/revisi.tsx` | `dokumen/AttachmentEditor`, `dokumen/BatalkanDokumenButton`, `dokumen/ActivityLog`, `ui/ConfirmDialog` | `pegawai/31-…` s.d. `34-…` |
 | Pegawai | Laporan Saya | `/pegawai/laporan/saya` | `routes/pegawai/laporan/saya.tsx` | `laporan/PeriodeSelector`, `laporan/HierarchicalFilter`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog` | `pegawai/40-…`, `41-…` |
 | Pegawai | Log Aktivitas | `/pegawai/activity-log` | `routes/pegawai/activity-log.tsx` | `activity-log/ActivityLogView` (`scope="self"`) | `pegawai/50-log-aktivitas.png` |
+| Ketua Tim | Penambahan Dokumen (wizard) | `/pegawai/penambahan-dokumen` | `routes/pegawai/penambahan-dokumen.tsx` | `StepIndicator`, `form/StepFungsiTanggal`, `form/StepKegiatan`, `form/StepKomponen`, `form/StepNamaDokumen`, `KelengkapanChecklist` (`maxDokumen`), `ConfirmDialog` | tidak dipotret |
 | Ketua Tim | Monitoring Dokumen Tim | `/pegawai/monitoring-dokumen-tim` | `routes/pegawai/monitoring-dokumen-tim.tsx` | `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `SummaryCard` (dari `kinerja/MonitoringRealisasiView`) | `ketua-tim/01-…`, `02-…` |
 | Ketua Tim | Laporan Kegiatan | `/pegawai/laporan/kegiatan` | `routes/pegawai/laporan/kegiatan.tsx` | `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `arsip/ManualArsipDetailDialog`, `SummaryCard` | `ketua-tim/03-…` s.d. `05-…`, `11-…` |
 | Ketua Tim | Pembersihan Dokumen (Non-Material) | `/pegawai/pembersihan-dokumen` | `routes/pegawai/pembersihan-dokumen.tsx` | `ui/ConfirmDialog` (`requireTyped`), `dokumen/DokumenDetailDialog` | `ketua-tim/06-…` s.d. `09-…` |
@@ -96,7 +97,7 @@ Kolom terakhir menjawab pertanyaan apakah anggota kelompok benar-benar merender 
 | E | Laporan halaman Pegawai/Ketua Tim (Saya, Kegiatan, Monitoring Tim) | `laporan/*`, `DokumenDetailDialog`, `ExportZipDialog` | **Tidak.** Tiga berkas besar terpisah |
 | F | Arsip/berkas KSBU | `ArchivePagePrimitives` | **Tidak.** Primitif bersama |
 | G | Data master Admin | `AdminPagePrimitives` | **Tidak.** Primitif bersama |
-| H | Wizard pengajuan/penambahan | `StepIndicator` + `form/Step*` | **Tidak.** Dua berkas; tiga langkah form dipakai bersama |
+| H | Wizard pengajuan/penambahan | `StepIndicator` + `form/Step*` | **Tidak.** Tiga berkas (Ajukan Dokumen, Penambahan Dokumen KSBU, Penambahan Dokumen Ketua Tim); tiga langkah form dipakai bersama |
 | I | Log Aktivitas | `activity-log/ActivityLogView` | **Ya.** Route 6 baris |
 | J | Dashboard peran | `RoleDashboardPrimitives` | **Tidak.** Primitif bersama |
 | K | Dialog (konfirmasi, pop-up detail, ekspor ZIP) | `ui/ConfirmDialog`, `DokumenDetailDialog`, `ExportZipDialog` | Ya untuk tiap komponen dialog; ada beberapa varian lokal |

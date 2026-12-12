@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
-import { ketuaTimAssignments, masterKegiatan } from '#/db/schema/master'
+import { ketuaTimAssignments, masterFungsi, masterKegiatan } from '#/db/schema/master'
 import {
   createUnauthorizedResponse,
   getLocalServerSession,
@@ -28,12 +28,17 @@ export const Route = createFileRoute('/api/users/me/ketua-tim')({
             .select({
               id: ketuaTimAssignments.kegiatanId,
               nama: masterKegiatan.nama,
+              fungsi_id: masterKegiatan.fungsiId,
+              fungsi_nama: masterFungsi.nama,
+              // Kegiatan atau fungsi nonaktif tidak bisa dipakai untuk dokumen baru.
+              is_active: sql<boolean>`${masterKegiatan.isActive} and ${masterFungsi.isActive}`,
             })
             .from(ketuaTimAssignments)
             .innerJoin(
               masterKegiatan,
               eq(ketuaTimAssignments.kegiatanId, masterKegiatan.id),
             )
+            .innerJoin(masterFungsi, eq(masterFungsi.id, masterKegiatan.fungsiId))
             .where(eq(ketuaTimAssignments.userId, session.user.id))
             .orderBy(asc(masterKegiatan.nama))
 

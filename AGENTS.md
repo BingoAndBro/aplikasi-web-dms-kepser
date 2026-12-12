@@ -44,7 +44,7 @@ Konstanta: `src/lib/constants/roles.ts`.
 Aturan:
 - Pengguna boleh punya beberapa peran non-admin dan berpindah peran aktif lewat header.
 - `ADMIN` berdiri sendiri: tidak digabung dengan peran lain dan **tidak bisa membaca atau memproses dokumen**.
-- **Ketua Tim bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu Ketua Tim. Pegawai yang ditugaskan mendapat menu Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
+- **Ketua Tim bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu Ketua Tim. Pegawai yang ditugaskan mendapat menu Penambahan Dokumen, Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
 - Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; Ketua Tim dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/Ketua Tim ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
 
 ---
@@ -60,6 +60,8 @@ Aturan:
 - **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan Ketua Tim tanpa persetujuan,
   langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
+  Penambahannya lewat `POST /api/pegawai/penambahan-dokumen` (`src/lib/dokumen/penambahan-ketua-tim.ts`); penugasan diperiksa
+  ulang di dalam transaksi, dan file kembali ke area tertunda bila penyimpanan gagal.
 - `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: dokumen, lampiran, dan riwayat tetap ada.
 - Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).
@@ -151,6 +153,7 @@ memaksa logout seperti simpan tema/identitas.
 | Ekspor ZIP | 500 dokumen | `src/lib/export/document-zip.ts` |
 | Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
+| Lampiran penambahan dokumen Ketua Tim | 1–5 file | `src/lib/schemas/penambahan-dokumen.ts` |
 | Catatan penolakan, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
 | Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
@@ -178,7 +181,7 @@ src/lib/storage/                  unggah, pindah, hapus, akses file bertoken
 src/lib/archive/                  berkas arsip, klasifikasi, pemusnahan fisik
 src/lib/laporan/                  laporan, periode, tautan laporan
 src/lib/export/document-zip.ts    satu-satunya perakit ZIP
-src/lib/dokumen/                  submit, revisi, pembersihan, konflik transisi
+src/lib/dokumen/                  submit, penambahan Ketua Tim, revisi, pembersihan, konflik transisi
 src/db/schema/                    skema Drizzle: auth, master, dokumen, arsip, audit, app
 src/config/navigation.ts          menu per peran
 src/components/layout/AppLayout.tsx  bootstrap auth klien

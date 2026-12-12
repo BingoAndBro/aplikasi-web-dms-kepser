@@ -7,8 +7,9 @@ interface StepFungsiTanggalProps {
   grouped?: boolean
   showFungsi?: boolean
   showTanggal?: boolean
+  labelTanggal?: string
   fungsiId: string
-  fungsiList: FungsiRow[]
+  fungsiList: Pick<FungsiRow, 'id' | 'nama' | 'jumlah_kegiatan'>[]
   loadingFungsi: boolean
   tanggal: string
   tanggalError: string
@@ -29,6 +30,7 @@ export function StepFungsiTanggal({
   grouped = false,
   showFungsi = true,
   showTanggal = true,
+  labelTanggal = 'Pilih Tanggal Laporan',
   fungsiId,
   fungsiList,
   loadingFungsi,
@@ -104,7 +106,7 @@ export function StepFungsiTanggal({
       {showTanggal && (
         <div className="space-y-2">
           <label className="text-[11px] font-bold text-zinc-700">
-            Pilih Tanggal Laporan <span className="text-warning-solid">*</span>
+            {labelTanggal} <span className="text-warning-solid">*</span>
           </label>
           <DatePicker
             value={tanggal}

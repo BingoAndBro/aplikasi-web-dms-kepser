@@ -14,6 +14,7 @@ export const ROUTES = {
     REVISI: '/pegawai/revisi',
     LAPORAN_SAYA: '/pegawai/laporan/saya',
     LAPORAN_KEGIATAN: '/pegawai/laporan/kegiatan',
+    PENAMBAHAN_DOKUMEN: '/pegawai/penambahan-dokumen',
     MONITORING_DOKUMEN_TIM: '/pegawai/monitoring-dokumen-tim',
     PEMBERSIHAN_DOKUMEN: '/pegawai/pembersihan-dokumen',
     ACTIVITY_LOG: '/pegawai/activity-log',
@@ -77,6 +78,7 @@ export const GOOGLE_DRIVE_API = {
 } as const
 
 export const DOKUMEN_API = {
+  penambahanKetuaTim: '/api/pegawai/penambahan-dokumen',
   batalkan: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/batalkan`,
 } as const
 
