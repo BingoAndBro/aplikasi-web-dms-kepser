@@ -17,6 +17,7 @@ import { auditLog } from '#/db/schema/audit/audit-log'
 import { DRIVE_ROOT_FOLDER_NAME } from '#/lib/google-drive/config'
 import { classifyDriveError } from '#/lib/google-drive/drive-errors'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
+import { PRIORITAS_CABUT_IZIN, antrekanIzinAkar } from '#/lib/google-drive/tandai-perubahan'
 import {
   DRIVE_PESAN_GALAT,
   buildDriveFolderName,
@@ -213,6 +214,8 @@ export async function simpanAkunTerhubung(input: {
       if (target.status === 'AKTIF') {
         await enqueueDriveJob(tx, { jenis: 'PERIKSA_ARSIP', akunId: target.id, targetId: target.id, now })
       }
+      // Selama akun terputus, bisa ada pegawai yang dinonaktifkan atau berganti email.
+      await antrekanIzinAkar(tx, { prioritas: PRIORITAS_CABUT_IZIN, now })
       return target
     })
   } catch (error) {

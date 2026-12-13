@@ -19,6 +19,7 @@ import {
 } from '#/lib/google-drive/jobs'
 import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google-drive/periksa-arsip'
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
+import { buatHandlerSinkronIzin } from '#/lib/google-drive/sinkron-izin'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
 import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
 
@@ -75,6 +76,7 @@ export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
     handlers: {
       SINKRON_DOKUMEN: buatHandlerSinkronDokumen(),
       SINKRON_FOLDER: buatHandlerSinkronFolder(),
+      SINKRON_IZIN: buatHandlerSinkronIzin(),
       PERIKSA_ARSIP: buatHandlerPeriksaArsip(),
     },
     pastikanJadwalPemeriksaan: (now) => pastikanJadwalPemeriksaan({ now }),

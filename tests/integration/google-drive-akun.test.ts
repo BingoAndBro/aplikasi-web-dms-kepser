@@ -157,8 +157,8 @@ describe('simpanAkunTerhubung', () => {
 
       // Dokumen lama langsung dikejar, tanpa menunggu pukul 15.00.
       const job = await tx.select().from(app.driveJob).where(eq(app.driveJob.akunId, result.id))
-      expect(job).toHaveLength(1)
-      expect(job[0]).toMatchObject({ jenis: 'PERIKSA_ARSIP', targetId: result.id, status: 'MENUNGGU', jadwalBerikut: NOW })
+      expect(job.map(item => item.jenis).sort()).toEqual(['PERIKSA_ARSIP', 'SINKRON_IZIN'])
+      for (const item of job) expect(item).toMatchObject({ status: 'MENUNGGU', jadwalBerikut: NOW })
     })
   })
 

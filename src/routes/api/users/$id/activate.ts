@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { activateLocalUser, isValidUserId } from '#/lib/users/local-user-mutations'
 
 // ---------------------------------------------------------------------------
@@ -36,6 +37,7 @@ export const Route = createFileRoute('/api/users/$id/activate')({
             return Response.json({ error: result.error }, { status: result.status ?? 400 })
           }
 
+          triggerDriveRunner()
           return Response.json({ success: true, message: 'User berhasil diaktifkan' })
         } catch (err: any) {
           console.error('[API] /api/users/[id]/activate error:', err)

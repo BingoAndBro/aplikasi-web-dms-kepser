@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useState } from 'react'
 
 import { DashboardShell } from '#/components/dashboard/DashboardShell'
+import { KartuArsipDrive } from '#/components/dashboard/KartuArsipDrive'
 import {
   DashboardActionRow,
   DashboardEmptyState,
@@ -139,6 +140,8 @@ function PegawaiLayout() {
               tone="warning"
             />
           </div>
+
+          <KartuArsipDrive />
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
             <DashboardSection

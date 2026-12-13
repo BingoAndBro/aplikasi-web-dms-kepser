@@ -10,8 +10,8 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 | A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai (`6574876`) |
 | A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai (`e260a0b`); `0027` sudah dijalankan di basis data pengembangan |
 | A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai (`50616d9`) |
-| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai (`a766192`), jadwal 15.00 menunggu commit |
-| A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | belum |
+| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai (`a766192`), jadwal 15.00 (`8eaba29`) |
+| A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | selesai, menunggu commit |
 | A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | belum |
 | A7 | Halaman ADMIN Tautan Dibagikan | A6 | belum |
 | A8 | Migrasi `0028`, sisa kode lama, E2E, dokumentasi, uji terima | semua | belum |
@@ -210,6 +210,18 @@ Hasil dan catatan pelaksanaan:
   supaya tidak diabaikan diam-diam.
 - Tes: lima keadaan kartu, ganti/kosongkan email, nonaktif lalu aktif lagi, menjadi ADMIN, email ditolak Google, email ganda (409),
   email akun kantor, 401/403.
+
+Hasil dan catatan pelaksanaan:
+- **`emailSeharusnya()` satu-satunya penentu siapa yang boleh.** Handler menyamakan seluruh daftar Pelihat, jadi job ganda atau
+  terlambat aman. Semua izin selain pemilik dan yang seharusnya dicabut, **termasuk orang yang ditambahkan langsung lewat Google Drive**.
+- **Target `SINKRON_IZIN` boleh baris `drive_arsip_file`** (di §4.2 hanya folder), supaya izin asing yang dipasang di satu file bisa dicabut.
+- **Folder akar selalu disamakan setiap pemeriksaan**, di semua akun yang belum diputus. Ini sekaligus mengulang izin yang dulu gagal.
+- **Email yang ditolak Google tidak dicoba lagi otomatis.** Menyimpan email yang sama di Profil berarti mencoba lagi.
+- **Satu email bermasalah tidak menghalangi pegawai lain;** galatnya baru dilaporkan setelah semua selesai.
+- **Akses sedang disiapkan tetapi akun perlu dihubungkan ulang** tampil sebagai "Arsip belum tersedia", bukan menunggu tanpa akhir.
+- `auth.users.email` kini hanya ditulis lewat Profil. Audit memuat email lama dan baru; log server tidak memuat email.
+- **Belum terbukti dengan Google asli** (§12): kode galat email non-Google, dan ID izin warisan yang sama di folder anak. Bila ID-nya
+  ternyata berbeda, pemeriksaan mengantrekan job berlebih, tetapi izin warisan tetap dibandingkan ulang dengan folder induknya sebelum dicabut.
 
 ## 6. A6 — Tautan Google Drive baru
 

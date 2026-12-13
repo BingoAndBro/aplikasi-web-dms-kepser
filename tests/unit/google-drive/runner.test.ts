@@ -414,8 +414,8 @@ describe('nasib job selain SELESAI', () => {
     expect(tautanGagal).toEqual([])
   })
 
-  it('deps bawaan punya handler arsip dokumen, folder, dan pemeriksaan', async () => {
+  it('deps bawaan punya handler arsip dokumen, folder, izin, dan pemeriksaan', async () => {
     const { createDefaultDriveRunnerDeps } = await import('#/lib/google-drive/runner')
-    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'PERIKSA_ARSIP'])
+    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'SINKRON_IZIN', 'PERIKSA_ARSIP'])
   })
 })

@@ -104,11 +104,12 @@ Aturan:
 Modul `src/lib/google-drive/`.
 
 > **Sedang dibangun ulang** menjadi arsip kantor (spec `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`, rencana
-> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A4: setiap dokumen yang selesai, termasuk
+> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A5: setiap dokumen yang selesai, termasuk
 > dokumen lama, otomatis disalin ke arsip di akun `AKTIF`, dan dihapus dari sana saat dokumennya dikembalikan, dibatalkan, dibersihkan,
-> dimusnahkan, atau dihapus. Isi Drive diperiksa setiap hari. Belum ada yang diberi akses ke arsipnya (A5), dan tautan DRIVE baru masih ditolak (409
-> `SEDANG_DIPERBARUI`, A6). Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE aktif.
-> **Jangan menghubungkan akun Google asli di komputer pengembangan**: semua dokumen di basis datanya langsung terunggah ke sana. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
+> dimusnahkan, atau dihapus. Isi Drive diperiksa setiap hari. Pegawai yang mengonfirmasi email Google-nya di
+> Profil bisa membuka seluruh arsip. Tautan DRIVE baru masih ditolak (409 `SEDANG_DIPERBARUI`, A6). Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE aktif.
+> **Jangan menghubungkan akun Google asli di komputer pengembangan**: semua dokumen di basis datanya langsung terunggah ke sana
+> dan pegawai yang emailnya terdaftar mendapat akses. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
 > sampai A8 sebagai acuan.
 
 **Tabel** (skema `app`, migrasi `0024` dan `0027`):
@@ -121,7 +122,9 @@ Modul `src/lib/google-drive/`.
 | `drive_job` | Antrean umum: `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `SINKRON_TAUTAN`, `HAPUS_TAUTAN`, `PERIKSA_ARSIP` (`HAPUS_FILE` hanya riwayat). `target_id` menunjuk dokumen arsip, folder, tautan, atau akun, tanpa FK | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (akun, jenis, target); satu target tidak pernah `PROSES` di dua job |
 | `drive_folder` | Folder buatan DMS per akun, dikenali lewat `kunci` (`AKAR`, `ARSIP`, `FUNGSI:…`, `KEGIATAN:…`, `PERIODE:…`, `DOKUMEN:…`, `MANUAL:…`) | `selaras = false`: perlu disamakan; `drive_id` `NULL`: belum dibuat |
 | `drive_arsip_dokumen`, `drive_arsip_file` | Satu dokumen (`DOKUMEN` atau `MANUAL_ARSIP`) dan file-filenya di arsip satu akun | dokumen: `MENUNGGU` → `LENGKAP` / `KOSONG` / `DIHAPUS` / `GAGAL`; file: `MENUNGGU` → `TERUNGGAH` / `TIDAK_TERSEDIA` |
-| `drive_izin`, `drive_akses_pegawai`, `laporan_tautan_item`, `laporan_tautan_email` | Izin pegawai dan tautan baru; baru tabelnya (A5, A6) | lihat spec §5 |
+| `drive_akses_pegawai` | Email Google yang dikonfirmasi pegawai sendiri; unik antarpegawai | `bisa_dibuka_pada`: pegawai sudah menjawab "Ya, bisa" |
+| `drive_izin` | Pelihat yang diberikan DMS per folder | `AKTIF` / `DITOLAK` (bukan akun Google) |
+| `laporan_tautan_item`, `laporan_tautan_email` | Tautan baru; baru tabelnya (A6) | lihat spec §5 |
 
 **Arsip dokumen.** Susunan: `DMS Kepser/Arsip/<fungsi>/<kegiatan>/<periode>/<tanggal nama dokumen>/<lampiran>` (aturan nama di
 `src/lib/susunan/nama-arsip.ts`). Yang seharusnya ada di Drive ditentukan **satu fungsi**, `putuskanKeadaanArsip()` di
@@ -136,7 +139,17 @@ dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus per
   Jadwal yang terlewat dikerjakan saat server menyala; menghubungkan akun langsung memulai pemeriksaan.
 - **Rem pengaman** (`rem-pengaman.ts`): bila yang hilang lebih dari 20 item **dan** lebih dari 10%, tidak ada yang dibuat ulang sampai
   ADMIN menekan **Buat ulang** (`perlu_tinjauan_sejak`).
-- Akun `NONAKTIF` hanya menerima penghapusan. Email yang pernah diputus memakai baris akun dan catatan foldernya yang lama.
+- Akun `NONAKTIF` hanya menerima penghapusan dan pencabutan izin. Email yang pernah diputus memakai baris akun dan catatan foldernya yang lama.
+
+**Akses pegawai ke arsip.** Yang boleh membuka folder `DMS Kepser` ditentukan **satu fungsi**, `emailSeharusnya()` di `email-akses.ts`:
+akun aktif, bukan ADMIN, dan emailnya dikonfirmasi pemiliknya di Profil. Handler `SINKRON_IZIN` (`sinkron-izin.ts`) menyamakan daftar
+Pelihat di Drive dengannya dan **mencabut semua izin lain**, termasuk yang ditambahkan manual dan "siapa saja yang punya link".
+- Pegawai: `GET /api/google-drive/arsip` (keadaan kartu, link hanya bila `SIAP`), `PUT …/arsip/email`, `POST …/arsip/bisa-dibuka`; ADMIN 403.
+  Kepala Sub Bagian Umum boleh mengosongkan email karena memegang akun kantor. Audit `EMAIL_DRIVE_DIUBAH`.
+- ADMIN tidak bisa mengisi atau mengubah email pengguna: API pengguna menolak `email` dengan 400.
+- Nonaktif, aktif lagi, atau ganti peran memanggil `tandaiAksesPenggunaBerubah` di transaksinya (pencabutan prioritas 0).
+- Pemeriksaan harian selalu menyamakan folder akar, dan mengantrekan folder atau file lain yang punya izin tidak dikenal.
+- Log tidak pernah memuat email pegawai.
 
 **Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
 `/lampiran/...` menjawab 404 identik untuk tautan DRIVE. Riwayat mengembalikan `path: null`; satu-satunya jalan buka adalah
@@ -218,7 +231,9 @@ src/routes/api/laporan/tautan*.ts rute buat/riwayat/cabut/coba lagi tautan lapor
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
 src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner,
                                   tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip,
+                                  email-akses (siapa yang boleh, keadaan kartu), sinkron-izin (Pelihat di Drive),
                                   periksa-arsip (pemeriksaan harian), rem-pengaman, jadwal-pemeriksaan, arsip-admin (kartu ADMIN)
+src/routes/api/google-drive/arsip/  akses arsip milik pegawai; layar: dashboard/KartuArsipDrive.tsx, profile/EmailArsipSection.tsx
 src/server/plugins/drive-runner.ts  menyalakan runner Drive saat server menyala
 src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx  UI tautan dan pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
@@ -249,6 +264,7 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - **Status atau aksi** → constants, types, `fsm.ts`, `tests/fsm.test.ts`, badge/filter, file ini.
 - **Rute** → `routes.ts`, `navigation.ts`; `src/routeTree.gen.ts` dibuat ulang otomatis oleh `pnpm dev`/`pnpm build`, jangan diedit manual.
 - **Hak akses** → periksa rute API terkait dan `document-file-access.ts`, lalu tambah tes negatif (`401`/`403`).
+- **Pengguna (aktif/nonaktif, peran)** → panggil `tandaiAksesPenggunaBerubah` di transaksi yang sama dan `triggerDriveRunner()` setelah commit.
 - **File/penyimpanan** → tetap lewat `src/lib/storage/*`, cek `DIMUSNAHKAN`, jangan bocorkan path/token.
 - **Status, lampiran, nama, tanggal, atau penghapusan dokumen** (termasuk dokumen Kasubag) → panggil `tandaiDokumenBerubah` di transaksi
   yang sama dan `triggerDriveRunner()` setelah commit (§3A), lalu tambah aksinya di `tests/integration/arsip-drive-pemicu.test.ts`.

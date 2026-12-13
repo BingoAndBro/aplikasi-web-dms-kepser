@@ -31,6 +31,7 @@ vi.mock('#/lib/users/local-user-mutations', () => ({
 
 const CANONICAL_ROLES = ['PEGAWAI', 'PPK', 'PPSPM', 'KEPALA_SUB_BAGIAN_UMUM', 'PENANGGUNG_JAWAB_KINERJA', 'ADMIN']
 
+import { updateUserRequestBoundarySchema } from '#/lib/schemas/user'
 import { Route } from '#/routes/api/users/index'
 
 type PostHandler = (args: { request: Request }) => Promise<Response>
@@ -74,6 +75,25 @@ describe('POST /api/users username casing', () => {
 
     expect(response.status).toBe(400)
     expect(mocks.createLocalUserWithRoles).not.toHaveBeenCalled()
+  })
+})
+
+describe('email diisi pemilik akun, bukan ADMIN', () => {
+  it('POST menolak email dengan penjelasan, termasuk email kosong', async () => {
+    vi.clearAllMocks()
+    mocks.getLocalServerSession.mockResolvedValue({ userId: 'admin-id', roles: ['ADMIN'] })
+    for (const email of ['budi@contoh.test', '']) {
+      const response = await postHandler({ request: createUserRequest({ email }) })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'Email diisi sendiri oleh pemilik akun di Profil' })
+    }
+    expect(mocks.createLocalUserWithRoles).not.toHaveBeenCalled()
+  })
+
+  it('PATCH menolak email', () => {
+    const hasil = updateUserRequestBoundarySchema.safeParse({ nama_lengkap: 'Budi', email: 'budi@contoh.test' })
+    expect(hasil.success).toBe(false)
+    expect(updateUserRequestBoundarySchema.safeParse({ nama_lengkap: 'Budi' }).success).toBe(true)
   })
 })
 

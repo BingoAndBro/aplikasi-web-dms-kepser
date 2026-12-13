@@ -42,6 +42,7 @@ let client: ClientModule
 let app: typeof import('#/db/schema/app')
 let arsip: typeof import('#/db/schema/arsip')
 let dokumenSchema: typeof import('#/db/schema/dokumen')
+let auth: typeof import('#/db/schema/auth')
 let master: typeof import('#/db/schema/master')
 let akarStorage: string
 let akarLama: string | undefined
@@ -51,6 +52,7 @@ beforeAll(async () => {
   app = await import('#/db/schema/app')
   arsip = await import('#/db/schema/arsip')
   dokumenSchema = await import('#/db/schema/dokumen')
+  auth = await import('#/db/schema/auth')
   master = await import('#/db/schema/master')
   holder.userId = (await client.pool.query<{ id: string }>('select id from auth.users order by created_at limit 1')).rows[0].id
 })
@@ -161,6 +163,17 @@ class Dunia {
     await this.tx.insert(app.driveArsipDokumen).values({ akunId: this.akunId, sumber, sumberId, status: 'LENGKAP' })
   }
 
+  /** Pegawai lain yang emailnya terdaftar di arsip. */
+  async pegawai({ aktif = true } = {}) {
+    await this.folder('AKAR')
+    const [user] = await this.tx.insert(auth.users)
+      .values({ username: `u${randomUUID().slice(0, 12)}`, passwordHash: 'x', isActive: aktif }).returning({ id: auth.users.id })
+    const [role] = await this.tx.select({ id: auth.roles.id }).from(auth.roles).where(eq(auth.roles.nama, 'PEGAWAI'))
+    await this.tx.insert(auth.userRoles).values({ userId: user.id, roleId: role.id })
+    await this.tx.insert(app.driveAksesPegawai).values({ userId: user.id, email: `${user.id}@contoh.test` })
+    return user.id
+  }
+
   async folder(kunci: string) {
     if (!this.akunId) return
     await this.tx.insert(app.driveFolder).values({ akunId: this.akunId, kunci, nama: 'Lama', driveId: randomUUID() })
@@ -201,8 +214,8 @@ type Aksi = {
   peran: string
   /** Menyiapkan data, lalu mengembalikan permintaannya dan antrean yang diharapkan. */
   siapkan: (d: Dunia) => Promise<{ kirim: () => Promise<Response>; harapan: (hasil: any) => string[] }>
-  /** 10 = diunggah, 0 = dihapus dari arsip, 20 = ganti nama folder. */
-  prioritas: 10 | 0 | 20
+  /** 10 = diunggah, 0 = dihapus atau dicabut, 20 = ganti nama folder, 5 = memberi akses. */
+  prioritas: 10 | 0 | 20 | 5
   jenis?: string
 }
 
@@ -367,6 +380,48 @@ const AKSI: Aksi[] = [
         kirim: () => panggil(import('#/routes/api/master-kegiatan.$id'), 'PATCH', { nama: 'Nama Baru' }, d.kegiatanId),
         harapan: () => [`KEGIATAN:${d.fungsiId}:${d.kegiatanId}`],
       }
+    },
+  },
+  {
+    nama: 'pegawai mengisi email arsip', peran: 'PEGAWAI', prioritas: 5, jenis: 'SINKRON_IZIN',
+    siapkan: async (d) => {
+      await d.folder('AKAR')
+      return {
+        kirim: () => panggil(import('#/routes/api/google-drive/arsip/email'), 'PUT', { email: ' Budi@Contoh.test ' }),
+        harapan: () => ['AKAR'],
+      }
+    },
+  },
+  {
+    nama: 'pegawai mengganti email arsip', peran: 'PEGAWAI', prioritas: 0, jenis: 'SINKRON_IZIN',
+    siapkan: async (d) => {
+      await d.folder('AKAR')
+      await d.tx.insert(app.driveAksesPegawai).values({ userId: holder.userId, email: 'lama@contoh.test' })
+      return {
+        kirim: () => panggil(import('#/routes/api/google-drive/arsip/email'), 'PUT', { email: 'baru@contoh.test' }),
+        harapan: () => ['AKAR'],
+      }
+    },
+  },
+  {
+    nama: 'ADMIN menonaktifkan pegawai', peran: 'ADMIN', prioritas: 0, jenis: 'SINKRON_IZIN',
+    siapkan: async (d) => {
+      const id = await d.pegawai()
+      return { kirim: () => panggil(import('#/routes/api/users/$id/deactivate'), 'POST', undefined, id), harapan: () => ['AKAR'] }
+    },
+  },
+  {
+    nama: 'ADMIN mengaktifkan pegawai lagi', peran: 'ADMIN', prioritas: 5, jenis: 'SINKRON_IZIN',
+    siapkan: async (d) => {
+      const id = await d.pegawai({ aktif: false })
+      return { kirim: () => panggil(import('#/routes/api/users/$id/activate'), 'POST', undefined, id), harapan: () => ['AKAR'] }
+    },
+  },
+  {
+    nama: 'ADMIN menjadikan pegawai ADMIN', peran: 'ADMIN', prioritas: 0, jenis: 'SINKRON_IZIN',
+    siapkan: async (d) => {
+      const id = await d.pegawai()
+      return { kirim: () => panggil(import('#/routes/api/users/$id'), 'PATCH', { roles: ['ADMIN'] }, id), harapan: () => ['AKAR'] }
     },
   },
 ]

@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, type ApiFetchOptions } from './api-client'
 
-export type ApiMutationMethod = 'POST' | 'PATCH' | 'DELETE'
+export type ApiMutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 type ApiMutationBody = BodyInit | Record<string, unknown> | unknown[] | null
 

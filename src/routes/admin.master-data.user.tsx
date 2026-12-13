@@ -184,7 +184,6 @@ const userDialogBodyClassName =
 
 interface CreateUserForm {
   username: string
-  email: string
   password: string
   confirmPassword: string
   nama_lengkap: string
@@ -196,7 +195,6 @@ interface CreateUserForm {
 
 interface EditUserForm {
   username: string
-  email: string
   nama_lengkap: string
   nip_nrp: string
   departemen: string
@@ -206,7 +204,6 @@ interface EditUserForm {
 
 const INITIAL_CREATE_FORM: CreateUserForm = {
   username: '',
-  email: '',
   password: '',
   confirmPassword: '',
   nama_lengkap: '',
@@ -218,7 +215,6 @@ const INITIAL_CREATE_FORM: CreateUserForm = {
 
 const INITIAL_EDIT_FORM: EditUserForm = {
   username: '',
-  email: '',
   nama_lengkap: '',
   nip_nrp: '',
   departemen: '',
@@ -280,7 +276,6 @@ function sameAssignments(a: ChairmanAssignment[], b: ChairmanAssignment[]) {
 function sameEditForm(a: EditUserForm, b: EditUserForm) {
   return (
     a.username === b.username &&
-    a.email === b.email &&
     a.nama_lengkap === b.nama_lengkap &&
     a.nip_nrp === b.nip_nrp &&
     a.departemen === b.departemen &&
@@ -292,7 +287,6 @@ function sameEditForm(a: EditUserForm, b: EditUserForm) {
 function sameCreateForm(a: CreateUserForm, b: CreateUserForm) {
   return (
     a.username === b.username &&
-    a.email === b.email &&
     a.password === b.password &&
     a.confirmPassword === b.confirmPassword &&
     a.nama_lengkap === b.nama_lengkap &&
@@ -601,7 +595,6 @@ function MasterUserPage() {
   const openEdit = async (user: UserWithRoles) => {
     const initialForm = {
       username: user.username,
-      email: user.email || '',
       nama_lengkap: user.metadata.nama_lengkap || '',
       nip_nrp: user.metadata.nip_nrp || '',
       departemen: user.metadata.departemen || '',
@@ -819,7 +812,6 @@ function MasterUserPage() {
         method: 'POST',
         body: {
           username: createForm.username,
-          email: createForm.email || undefined,
           password: createForm.password,
           nama_lengkap: createForm.nama_lengkap,
           nip_nrp: createForm.nip_nrp,
@@ -879,7 +871,6 @@ function MasterUserPage() {
         method: 'PATCH',
         body: {
           username: editForm.username,
-          email: editForm.email,
           nama_lengkap: editForm.nama_lengkap,
           nip_nrp: editForm.nip_nrp,
           departemen: editForm.departemen || undefined,
@@ -1149,6 +1140,7 @@ function MasterUserPage() {
                         <div>
                           <p className="text-sm font-bold text-on-surface">{user.metadata.nama_lengkap || '-'}</p>
                           <p className="text-[10px] text-outline font-medium">@{user.username}</p>
+                          {user.email && <p className="text-[10px] text-outline font-medium">{user.email}</p>}
                           {user.metadata.nip_nrp && (
                             <p className="text-[10px] text-on-surface-variant font-medium">NIP: {user.metadata.nip_nrp}</p>
                           )}
@@ -1262,16 +1254,6 @@ function MasterUserPage() {
                   <p className="mt-1 text-[11px] text-outline">
                     3-30 karakter, huruf kecil/angka/./_/-, wajib mengandung minimal satu huruf.
                   </p>
-                </div>
-                <div className="md:col-span-2">
-                  <label className={adminFormLabelClassName}>Email (opsional)</label>
-                  <Input
-                    type="email"
-                    value={createForm.email}
-                    onChange={e => setCreateForm(p => ({ ...p, email: e.target.value }))}
-                    placeholder="nama@bps.go.id"
-                    className={adminFormFieldClassName}
-                  />
                 </div>
                 <div className="md:col-span-2">
                   <label className={adminFormLabelClassName}>Nama Lengkap *</label>
@@ -1448,16 +1430,6 @@ function MasterUserPage() {
                   <p className="mt-1 text-[11px] text-outline">
                     3-30 karakter, huruf kecil/angka/./_/-, wajib mengandung minimal satu huruf.
                   </p>
-                </div>
-                <div className="md:col-span-2">
-                  <label className={adminFormLabelClassName}>Email (opsional)</label>
-                  <Input
-                    type="email"
-                    value={editForm.email}
-                    onChange={e => setEditForm(p => ({ ...p, email: e.target.value }))}
-                    placeholder="nama@bps.go.id"
-                    className={adminFormFieldClassName}
-                  />
                 </div>
                 <div className="md:col-span-2">
                   <label className={adminFormLabelClassName}>Nama Lengkap *</label>

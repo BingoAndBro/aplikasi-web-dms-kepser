@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { KartuArsipDrive } from '#/components/dashboard/KartuArsipDrive'
 
 import {
   DashboardActionRow,
@@ -98,6 +99,8 @@ function PpspmDashboardPage() {
           valueClassName="font-mono text-zinc-950"
         />
       </div>
+
+      <KartuArsipDrive />
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <DashboardSection

@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest'
 
 import * as client from '#/db/client'
 import * as app from '#/db/schema/app'
+import * as auth from '#/db/schema/auth'
 import * as dokumenSchema from '#/db/schema/dokumen'
 import * as master from '#/db/schema/master'
 import * as jobs from '#/lib/google-drive/jobs'
@@ -19,7 +20,8 @@ import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google
 import { runDriveRunnerOnce, type DriveRunnerDeps } from '#/lib/google-drive/runner'
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
-import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { buatHandlerSinkronIzin } from '#/lib/google-drive/sinkron-izin'
+import { antrekanIzinAkar, tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { FakeDrive } from '../unit/google-drive/helpers/fake-drive'
 
 type Tx = Parameters<Parameters<(typeof client)['db']['transaction']>[0]>[0]
@@ -105,6 +107,36 @@ export class Dunia {
     return row.id
   }
 
+  /** Pegawai yang emailnya sudah dikonfirmasi, kecuali `email` null. */
+  async pegawai(email: string | null, { aktif = true, peran = 'PEGAWAI' } = {}) {
+    const username = `u${randomUUID().slice(0, 12)}`
+    const [user] = await this.tx.insert(auth.users)
+      .values({ username, passwordHash: 'x', email, isActive: aktif }).returning({ id: auth.users.id })
+    const [role] = await this.tx.select({ id: auth.roles.id }).from(auth.roles).where(eq(auth.roles.nama, peran))
+    await this.tx.insert(auth.userRoles).values({ userId: user.id, roleId: role.id })
+    if (email) await this.tx.insert(app.driveAksesPegawai).values({ userId: user.id, email })
+    return user.id
+  }
+
+  /** Menyamakan Pelihat folder akar lewat antrean dan runner. */
+  async samakanIzin() {
+    await antrekanIzinAkar(this.tx, { prioritas: 0, now: this.sekarang })
+    return this.jalankan()
+  }
+
+  async izin(kunci = 'AKAR') {
+    const folder = await this.folder(kunci)
+    return this.tx.select({
+      email: app.driveIzin.email, status: app.driveIzin.status, permissionId: app.driveIzin.permissionId,
+    }).from(app.driveIzin).where(eq(app.driveIzin.folderId, folder.id)).orderBy(asc(app.driveIzin.email))
+  }
+
+  /** Email Pelihat di Drive, tanpa pemilik. */
+  async pelihatDiDrive(kunci = 'AKAR') {
+    const folder = await this.folder(kunci)
+    return this.drive.permissionsOf(folder.driveId!).filter(izin => izin.role !== 'owner').map(izin => izin.email ?? izin.type).sort()
+  }
+
   async komponen() {
     const [row] = await this.tx.insert(master.masterKomponen)
       .values({ kegiatanId: this.kegiatanId, nama: 'Komponen' }).returning({ id: master.masterKomponen.id })
@@ -132,6 +164,7 @@ export class Dunia {
       handlers: {
         SINKRON_DOKUMEN: buatHandlerSinkronDokumen(sambungan),
         SINKRON_FOLDER: buatHandlerSinkronFolder(sambungan),
+        SINKRON_IZIN: buatHandlerSinkronIzin(sambungan),
         PERIKSA_ARSIP: buatHandlerPeriksaArsip(sambungan),
       },
       pastikanJadwalPemeriksaan: async now => (this.jadwalOtomatis ? pastikanJadwalPemeriksaan({ now, executor: this.tx }) : false),

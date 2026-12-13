@@ -40,9 +40,12 @@ export const userListResponseSchema = z.object({
   total: z.number(),
 })
 
+/** Email diisi pemilik akun di Profil. Kiriman ADMIN ditolak, bukan diabaikan diam-diam. */
+const emailDiisiPemilik = z.undefined({ error: 'Email diisi sendiri oleh pemilik akun di Profil' }).optional()
+
 export const createUserRequestBoundarySchema = z.object({
   username: z.unknown(),
-  email: z.unknown().optional(),
+  email: emailDiisiPemilik,
   password: z.unknown(),
   nama_lengkap: z.unknown(),
   nip_nrp: z.unknown(),
@@ -52,7 +55,7 @@ export const createUserRequestBoundarySchema = z.object({
 
 export const updateUserRequestBoundarySchema = z.object({
   username: z.unknown().optional(),
-  email: z.unknown().optional(),
+  email: emailDiisiPemilik,
   nama_lengkap: z.unknown().optional(),
   nip_nrp: z.unknown().optional(),
   departemen: z.unknown().optional(),

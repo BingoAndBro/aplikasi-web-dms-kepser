@@ -72,6 +72,9 @@ export const ROUTES = {
 // di createFileRoute; konstanta ini dipakai klien dan tes.
 export const GOOGLE_DRIVE_API = {
   STATUS: '/api/google-drive/status',
+  ARSIP_PEGAWAI: '/api/google-drive/arsip',
+  ARSIP_EMAIL: '/api/google-drive/arsip/email',
+  ARSIP_BISA_DIBUKA: '/api/google-drive/arsip/bisa-dibuka',
   ADMIN: '/api/admin/google-drive',
   MULAI_HUBUNG: '/api/admin/google-drive/mulai-hubung',
   HUBUNGKAN: '/api/admin/google-drive/hubungkan',

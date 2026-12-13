@@ -4,10 +4,11 @@
 // sesudah perubahannya ditulis, sehingga job lahir atau batal bersama perubahan itu. Fungsi ini
 // hanya menulis antrean dan tidak pernah memanggil Google; setelah commit, rutenya memanggil
 // triggerDriveRunner(). Tanpa akun Drive, tidak ada yang terjadi.
-import { and, eq, inArray, like, ne, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, like, ne, or } from 'drizzle-orm'
 import type { db as Database } from '#/db/client'
 import { driveArsipDokumen, type DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
-import { driveFolder } from '#/db/schema/app/drive-folder'
+import { driveAksesPegawai } from '#/db/schema/app/drive-akses-pegawai'
+import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import { keputusanArsip } from '#/lib/google-drive/keadaan-arsip'
@@ -15,6 +16,8 @@ import { keputusanArsip } from '#/lib/google-drive/keadaan-arsip'
 export type TandaiExecutor = Pick<typeof Database, 'select' | 'insert' | 'update'>
 
 const PRIORITAS_HAPUS = 0
+export const PRIORITAS_CABUT_IZIN = 0
+export const PRIORITAS_BERI_IZIN = 5
 
 /** Mengembalikan jumlah dokumen yang diantrekan. */
 export async function tandaiDokumenBerubah(
@@ -105,4 +108,32 @@ export async function tandaiFolderBergantiNama(
   for (const folder of antre) {
     await enqueueDriveJob(tx, { jenis: 'SINKRON_FOLDER', akunId: folder.akunId, targetId: folder.id, now })
   }
+}
+
+/** Daftar Pelihat folder `DMS Kepser` disamakan ulang, di semua akun yang belum diputus. */
+export async function antrekanIzinAkar(
+  tx: TandaiExecutor,
+  { prioritas, now }: { prioritas: number; now: Date },
+): Promise<void> {
+  const folders = await tx
+    .select({ id: driveFolder.id, akunId: driveFolder.akunId })
+    .from(driveFolder)
+    .innerJoin(googleDriveAkun, eq(googleDriveAkun.id, driveFolder.akunId))
+    .where(and(eq(driveFolder.kunci, KUNCI_FOLDER_AKAR), isNotNull(driveFolder.driveId), ne(googleDriveAkun.status, 'DIPUTUS')))
+    .orderBy(asc(driveFolder.id))
+  for (const folder of folders) {
+    await enqueueDriveJob(tx, { jenis: 'SINKRON_IZIN', akunId: folder.akunId, targetId: folder.id, prioritas, now })
+  }
+}
+
+/** ADMIN mengaktifkan, menonaktifkan, atau mengganti peran pengguna yang emailnya terdaftar di arsip. */
+export async function tandaiAksesPenggunaBerubah(
+  tx: TandaiExecutor,
+  { userId, mencabut, now }: { userId: string; mencabut: boolean; now: Date },
+): Promise<void> {
+  const [terdaftar] = await tx
+    .select({ userId: driveAksesPegawai.userId })
+    .from(driveAksesPegawai)
+    .where(eq(driveAksesPegawai.userId, userId))
+  if (terdaftar) await antrekanIzinAkar(tx, { prioritas: mencabut ? PRIORITAS_CABUT_IZIN : PRIORITAS_BERI_IZIN, now })
 }

@@ -6,6 +6,7 @@ import { roles as rolesTable, userRoles, users } from '#/db/schema/auth'
 import { PASSWORD_HASH_ALGORITHM, hashPassword } from '#/lib/auth/password'
 import { revokeAllUserSessions } from '#/lib/auth/session-repository'
 import { ROLES, type RoleName } from '#/lib/constants/roles'
+import { tandaiAksesPenggunaBerubah } from '#/lib/google-drive/tandai-perubahan'
 import type { UserWithRoles } from '#/lib/types/user'
 import { getLocalUserWithRoles } from './local-user-queries'
 import {
@@ -23,7 +24,6 @@ export {
 
 export type CreateLocalUserPayload = {
   username: string
-  email?: string
   password: string
   nama_lengkap: string
   nip_nrp: string
@@ -33,7 +33,6 @@ export type CreateLocalUserPayload = {
 
 export type UpdateLocalUserPayload = {
   username?: string
-  email?: string
   nama_lengkap?: string
   nip_nrp?: string
   departemen?: string
@@ -68,7 +67,6 @@ export async function createLocalUserWithRoles(
   }
 
   const username = normalizeIdentifier(payload.username)
-  const email = normalizeEmail(payload.email)
   const passwordHash = await hashPassword(payload.password)
   const now = new Date()
 
@@ -79,7 +77,6 @@ export async function createLocalUserWithRoles(
         .insert(users)
         .values({
           username,
-          email,
           passwordHash,
           passwordHashAlgorithm: PASSWORD_HASH_ALGORITHM,
           displayName: payload.nama_lengkap,
@@ -147,7 +144,6 @@ export async function updateLocalUserWithRoles(
         .select({
           id: users.id,
           username: users.username,
-          email: users.email,
           namaLengkap: users.namaLengkap,
           nipNrp: users.nipNrp,
           departemen: users.departemen,
@@ -186,9 +182,6 @@ export async function updateLocalUserWithRoles(
       const nextUsername = payload.username !== undefined
         ? normalizeIdentifier(payload.username)
         : existing.username
-      const nextEmail = payload.email !== undefined
-        ? normalizeEmail(payload.email)
-        : existing.email
 
       const nextProfile = {
         nama_lengkap: payload.nama_lengkap ?? existing.namaLengkap ?? undefined,
@@ -201,7 +194,6 @@ export async function updateLocalUserWithRoles(
         .update(users)
         .set({
           username: nextUsername,
-          email: nextEmail,
           displayName: payload.nama_lengkap ?? existing.namaLengkap,
           namaLengkap: payload.nama_lengkap ?? existing.namaLengkap,
           nipNrp: nextNipNrp,
@@ -214,6 +206,8 @@ export async function updateLocalUserWithRoles(
       if (rolesToAssign) {
         const roleRecords = await getRoleRecords(tx, rolesToAssign)
         await replaceUserRoles(tx, userId, roleRecords)
+        // Menjadi ADMIN berarti aksesnya ke arsip dicabut.
+        await tandaiAksesPenggunaBerubah(tx, { userId, mencabut: rolesToAssign.includes(ROLES.ADMIN), now: new Date() })
       }
 
       return { ok: true, userId }
@@ -247,17 +241,22 @@ export async function activateLocalUser(userId: string): Promise<{ error?: strin
     return { error: 'User ID tidak valid', status: 400 }
   }
 
-  const [updated] = await db
-    .update(users)
-    .set({
-      isActive: true,
-      inactiveReason: null,
-      deactivatedAt: null,
-      deactivatedBy: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(users.id, userId))
-    .returning({ id: users.id })
+  const now = new Date()
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(users)
+      .set({
+        isActive: true,
+        inactiveReason: null,
+        deactivatedAt: null,
+        deactivatedBy: null,
+        updatedAt: now,
+      })
+      .where(eq(users.id, userId))
+      .returning({ id: users.id })
+    if (row) await tandaiAksesPenggunaBerubah(tx, { userId, mencabut: false, now })
+    return row
+  })
 
   if (!updated) {
     return { error: 'User tidak ditemukan', status: 404 }
@@ -315,6 +314,7 @@ export async function deactivateLocalUser(
       })
       .where(eq(users.id, userId))
       .returning({ id: users.id })
+    if (updated) await tandaiAksesPenggunaBerubah(tx, { userId, mencabut: true, now: new Date() })
 
     return updated
       ? { ok: true, userId }
@@ -332,12 +332,6 @@ export async function deactivateLocalUser(
 
 function normalizeIdentifier(value: string): string {
   return value.trim().toLowerCase()
-}
-
-function normalizeEmail(email: string | undefined): string | null {
-  if (email === undefined) return null
-  const trimmed = email.trim().toLowerCase()
-  return trimmed.length > 0 ? trimmed : null
 }
 
 function normalizeNip(nip: string | undefined): string | null {

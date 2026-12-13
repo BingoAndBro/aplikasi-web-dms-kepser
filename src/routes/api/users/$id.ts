@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 import { parseUserResponse } from '#/lib/user-response'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
@@ -11,7 +12,7 @@ import {
   updateLocalUserWithRoles,
 } from '#/lib/users/local-user-mutations'
 import { updateUserRequestBoundarySchema } from '#/lib/schemas/user'
-import { isValidEmail, isValidNip, isValidUsername } from '#/lib/types/user'
+import { isValidNip, isValidUsername } from '#/lib/types/user'
 import type { RoleName } from '#/lib/types/auth'
 
 // ---------------------------------------------------------------------------
@@ -81,19 +82,17 @@ export const Route = createFileRoute('/api/users/$id')({
 
         const parsedBody = updateUserRequestBoundarySchema.safeParse(body)
         if (!parsedBody.success) {
-          return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+          const pesan = parsedBody.error.issues.find(issue => issue.path[0] === 'email')?.message
+          return Response.json({ error: pesan ?? 'Invalid JSON body' }, { status: 400 })
         }
 
-        const { username, email, nama_lengkap, nip_nrp, departemen, roles } = parsedBody.data as any
+        const { username, nama_lengkap, nip_nrp, departemen, roles } = parsedBody.data as any
 
         // Validation
         if (username !== undefined && (typeof username !== 'string' || !isValidUsername(username.trim().toLowerCase()))) {
           return Response.json({
             error: 'Username harus 3-30 karakter, huruf kecil/angka/./_/- dan mengandung minimal satu huruf',
           }, { status: 400 })
-        }
-        if (email !== undefined && email !== '' && (typeof email !== 'string' || !isValidEmail(email))) {
-          return Response.json({ error: 'Email tidak valid' }, { status: 400 })
         }
         if (nama_lengkap !== undefined && (
           typeof nama_lengkap !== 'string' || nama_lengkap.trim().length < 2
@@ -128,7 +127,6 @@ export const Route = createFileRoute('/api/users/$id')({
             : normalizeAdminRolePayload(roles as RoleName[])
           const result = await updateLocalUserWithRoles(id, {
             username: username?.trim().toLowerCase(),
-            email: email === '' ? '' : email,
             nama_lengkap: nama_lengkap?.trim(),
             nip_nrp: nip_nrp?.trim(),
             departemen: departemen?.trim(),
@@ -141,6 +139,7 @@ export const Route = createFileRoute('/api/users/$id')({
             return Response.json({ error: result.error }, { status: result.status })
           }
 
+          triggerDriveRunner()
           return Response.json(parseUserResponse({ user: result.data }))
         } catch (err: any) {
           console.error('[API] /api/users/[id] PATCH error:', err)

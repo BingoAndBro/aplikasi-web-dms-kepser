@@ -8,6 +8,7 @@ import type { DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { KUNCI_FOLDER_AKAR, driveFolder, type DriveFolder } from '#/db/schema/app/drive-folder'
 import { DRIVE_HTTP_TIMEOUT_MS, DRIVE_MY_DRIVE_ID } from '#/lib/google-drive/config'
 import { DriveApiError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
+import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import type { LokasiArsip } from '#/lib/google-drive/keadaan-arsip'
 import type { DriveExecutor, KonteksDrive } from '#/lib/google-drive/sambungan'
 import { BATAS_NAMA, NAMA_CADANGAN, bersihkanNama, buatPenamaUnik } from '#/lib/susunan/nama-arsip'
@@ -139,6 +140,10 @@ async function buatFolder(
     .update(driveFolder)
     .set({ driveId, url: null, nama, indukId: induk?.id ?? null, dicobaPada: null, selaras: true })
     .where(eq(driveFolder.id, folder.id))
+  // Folder akar yang baru belum bisa dibuka siapa pun.
+  if (folder.kunci === KUNCI_FOLDER_AKAR) {
+    await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: folder.akunId, targetId: folder.id, now: now() })
+  }
 }
 
 /** Folder bersama yang belum ada di Drive dibuat, mulai dari induknya yang paling atas. */

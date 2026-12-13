@@ -11,6 +11,7 @@ import { ROLES } from '#/lib/constants/roles'
 import { AkunDriveError, type AkunDriveErrorKode } from '#/lib/google-drive/akun-repository'
 import { readDriveConfig, type DriveConfig } from '#/lib/google-drive/config'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
+import { EmailAksesError, type EmailAksesErrorKode } from '#/lib/google-drive/email-akses'
 import { OAuthFlowError, type OAuthFlowErrorKode } from '#/lib/google-drive/oauth'
 import { DRIVE_ALASAN_TIDAK_TERSEDIA } from '#/lib/google-drive/shared'
 import { requireSameOrigin } from '#/lib/security/same-origin'
@@ -34,6 +35,19 @@ export async function requireDriveAdmin(request: Request): Promise<LocalServerSe
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   if (!hasLocalRole(session, ROLES.ADMIN)) {
     return Response.json({ error: 'Akses ditolak - hanya admin' }, { status: 403 })
+  }
+  return session
+}
+
+/** Rute arsip untuk pegawai: same-origin, sesi (401), dan bukan ADMIN (403). */
+export async function requireDrivePegawai(request: Request): Promise<LocalServerSession | Response> {
+  const sameOriginError = requireSameOrigin(request)
+  if (sameOriginError) return sameOriginError
+
+  const session = await getLocalServerSession(request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  if (hasLocalRole(session, ROLES.ADMIN)) {
+    return Response.json({ error: 'Akses ditolak - ADMIN tidak membuka arsip' }, { status: 403 })
   }
   return session
 }
@@ -71,6 +85,12 @@ const AKUN_STATUS: Record<AkunDriveErrorKode, number> = {
   AKUN_TIDAK_DITEMUKAN: 404,
 }
 
+const EMAIL_STATUS: Record<EmailAksesErrorKode, number> = {
+  EMAIL_WAJIB: 400,
+  EMAIL_AKUN_KANTOR: 400,
+  EMAIL_MILIK_PEGAWAI_LAIN: 409,
+}
+
 /** Peta galat yang dikenal ke respons; selain itu 500 dengan pesan umum. */
 export function driveRouteError(error: unknown, aksi: string): Response {
   if (error instanceof OAuthFlowError) {
@@ -78,6 +98,9 @@ export function driveRouteError(error: unknown, aksi: string): Response {
   }
   if (error instanceof AkunDriveError) {
     return Response.json({ error: error.pesan, kode: error.kode }, { status: AKUN_STATUS[error.kode] })
+  }
+  if (error instanceof EmailAksesError) {
+    return Response.json({ error: error.message, kode: error.kode }, { status: EMAIL_STATUS[error.kode] })
   }
   if (error instanceof DriveApiError) {
     if (error.kategori === 'SEMENTARA') {

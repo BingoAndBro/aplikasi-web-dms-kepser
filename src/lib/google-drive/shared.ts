@@ -30,6 +30,21 @@ export const DRIVE_PESAN_GALAT: Record<DriveGalatKategori, string> = {
   AKUN_DIPUTUS: 'Akun Google Drive diputus — hapus manual di Drive',
 }
 
+export type KeadaanArsipPegawai = 'BELUM_DIISI' | 'DIPROSES' | 'SIAP' | 'DITOLAK' | 'BELUM_TERSEDIA'
+
+/** Respons GET /api/google-drive/arsip: kartu Beranda dan bagian email di Profil. */
+export type ArsipPegawaiResponse = {
+  keadaan: KeadaanArsipPegawai
+  /** Email yang sudah dikonfirmasi pegawai. */
+  email: string | null
+  /** Isian awal formulir; bisa berasal dari ketikan ADMIN yang belum dikonfirmasi. */
+  email_awal: string | null
+  /** Link folder `DMS Kepser`; null bila pegawai belum bisa membukanya. */
+  url: string | null
+  bisa_dibuka: boolean
+  boleh_kosong: boolean
+}
+
 /** Respons GET /api/google-drive/status. */
 export type GoogleDriveStatusResponse = {
   tersedia: boolean

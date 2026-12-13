@@ -35,6 +35,18 @@ export const putuskanRequestSchema = z
 
 export type PutuskanRequest = z.infer<typeof putuskanRequestSchema>
 
+/** Email Google pegawai; kosong = cabut akses (hanya Kasubag, diperiksa simpanEmailPegawai). */
+export const emailArsipRequestSchema = z
+  .object({
+    email: z
+      .string({ error: 'Email wajib diisi' })
+      .trim()
+      .toLowerCase()
+      .max(254, 'Email terlalu panjang')
+      .refine(email => email === '' || z.email().safeParse(email).success, 'Format email tidak valid'),
+  })
+  .strict()
+
 export const aksiArsipRequestSchema = z
   .object({ aksi: z.enum(['PERIKSA_SEKARANG', 'COBA_LAGI', 'BUAT_ULANG'], { error: 'Aksi tidak dikenal' }) })
   .strict()

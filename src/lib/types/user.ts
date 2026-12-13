@@ -76,11 +76,6 @@ export interface ChangePasswordRequest {
 }
 
 // Validation schemas helpers
-export function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return emailRegex.test(email)
-}
-
 // Keep in sync with the auth_users_username_format_check CHECK constraint
 // added in drizzle/0017_username_login_identity.sql. The "at least one
 // letter" rule guarantees a username can never collide with the nip_nrp

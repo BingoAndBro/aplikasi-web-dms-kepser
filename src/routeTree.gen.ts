@@ -135,6 +135,7 @@ import { Route as KasubagDokumenIdIndexRouteImport } from './routes/kasubag/doku
 import { Route as ApiKasubagManualArsipIndexRouteImport } from './routes/api/kasubag/manual-arsip/index'
 import { Route as ApiKasubagKlasifikasiIndexRouteImport } from './routes/api/kasubag/klasifikasi/index'
 import { Route as ApiKasubagBerkasIndexRouteImport } from './routes/api/kasubag/berkas/index'
+import { Route as ApiGoogleDriveArsipIndexRouteImport } from './routes/api/google-drive/arsip/index'
 import { Route as ApiAdminGoogleDriveIndexRouteImport } from './routes/api/admin/google-drive/index'
 import { Route as PpkDokumenIdResubmitRouteImport } from './routes/ppk/dokumen/$id/resubmit'
 import { Route as PegawaiDokumenIdRevisiRouteImport } from './routes/pegawai/dokumen/$id/revisi'
@@ -160,6 +161,8 @@ import { Route as ApiKasubagKlasifikasiIdRouteImport } from './routes/api/kasuba
 import { Route as ApiKasubagDokumenIdRouteImport } from './routes/api/kasubag/dokumen.$id'
 import { Route as ApiKasubagBerkasOpenRouteImport } from './routes/api/kasubag/berkas/open'
 import { Route as ApiKasubagBerkasIdRouteImport } from './routes/api/kasubag/berkas/$id'
+import { Route as ApiGoogleDriveArsipEmailRouteImport } from './routes/api/google-drive/arsip/email'
+import { Route as ApiGoogleDriveArsipBisaDibukaRouteImport } from './routes/api/google-drive/arsip/bisa-dibuka'
 import { Route as ApiDokumenIdSubmitRouteImport } from './routes/api/dokumen.$id.submit'
 import { Route as ApiDokumenIdLogRouteImport } from './routes/api/dokumen.$id.log'
 import { Route as ApiDokumenIdBatalkanRouteImport } from './routes/api/dokumen.$id.batalkan'
@@ -844,6 +847,12 @@ const ApiKasubagBerkasIndexRoute = ApiKasubagBerkasIndexRouteImport.update({
   path: '/api/kasubag/berkas/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGoogleDriveArsipIndexRoute =
+  ApiGoogleDriveArsipIndexRouteImport.update({
+    id: '/api/google-drive/arsip/',
+    path: '/api/google-drive/arsip/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAdminGoogleDriveIndexRoute =
   ApiAdminGoogleDriveIndexRouteImport.update({
     id: '/api/admin/google-drive/',
@@ -973,6 +982,18 @@ const ApiKasubagBerkasIdRoute = ApiKasubagBerkasIdRouteImport.update({
   path: '/api/kasubag/berkas/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGoogleDriveArsipEmailRoute =
+  ApiGoogleDriveArsipEmailRouteImport.update({
+    id: '/api/google-drive/arsip/email',
+    path: '/api/google-drive/arsip/email',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGoogleDriveArsipBisaDibukaRoute =
+  ApiGoogleDriveArsipBisaDibukaRouteImport.update({
+    id: '/api/google-drive/arsip/bisa-dibuka',
+    path: '/api/google-drive/arsip/bisa-dibuka',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiDokumenIdSubmitRoute = ApiDokumenIdSubmitRouteImport.update({
   id: '/submit',
   path: '/submit',
@@ -1338,6 +1359,8 @@ export interface FileRoutesByFullPath {
   '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
+  '/api/google-drive/arsip/bisa-dibuka': typeof ApiGoogleDriveArsipBisaDibukaRoute
+  '/api/google-drive/arsip/email': typeof ApiGoogleDriveArsipEmailRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
   '/api/kasubag/berkas/open': typeof ApiKasubagBerkasOpenRoute
   '/api/kasubag/dokumen/$id': typeof ApiKasubagDokumenIdRouteWithChildren
@@ -1363,6 +1386,7 @@ export interface FileRoutesByFullPath {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive/': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/google-drive/arsip/': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas/': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi/': typeof ApiKasubagKlasifikasiIndexRoute
   '/api/kasubag/manual-arsip/': typeof ApiKasubagManualArsipIndexRoute
@@ -1523,6 +1547,8 @@ export interface FileRoutesByTo {
   '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
+  '/api/google-drive/arsip/bisa-dibuka': typeof ApiGoogleDriveArsipBisaDibukaRoute
+  '/api/google-drive/arsip/email': typeof ApiGoogleDriveArsipEmailRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
   '/api/kasubag/berkas/open': typeof ApiKasubagBerkasOpenRoute
   '/api/kasubag/dokumen/$id': typeof ApiKasubagDokumenIdRouteWithChildren
@@ -1548,6 +1574,7 @@ export interface FileRoutesByTo {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/google-drive/arsip': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi': typeof ApiKasubagKlasifikasiIndexRoute
   '/api/kasubag/manual-arsip': typeof ApiKasubagManualArsipIndexRoute
@@ -1717,6 +1744,8 @@ export interface FileRoutesById {
   '/api/dokumen/$id/batalkan': typeof ApiDokumenIdBatalkanRoute
   '/api/dokumen/$id/log': typeof ApiDokumenIdLogRoute
   '/api/dokumen/$id/submit': typeof ApiDokumenIdSubmitRoute
+  '/api/google-drive/arsip/bisa-dibuka': typeof ApiGoogleDriveArsipBisaDibukaRoute
+  '/api/google-drive/arsip/email': typeof ApiGoogleDriveArsipEmailRoute
   '/api/kasubag/berkas/$id': typeof ApiKasubagBerkasIdRouteWithChildren
   '/api/kasubag/berkas/open': typeof ApiKasubagBerkasOpenRoute
   '/api/kasubag/dokumen/$id': typeof ApiKasubagDokumenIdRouteWithChildren
@@ -1742,6 +1771,7 @@ export interface FileRoutesById {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive/': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/google-drive/arsip/': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas/': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi/': typeof ApiKasubagKlasifikasiIndexRoute
   '/api/kasubag/manual-arsip/': typeof ApiKasubagManualArsipIndexRoute
@@ -1912,6 +1942,8 @@ export interface FileRouteTypes {
     | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
+    | '/api/google-drive/arsip/bisa-dibuka'
+    | '/api/google-drive/arsip/email'
     | '/api/kasubag/berkas/$id'
     | '/api/kasubag/berkas/open'
     | '/api/kasubag/dokumen/$id'
@@ -1937,6 +1969,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive/'
+    | '/api/google-drive/arsip/'
     | '/api/kasubag/berkas/'
     | '/api/kasubag/klasifikasi/'
     | '/api/kasubag/manual-arsip/'
@@ -2097,6 +2130,8 @@ export interface FileRouteTypes {
     | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
+    | '/api/google-drive/arsip/bisa-dibuka'
+    | '/api/google-drive/arsip/email'
     | '/api/kasubag/berkas/$id'
     | '/api/kasubag/berkas/open'
     | '/api/kasubag/dokumen/$id'
@@ -2122,6 +2157,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive'
+    | '/api/google-drive/arsip'
     | '/api/kasubag/berkas'
     | '/api/kasubag/klasifikasi'
     | '/api/kasubag/manual-arsip'
@@ -2290,6 +2326,8 @@ export interface FileRouteTypes {
     | '/api/dokumen/$id/batalkan'
     | '/api/dokumen/$id/log'
     | '/api/dokumen/$id/submit'
+    | '/api/google-drive/arsip/bisa-dibuka'
+    | '/api/google-drive/arsip/email'
     | '/api/kasubag/berkas/$id'
     | '/api/kasubag/berkas/open'
     | '/api/kasubag/dokumen/$id'
@@ -2315,6 +2353,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive/'
+    | '/api/google-drive/arsip/'
     | '/api/kasubag/berkas/'
     | '/api/kasubag/klasifikasi/'
     | '/api/kasubag/manual-arsip/'
@@ -2421,6 +2460,8 @@ export interface RootRouteChildren {
   ApiAdminGoogleDriveCobaLagiPenghapusanRoute: typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   ApiAdminGoogleDriveHubungkanRoute: typeof ApiAdminGoogleDriveHubungkanRoute
   ApiAdminGoogleDriveMulaiHubungRoute: typeof ApiAdminGoogleDriveMulaiHubungRoute
+  ApiGoogleDriveArsipBisaDibukaRoute: typeof ApiGoogleDriveArsipBisaDibukaRoute
+  ApiGoogleDriveArsipEmailRoute: typeof ApiGoogleDriveArsipEmailRoute
   ApiKasubagBerkasIdRoute: typeof ApiKasubagBerkasIdRouteWithChildren
   ApiKasubagBerkasOpenRoute: typeof ApiKasubagBerkasOpenRoute
   ApiKasubagDokumenIdRoute: typeof ApiKasubagDokumenIdRouteWithChildren
@@ -2434,6 +2475,7 @@ export interface RootRouteChildren {
   ApiPpkResubmitIdRoute: typeof ApiPpkResubmitIdRoute
   ApiPpspmDokumenIdRoute: typeof ApiPpspmDokumenIdRouteWithChildren
   ApiAdminGoogleDriveIndexRoute: typeof ApiAdminGoogleDriveIndexRoute
+  ApiGoogleDriveArsipIndexRoute: typeof ApiGoogleDriveArsipIndexRoute
   ApiKasubagBerkasIndexRoute: typeof ApiKasubagBerkasIndexRoute
   ApiKasubagKlasifikasiIndexRoute: typeof ApiKasubagKlasifikasiIndexRoute
   ApiKasubagManualArsipIndexRoute: typeof ApiKasubagManualArsipIndexRoute
@@ -3325,6 +3367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKasubagBerkasIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/google-drive/arsip/': {
+      id: '/api/google-drive/arsip/'
+      path: '/api/google-drive/arsip'
+      fullPath: '/api/google-drive/arsip/'
+      preLoaderRoute: typeof ApiGoogleDriveArsipIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/google-drive/': {
       id: '/api/admin/google-drive/'
       path: '/api/admin/google-drive'
@@ -3498,6 +3547,20 @@ declare module '@tanstack/react-router' {
       path: '/api/kasubag/berkas/$id'
       fullPath: '/api/kasubag/berkas/$id'
       preLoaderRoute: typeof ApiKasubagBerkasIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/google-drive/arsip/email': {
+      id: '/api/google-drive/arsip/email'
+      path: '/api/google-drive/arsip/email'
+      fullPath: '/api/google-drive/arsip/email'
+      preLoaderRoute: typeof ApiGoogleDriveArsipEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/google-drive/arsip/bisa-dibuka': {
+      id: '/api/google-drive/arsip/bisa-dibuka'
+      path: '/api/google-drive/arsip/bisa-dibuka'
+      fullPath: '/api/google-drive/arsip/bisa-dibuka'
+      preLoaderRoute: typeof ApiGoogleDriveArsipBisaDibukaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/dokumen/$id/submit': {
@@ -4388,6 +4451,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiAdminGoogleDriveCobaLagiPenghapusanRoute,
   ApiAdminGoogleDriveHubungkanRoute: ApiAdminGoogleDriveHubungkanRoute,
   ApiAdminGoogleDriveMulaiHubungRoute: ApiAdminGoogleDriveMulaiHubungRoute,
+  ApiGoogleDriveArsipBisaDibukaRoute: ApiGoogleDriveArsipBisaDibukaRoute,
+  ApiGoogleDriveArsipEmailRoute: ApiGoogleDriveArsipEmailRoute,
   ApiKasubagBerkasIdRoute: ApiKasubagBerkasIdRouteWithChildren,
   ApiKasubagBerkasOpenRoute: ApiKasubagBerkasOpenRoute,
   ApiKasubagDokumenIdRoute: ApiKasubagDokumenIdRouteWithChildren,
@@ -4401,6 +4466,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPpkResubmitIdRoute: ApiPpkResubmitIdRoute,
   ApiPpspmDokumenIdRoute: ApiPpspmDokumenIdRouteWithChildren,
   ApiAdminGoogleDriveIndexRoute: ApiAdminGoogleDriveIndexRoute,
+  ApiGoogleDriveArsipIndexRoute: ApiGoogleDriveArsipIndexRoute,
   ApiKasubagBerkasIndexRoute: ApiKasubagBerkasIndexRoute,
   ApiKasubagKlasifikasiIndexRoute: ApiKasubagKlasifikasiIndexRoute,
   ApiKasubagManualArsipIndexRoute: ApiKasubagManualArsipIndexRoute,

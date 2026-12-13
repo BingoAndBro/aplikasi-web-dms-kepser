@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 
 import { PageLayout } from '#/components/dashboard/PageLayout'
+import { EmailArsipSection } from '#/components/profile/EmailArsipSection'
 import { AppDialog } from '#/components/ui/AppDialog'
 import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
@@ -518,6 +519,10 @@ function ProfilePage() {
                 </Button>
               </div>
             </section>
+
+            {!user.roles.includes('ADMIN') && (
+              <EmailArsipSection onEmailBerubah={(email) => setUser((current) => current && { ...current, email })} />
+            )}
 
             <div className="rounded-[24px] border border-brand-border bg-white p-6 shadow-[0_1px_8px_rgba(71,50,22,0.12)]">
               <h3 className="text-base font-black text-text-strong">Informasi Akun</h3>

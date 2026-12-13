@@ -5,11 +5,13 @@
 //   1. Database dibandingkan dengan catatan arsip; yang tertinggal diantrekan.
 //   2. Isi Drive dibaca seluruhnya. Satu halaman gagal berarti pemeriksaan batal.
 //   3. Perbedaan dicatat (selaras = false, atau drive_id dikosongkan) dan dikerjakan handler biasa.
+//   4. Folder atau file dengan izin yang tidak dikenal diantrekan ke SINKRON_IZIN.
 // Pemeriksaan ini sendiri hanya MEMBACA Drive.
 import { and, asc, eq, gt, isNotNull, or, sql } from 'drizzle-orm'
 import { driveArsipDokumen, type DriveArsipDokumenStatus, type DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { driveArsipFile } from '#/db/schema/app/drive-arsip-file'
-import { driveFolder } from '#/db/schema/app/drive-folder'
+import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
+import { driveIzin } from '#/db/schema/app/drive-izin'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
 import { manualArsip } from '#/db/schema/arsip'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
@@ -21,7 +23,7 @@ import { keputusanArsip, type KeputusanArsip } from '#/lib/google-drive/keadaan-
 import { remAktif } from '#/lib/google-drive/rem-pengaman'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
-import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { PRIORITAS_CABUT_IZIN, antrekanIzinAkar, tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 
 /** Dokumen lama dan perbaikan menunggu dokumen yang baru selesai (prioritas 10). */
 const PRIORITAS_PENGISIAN = 40
@@ -42,6 +44,7 @@ export function buatHandlerPeriksaArsip(sambungan: SambunganDrive = {}): DriveJo
     const catatan = await muatCatatan(db, akun.id)
     const isiDrive = new Map((await drive.listAll()).map(item => [item.id, item]))
     const temuan = await bandingkan(drive, catatan, isiDrive)
+    const berizinAsing = await cariIzinAsing(db, drive, akun.id, catatan, isiDrive)
 
     const [{ sebelumnya }] = await db
       .select({ sebelumnya: googleDriveAkun.pemeriksaanRingkasan })
@@ -51,6 +54,11 @@ export function buatHandlerPeriksaArsip(sambungan: SambunganDrive = {}): DriveJo
     const total = catatan.folders.filter(folder => folder.driveId).length + catatan.files.length
     const rem = remAktif({ hilang, total, disetujui: sebelumnya?.[KUNCI_PERSETUJUAN] })
     const diperbaiki = await catatTemuan(db, akun.id, temuan, { rem, now: now() })
+    // Folder akar selalu disamakan: pencabutan atau pemberian izin yang dulu gagal ikut terulang.
+    await antrekanIzinAkar(db, { prioritas: PRIORITAS_CABUT_IZIN, now: now() })
+    for (const targetId of berizinAsing) {
+      await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: akun.id, targetId, prioritas: PRIORITAS_CABUT_IZIN, now: now() })
+    }
 
     const selesai = now()
     await db
@@ -273,6 +281,42 @@ async function bandingkan(drive: DriveClient, { folders, files }: Catatan, isiDr
     }
   }
   return temuan
+}
+
+/**
+ * Langkah 4: folder dan file yang punya izin di luar pemilik, catatan DMS, dan warisan folder
+ * di atasnya. Folder akar tidak termasuk karena selalu disamakan.
+ */
+async function cariIzinAsing(
+  db: DriveExecutor,
+  drive: DriveClient,
+  akunId: string,
+  { folders, files }: Catatan,
+  isiDrive: ReadonlyMap<string, DriveItem>,
+): Promise<string[]> {
+  const akar = folders.find(folder => folder.kunci === KUNCI_FOLDER_AKAR)
+  if (!akar?.driveId || !isiDrive.has(akar.driveId)) return []
+  const pemilik = (await drive.listPermissions(akar.driveId)).filter(izin => izin.role === 'owner').map(izin => izin.id)
+  const tercatat = await db
+    .select({ folderId: driveIzin.folderId, permissionId: driveIzin.permissionId })
+    .from(driveIzin)
+    .innerJoin(driveFolder, eq(driveFolder.id, driveIzin.folderId))
+    .where(and(eq(driveFolder.akunId, akunId), isNotNull(driveIzin.permissionId)))
+
+  const asing = (id: string, driveId: string | null) => {
+    const item = driveId ? isiDrive.get(driveId) : undefined
+    if (!item) return false
+    const wajar = new Set([
+      ...pemilik,
+      ...tercatat.filter(izin => izin.folderId === id).map(izin => izin.permissionId),
+      ...item.parents.flatMap(induk => isiDrive.get(induk)?.permissionIds ?? []),
+    ])
+    return item.permissionIds.some(izin => !wajar.has(izin))
+  }
+  return [
+    ...folders.filter(folder => folder.id !== akar.id && asing(folder.id, folder.driveId)),
+    ...files.filter(file => asing(file.id, file.driveFileId)),
+  ].map(item => item.id)
 }
 
 /**
