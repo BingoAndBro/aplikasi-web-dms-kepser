@@ -38,7 +38,7 @@ function dokumen(overrides: Partial<DokumenRow> = {}): DokumenRow {
   }
 }
 
-describe('nama file dokumen tambahan Ketua Tim', () => {
+describe('nama file dokumen tambahan PJ Kegiatan', () => {
   const ketuaTim = dokumen({ jalur: 'KETUA_TIM', nama_dokumen: 'Honor Petugas Lapangan' })
 
   it('memakai nama dokumen, bukan komponen, karena jenis permintaannya kosong', () => {

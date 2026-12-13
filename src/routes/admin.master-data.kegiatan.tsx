@@ -167,7 +167,7 @@ function KegiatanPage() {
           icon={<ClipboardList />}
           eyebrow={<><span>Admin Sistem</span><span>/</span><span>Master Data</span></>}
           title="Master Kegiatan"
-          description="Kelola kegiatan di bawah fungsi/departemen yang menjadi dasar Ketua Tim dan konfigurasi dokumen."
+          description="Kelola kegiatan di bawah fungsi/departemen yang menjadi dasar PJ Kegiatan dan konfigurasi dokumen."
           actions={<Button onClick={openCreate} className={adminPrimaryActionClassName + ' gap-2'} disabled={fungsis.length === 0}><Plus />Tambah Kegiatan</Button>}
         />
 

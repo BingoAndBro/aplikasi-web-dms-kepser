@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { isDateOnlyString } from '#/lib/archive/retention'
 import { requestLampiranUrlsSchema } from '#/lib/schemas/dokumen'
+import { PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN } from '#/lib/upload/document-upload-policy'
 
 // Dipakai form (klien) dan rute API, supaya batasnya satu sumber.
-export const PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN = 5
+export { PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN }
 export const PENAMBAHAN_DOKUMEN_MIN_KETERANGAN = 10
 export const PENAMBAHAN_DOKUMEN_MAX_KETERANGAN = 2000
 export const PENAMBAHAN_DOKUMEN_MAX_NOMINAL = 999_999_999_999
@@ -16,7 +17,7 @@ export function hariIniLokal(now: Date = new Date()): string {
 }
 
 /**
- * Penambahan dokumen material oleh Ketua Tim (jalur KETUA_TIM). Cara pembayaran
+ * Penambahan dokumen material oleh PJ Kegiatan (jalur KETUA_TIM). Cara pembayaran
  * dan tahun anggaran sengaja tidak ada: itu diisi Kasubag saat klasifikasi.
  */
 export const penambahanDokumenSchema = z.object({

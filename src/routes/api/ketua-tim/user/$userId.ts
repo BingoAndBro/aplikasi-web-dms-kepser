@@ -60,7 +60,7 @@ export const Route = createFileRoute('/api/ketua-tim/user/$userId')({
           })
         } catch (err) {
           console.error('[API] /api/ketua-tim/user/$userId GET error:', err)
-          return Response.json({ error: 'Gagal mengambil data ketua tim user' }, { status: 500 })
+          return Response.json({ error: 'Gagal mengambil data PJ Kegiatan user' }, { status: 500 })
         }
       },
     },

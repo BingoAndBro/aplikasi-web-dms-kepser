@@ -2138,7 +2138,7 @@ describe('manual arsip create with pending attachments (real filesystem)', () =>
     expect(mocks.dbTransaction).not.toHaveBeenCalled()
   })
 
-  it('rejects the same pending file used twice and more than five attachments', async () => {
+  it('rejects the same pending file used twice and more than twenty attachments', async () => {
     const duplicate = await indexHandlers.POST({
       request: createPostRequest({
         ...validCreateBody(),
@@ -2154,11 +2154,11 @@ describe('manual arsip create with pending attachments (real filesystem)', () =>
     const tooMany = await indexHandlers.POST({
       request: createPostRequest({
         ...validCreateBody(),
-        attachments: Array.from({ length: 6 }, (_, index) => ({ url: `${USER_ID}/x_${1778064971560 + index}_a.pdf`, judul_lampiran: `L${index}` })),
+        attachments: Array.from({ length: 21 }, (_, index) => ({ url: `${USER_ID}/x_${1778064971560 + index}_a.pdf`, judul_lampiran: `L${index}` })),
       }),
     })
     expect(tooMany.status).toBe(400)
-    expect((await tooMany.json()).error).toBe('Maksimal 5 lampiran')
+    expect((await tooMany.json()).error).toBe('Maksimal 20 lampiran')
   })
 
   function physical(logicalPath: string) {

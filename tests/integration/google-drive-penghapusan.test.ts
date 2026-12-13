@@ -500,7 +500,7 @@ describe('Pembersihan Dokumen (applyCleanupInTransaction)', () => {
   })
 })
 
-describe('pengembalian dokumen Ketua Tim', () => {
+describe('pengembalian dokumen PJ Kegiatan', () => {
   it('salinan Drive DIKEMBALIKAN + HAPUS_FILE lahir di transaksi pengembalian; gagal -> tidak ada apa pun; runner menghapusnya', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await inRollback(async (tx) => {

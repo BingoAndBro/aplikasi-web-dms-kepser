@@ -37,7 +37,7 @@ export const Route = createFileRoute('/api/ppk/tervalidasi')({
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
             .where(and(
               inArray(dokumenTransaksi.status, ['IN_PPSPM_APPROVAL', 'COMPLETED']),
-              // Dokumen dari Ketua Tim tidak pernah divalidasi PPK; daftarnya terpisah.
+              // Dokumen dari PJ Kegiatan tidak pernah divalidasi PPK; daftarnya terpisah.
               eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
             ))
             .orderBy(desc(dokumenTransaksi.createdAt))

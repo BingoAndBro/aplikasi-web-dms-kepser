@@ -110,7 +110,7 @@ export function ReviewSummary({
             <SummaryItem label="Fungsi" value={fungsiNama} />
             <SummaryItem label="Kegiatan" value={kegiatanNama} />
             <SummaryItem label="Tanggal Laporan" value={`${formatDate(tanggal)} - ${tahun}`} />
-            <SummaryItem label="Peran" value={isKetuaTim ? 'Ketua Tim' : 'Anggota'} />
+            <SummaryItem label="Peran" value={isKetuaTim ? 'PJ Kegiatan' : 'Anggota'} />
           </div>
         </SummaryGroup>
 

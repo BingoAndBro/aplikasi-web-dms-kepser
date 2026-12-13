@@ -20,7 +20,7 @@ export const DOC_STATUS: { [K in StatusDokumen]: K } = {
   DIBATALKAN: 'DIBATALKAN',
 }
 
-// Asal dokumen: alur pengajuan (PPK -> PPSPM) atau ditambahkan Ketua Tim tanpa
+// Asal dokumen: alur pengajuan (PPK -> PPSPM) atau ditambahkan PJ Kegiatan tanpa
 // alur persetujuan. Bukan `sumber` (WORKFLOW/MANUAL) milik laporan dan berkas.
 export const DOKUMEN_JALUR_VALUES = ['PENGAJUAN', 'KETUA_TIM'] as const
 

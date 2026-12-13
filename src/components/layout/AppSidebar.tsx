@@ -48,7 +48,7 @@ function matchesNavItem(
 }
 
 // Nav items visible only to a PEGAWAI who leads at least one kegiatan
-// (Ketua Tim -- not a role, only an assignment; see AppLayout's
+// (PJ Kegiatan -- not a role, only an assignment; see AppLayout's
 // /users/me/ketua-tim fetch).
 const KETUA_TIM_ONLY_NAV_IDS = new Set([
   'penambahan_dokumen_tim',

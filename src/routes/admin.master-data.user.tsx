@@ -479,14 +479,14 @@ function MasterUserPage() {
           kegiatan_nama: a.kegiatan?.nama || 'Unknown',
         }))
         setDialogChairmanAssignments(assignments)
-        console.info('[MasterUser] Ketua tim assignments loaded', {
+        console.info('[MasterUser] PJ Kegiatan assignments loaded', {
           userId,
           count: assignments.length,
         })
         return assignments
       }
     } catch (err) {
-      console.error('[MasterUser] Failed to load ketua tim assignments', { userId, err })
+      console.error('[MasterUser] Failed to load PJ Kegiatan assignments', { userId, err })
     }
     setDialogChairmanAssignments([])
     return []
@@ -525,7 +525,7 @@ function MasterUserPage() {
     ]
     setDialogChairmanAssignments(nextAssignments)
     await loadAvailableKegiatan(nextAssignments)
-    console.info('[MasterUser] Ketua tim assignment staged', {
+    console.info('[MasterUser] PJ Kegiatan assignment staged', {
       kegiatanId,
       kegiatan: kegiatan?.nama ?? 'Unknown',
       totalStaged: nextAssignments.length,
@@ -542,7 +542,7 @@ function MasterUserPage() {
 
   const getUserDisplayName = (userId: string) => {
     const user = users.find(item => item.id === userId)
-    return user?.metadata.nama_lengkap || user?.username || 'Ketua tim sebelumnya'
+    return user?.metadata.nama_lengkap || user?.username || 'PJ Kegiatan sebelumnya'
   }
 
   const handleAddChairman = async (kegiatanId: string, userId: string) => {
@@ -553,7 +553,7 @@ function MasterUserPage() {
 
       if (existingChairman && existingChairman.userId !== userId) {
         if (userId === 'new-user') {
-          notifyWarning('Kegiatan ini sudah memiliki ketua tim. Buat user terlebih dahulu, lalu ganti penugasan dari form edit.')
+          notifyWarning('Kegiatan ini sudah memiliki PJ Kegiatan. Buat user terlebih dahulu, lalu ganti penugasan dari form edit.')
           return
         }
         setPendingChairmanReplace({
@@ -567,8 +567,8 @@ function MasterUserPage() {
 
       await stageChairmanAssignment(kegiatanId)
     } catch (err) {
-      console.error('[MasterUser] Failed to stage ketua tim assignment', { kegiatanId, userId, err })
-      notifyError('Gagal menambahkan kegiatan ketua tim')
+      console.error('[MasterUser] Failed to stage PJ Kegiatan assignment', { kegiatanId, userId, err })
+      notifyError('Gagal menambahkan penugasan PJ Kegiatan')
     }
   }
 
@@ -576,7 +576,7 @@ function MasterUserPage() {
     const nextAssignments = dialogChairmanAssignments.filter(c => c.id !== assignmentId)
     setDialogChairmanAssignments(nextAssignments)
     loadAvailableKegiatan(nextAssignments)
-    console.info('[MasterUser] Ketua tim assignment removed from draft', {
+    console.info('[MasterUser] PJ Kegiatan assignment removed from draft', {
       userId,
       assignmentId,
       remaining: nextAssignments.length,
@@ -590,11 +590,11 @@ function MasterUserPage() {
       setShowChairmanConfirm(false)
       setPendingChairmanReplace(null)
     } catch (err) {
-      console.error('[MasterUser] Failed to stage ketua tim replacement', {
+      console.error('[MasterUser] Failed to stage PJ Kegiatan replacement', {
         kegiatanId: pendingChairmanReplace.kegiatan_id,
         err,
       })
-      notifyError('Gagal menyiapkan penggantian ketua tim')
+      notifyError('Gagal menyiapkan penggantian PJ Kegiatan')
     }
   }
 
@@ -724,8 +724,8 @@ function MasterUserPage() {
         if (err instanceof ApiError) {
           const payload = err.payload
           throw new Error(payload && typeof payload === 'object' && 'error' in payload
-            ? (payload as { error?: string }).error || `Gagal menghapus ketua tim ${assignment.kegiatan_nama}`
-            : `Gagal menghapus ketua tim ${assignment.kegiatan_nama}`)
+            ? (payload as { error?: string }).error || `Gagal menghapus PJ Kegiatan ${assignment.kegiatan_nama}`
+            : `Gagal menghapus PJ Kegiatan ${assignment.kegiatan_nama}`)
         }
 
         throw err
@@ -745,15 +745,15 @@ function MasterUserPage() {
         if (err instanceof ApiError) {
           const payload = err.payload
           throw new Error(payload && typeof payload === 'object' && 'error' in payload
-            ? (payload as { error?: string }).error || `Gagal menyimpan ketua tim ${assignment.kegiatan_nama}`
-            : `Gagal menyimpan ketua tim ${assignment.kegiatan_nama}`)
+            ? (payload as { error?: string }).error || `Gagal menyimpan PJ Kegiatan ${assignment.kegiatan_nama}`
+            : `Gagal menyimpan PJ Kegiatan ${assignment.kegiatan_nama}`)
         }
 
         throw err
       }
     }
 
-    console.info('[MasterUser] Ketua tim changes saved', {
+    console.info('[MasterUser] PJ Kegiatan changes saved', {
       userId,
       added: addedAssignments.length,
       removed: removedAssignments.length,
@@ -1096,11 +1096,11 @@ function MasterUserPage() {
           <AdminFilterSelect
             value={filterKetuaTim}
             onChange={value => setFilterKetuaTim(value as typeof filterKetuaTim)}
-            ariaLabel="Filter user berdasarkan penugasan Ketua Tim"
+            ariaLabel="Filter user berdasarkan penugasan PJ Kegiatan"
             options={[
-              { value: 'all', label: 'Semua Ketua Tim' },
-              { value: 'ketua', label: 'Ketua Tim' },
-              { value: 'bukan-ketua', label: 'Bukan Ketua Tim' },
+              { value: 'all', label: 'Semua PJ Kegiatan' },
+              { value: 'ketua', label: 'PJ Kegiatan' },
+              { value: 'bukan-ketua', label: 'Bukan PJ Kegiatan' },
             ]}
           />
           <Button variant="outline" size="lg" className="h-11 rounded-xl px-4" onClick={fetchUsers} disabled={loading} aria-label="Muat ulang daftar user">
@@ -1117,7 +1117,7 @@ function MasterUserPage() {
         ) : filteredUsers.length === 0 ? (
           <EmptyState
             title="Tidak ada user yang cocok"
-            description="Ubah kata kunci, status, role, atau filter Ketua Tim untuk melihat data lain."
+            description="Ubah kata kunci, status, role, atau filter PJ Kegiatan untuk melihat data lain."
             icon={<Users size={18} />}
             action={<Button onClick={openCreate} size="sm" variant="outline">Tambah User</Button>}
           />
@@ -1129,7 +1129,7 @@ function MasterUserPage() {
                 <TableHead className="w-12 text-center">No</TableHead>
                 <TableHead>Nama</TableHead>
                 <TableHead className="text-center">Hak Akses</TableHead>
-                <TableHead className="text-center min-w-[140px]">Ketua Tim</TableHead>
+                <TableHead className="text-center min-w-[140px]">PJ Kegiatan</TableHead>
                 <TableHead className="text-center">Status</TableHead>
                 <TableHead className="text-center w-32">Aksi</TableHead>
               </TableRow>
@@ -1350,14 +1350,14 @@ function MasterUserPage() {
             </section>
             <section className={adminFormSectionClassName}>
               <div className="flex items-center justify-between">
-                <h3 className={adminFormSectionTitleClassName}>Penugasan Ketua Tim</h3>
+                <h3 className={adminFormSectionTitleClassName}>Penugasan PJ Kegiatan</h3>
                 <span className="text-[11px] font-bold text-slate-500">{dialogChairmanAssignments.length} kegiatan</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {dialogChairmanAssignments.map((c) => (
                   <span key={c.id} className="inline-flex h-8 items-center gap-1 rounded-[5px] border border-brand-border-strong bg-brand-surface px-3 text-[12px] font-extrabold uppercase tracking-[0.04em] text-brand-text">
                     {c.kegiatan_nama}
-                    <button type="button" aria-label={`Hapus penugasan ketua tim ${c.kegiatan_nama}`} onClick={() => handleRemoveChairman(c.id, 'new-user')} className="ml-1 rounded-full p-0.5 text-brand-text hover:bg-brand-surface-strong hover:text-brand-solid-active">
+                    <button type="button" aria-label={`Hapus penugasan PJ Kegiatan ${c.kegiatan_nama}`} onClick={() => handleRemoveChairman(c.id, 'new-user')} className="ml-1 rounded-full p-0.5 text-brand-text hover:bg-brand-surface-strong hover:text-brand-solid-active">
                       <X size={12} />
                     </button>
                   </span>
@@ -1369,7 +1369,7 @@ function MasterUserPage() {
                   <AdminFormSelect
                     value=""
                     onChange={value => value && handleAddChairman(value, 'new-user')}
-                    ariaLabel="Tambah penugasan ketua tim untuk user baru"
+                    ariaLabel="Tambah penugasan PJ Kegiatan untuk user baru"
                     placeholder="Tambah kegiatan..."
                     options={[
                       { value: '', label: 'Tambah kegiatan...' },
@@ -1430,7 +1430,7 @@ function MasterUserPage() {
           <DialogHeader className={adminDialogHeaderClassName}>
             <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
-              Perbarui identitas, hak akses, dan penugasan Ketua Tim untuk user ini.
+              Perbarui identitas, hak akses, dan penugasan PJ Kegiatan untuk user ini.
             </DialogDescription>
           </DialogHeader>
           <div className={userDialogBodyClassName}>
@@ -1520,10 +1520,10 @@ function MasterUserPage() {
               )}
             </section>
 
-            {/* Section: Kegiatan sebagai Ketua Tim */}
+            {/* Section: Kegiatan sebagai PJ Kegiatan */}
             <section className={adminFormSectionClassName}>
               <div className="flex items-center justify-between">
-                <h3 className={adminFormSectionTitleClassName}>Penugasan Ketua Tim</h3>
+                <h3 className={adminFormSectionTitleClassName}>Penugasan PJ Kegiatan</h3>
                 <span className="text-[10px] text-on-surface-variant">
                   {dialogChairmanAssignments.length} kegiatan
                 </span>
@@ -1539,7 +1539,7 @@ function MasterUserPage() {
                     {c.kegiatan_nama}
                     <button
                       type="button"
-                      aria-label={`Hapus penugasan ketua tim ${c.kegiatan_nama}`}
+                      aria-label={`Hapus penugasan PJ Kegiatan ${c.kegiatan_nama}`}
                       onClick={() => selectedUser && handleRemoveChairman(c.id, selectedUser.id)}
                       className="ml-1 cursor-pointer rounded-full p-0.5 text-brand-text hover:bg-brand-surface-strong hover:text-brand-solid-active"
                     >
@@ -1558,7 +1558,7 @@ function MasterUserPage() {
                   <AdminFormSelect
                     value=""
                     onChange={value => selectedUser && value && handleAddChairman(value, selectedUser.id)}
-                    ariaLabel="Tambah kegiatan ketua tim"
+                    ariaLabel="Tambah penugasan PJ Kegiatan"
                     placeholder="Tambah kegiatan..."
                     options={[
                       { value: '', label: 'Tambah kegiatan...' },
@@ -1569,7 +1569,7 @@ function MasterUserPage() {
               )}
 
               <p className="text-[10px] text-on-surface-variant">
-                Satu kegiatan hanya boleh memiliki 1 ketua tim
+                Satu kegiatan hanya boleh memiliki 1 PJ Kegiatan
               </p>
             </section>
             <section className={adminFormSectionClassName}>
@@ -1689,7 +1689,7 @@ function MasterUserPage() {
       <AdminConfirmationDialog
         open={showChairmanConfirm}
         onOpenChange={setShowChairmanConfirm}
-        title="Ganti Ketua Tim?"
+        title="Ganti PJ Kegiatan?"
         tone="info"
         icon={<ClipboardList size={20} />}
         confirmLabel="Ya, Ganti"
@@ -1700,7 +1700,7 @@ function MasterUserPage() {
           setPendingChairmanReplace(null)
         }}
       >
-        Apakah Anda yakin ingin menunjuk user ini sebagai ketua tim kegiatan{' '}
+        Apakah Anda yakin ingin menunjuk user ini sebagai PJ Kegiatan{' '}
         <strong className="text-text-strong">{pendingChairmanReplace?.kegiatan_nama}</strong>?
         Ini akan menggantikan <strong className="text-text-strong">{pendingChairmanReplace?.old_user}</strong>.
       </AdminConfirmationDialog>

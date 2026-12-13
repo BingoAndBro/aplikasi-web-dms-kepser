@@ -44,7 +44,7 @@ export type DocumentAccessContext = {
   isInDestroyedBerkas: boolean
   /**
    * Lampiran fisik sudah dibersihkan -- baik lewat pembersihan non-material
-   * oleh ketua tim, maupun (via `isInDestroyedBerkas`) pemusnahan berkas oleh
+   * oleh PJ Kegiatan, maupun (via `isInDestroyedBerkas`) pemusnahan berkas oleh
    * kasubag. Kolom ini murni untuk tampilan/pesan; `isInDestroyedBerkas` di
    * atas tetap otoritas pemblokiran akses arsip material dan TIDAK berubah.
    */
@@ -332,7 +332,7 @@ async function canRouteAccessDocument(
   document: DocumentRow,
 ): Promise<boolean> {
   // Route peran eksplisit (/api/ppk/..., /api/ppspm/...) tetap murni
-  // role-gated -- tidak ada jalur ketua tim di sini.
+  // role-gated -- tidak ada jalur PJ Kegiatan di sini.
   if (mode === 'ppk') {
     return session.roles.includes(ROLES.PPK) && bisaDibacaPpk(document)
   }
@@ -367,7 +367,7 @@ async function canSessionReadDocument(
     return true
   }
 
-  // Ketua tim boleh membuka lampiran dokumen di kegiatan yang ia pimpin --
+  // PJ Kegiatan boleh membuka lampiran dokumen di kegiatan yang ia pimpin --
   // konsisten dengan "Ekspor Semua File (ZIP)" di Laporan Kegiatan yang
   // sudah memberi mereka seluruh file kegiatan itu. DRAFT dan DIBATALKAN
   // tidak termasuk: keduanya ranah pribadi pembuat.

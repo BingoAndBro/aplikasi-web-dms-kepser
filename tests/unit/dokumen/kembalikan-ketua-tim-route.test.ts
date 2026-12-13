@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Pagar tiga rute pengembalian dan dua rute daftar dokumen Ketua Tim. Penguncian,
+// Pagar tiga rute pengembalian dan dua rute daftar dokumen PJ Kegiatan. Penguncian,
 // status, dan daftar diuji di tests/integration/kembalikan-ketua-tim.test.ts.
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), transaction: vi.fn(), select: vi.fn(), runner: vi.fn() }))
@@ -52,7 +52,7 @@ describe.each([
   ['PPK', PpkKembalikan],
   ['PPSPM', PpspmKembalikan],
   ['KEPALA_SUB_BAGIAN_UMUM', KasubagKembalikan],
-])('kembalikan dokumen Ketua Tim oleh %s', (peran, route) => {
+])('kembalikan dokumen PJ Kegiatan oleh %s', (peran, route) => {
   it('menolak asal lain dan tanpa sesi', async () => {
     expect((await kirim(route, CATATAN, { origin: 'http://jahat.example' })).status).toBe(403)
     expect(mocks.session).not.toHaveBeenCalled()
@@ -108,7 +108,7 @@ describe.each([
   })
 })
 
-describe.each([['PPK', PpkDaftar], ['PPSPM', PpspmDaftar]])('daftar dokumen Ketua Tim untuk %s', (peran, route) => {
+describe.each([['PPK', PpkDaftar], ['PPSPM', PpspmDaftar]])('daftar dokumen PJ Kegiatan untuk %s', (peran, route) => {
   const ambil = (query = '') => handler(route, 'GET')({
     request: new Request(`http://localhost/api/uji${query}`),
     params: {},

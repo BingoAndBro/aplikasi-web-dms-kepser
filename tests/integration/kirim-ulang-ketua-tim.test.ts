@@ -1,4 +1,4 @@
-// Integration test: perbaikan dan kirim ulang dokumen Ketua Tim lewat
+// Integration test: perbaikan dan kirim ulang dokumen PJ Kegiatan lewat
 // POST /api/dokumen/$id/submit pada PostgreSQL asli dan folder penyimpanan sementara.
 // Semua baris uji ditulis di transaksi yang selalu di-ROLLBACK.
 import { randomUUID } from 'node:crypto'
@@ -97,7 +97,7 @@ const unggah = (nama: string) =>
 const fileDokumen = (dokumenId: string, nama: string) =>
   tulisFile(`${holder.userId}/${dokumenId}/${randomUUID()}.pdf`, nama)
 
-/** Dokumen Ketua Tim yang dikembalikan PPSPM; pembuatnya sengaja tidak punya penugasan lagi (D-12). */
+/** Dokumen PJ Kegiatan yang dikembalikan PPSPM; pembuatnya sengaja tidak punya penugasan lagi (D-12). */
 async function denganDokumen(run: (tx: Tx, data: Data) => Promise<void>) {
   await expect(client.db.transaction(async (tx) => {
     const [fungsiId, kegiatanId, komponenId, id, pejabatId] = Array.from({ length: 5 }, () => randomUUID())
@@ -184,7 +184,7 @@ async function pastikanMasihDirevisi(tx: Tx, data: Data) {
   for (const item of data.lampiran) expect(await ada(item.url)).toBe(true)
 }
 
-describe('kirim ulang dokumen Ketua Tim di PostgreSQL', () => {
+describe('kirim ulang dokumen PJ Kegiatan di PostgreSQL', () => {
   it('menyimpan semua perbaikan, langsung COMPLETED, dan mengganti file', async () => {
     await denganDokumen(async (tx, data) => {
       const komponenBaru = randomUUID()

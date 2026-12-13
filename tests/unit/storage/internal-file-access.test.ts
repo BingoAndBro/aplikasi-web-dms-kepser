@@ -661,7 +661,7 @@ describe('internal file access foundation', () => {
     expect(result).toEqual({ ok: false, status: 403, message: 'Akses ditolak' })
   })
 
-  describe('dokumen dibatalkan dan dokumen Ketua Tim yang dikembalikan', () => {
+  describe('dokumen dibatalkan dan dokumen PJ Kegiatan yang dikembalikan', () => {
     const LAMPIRAN = 'owner-user/document-id/file.pdf'
     const DITOLAK = { ok: false, status: 403, message: 'Akses ditolak' }
     const DIIZINKAN = { ok: true, logicalPath: LAMPIRAN }

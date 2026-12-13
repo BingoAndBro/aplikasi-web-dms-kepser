@@ -102,7 +102,7 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id')({
           if (dok.status !== 'COMPLETED') {
             return Response.json({
               error: dok.jalur === DOKUMEN_JALUR.KETUA_TIM
-                ? 'Dokumen sudah dikembalikan ke Ketua Tim'
+                ? 'Dokumen sudah dikembalikan ke PJ Kegiatan'
                 : 'Dokumen belum menyelesaikan approval',
             }, { status: 400 })
           }

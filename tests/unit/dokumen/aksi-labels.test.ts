@@ -3,7 +3,7 @@ import { formatAksiLabel, resolveAksiRole } from '#/lib/dokumen/aksi-labels'
 
 const context = { actorId: 'a', dokumenCreatedBy: 'b' }
 
-describe('aksi dokumen Ketua Tim dan pembatalan', () => {
+describe('aksi dokumen PJ Kegiatan dan pembatalan', () => {
   it.each([
     ['TAMBAH_KETUA_TIM', 'PEGAWAI'],
     ['RESUBMIT_KETUA_TIM', 'PEGAWAI'],

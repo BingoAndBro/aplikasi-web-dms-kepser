@@ -6,7 +6,7 @@ import { penambahanDokumenSchema } from '#/lib/schemas/penambahan-dokumen'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
 // ---------------------------------------------------------------------------
-// POST /api/pegawai/penambahan-dokumen — Ketua Tim menambahkan dokumen material
+// POST /api/pegawai/penambahan-dokumen — PJ Kegiatan menambahkan dokumen material
 // yang tidak melalui alur pengajuan. Langsung COMPLETED dan masuk realisasi.
 // ---------------------------------------------------------------------------
 

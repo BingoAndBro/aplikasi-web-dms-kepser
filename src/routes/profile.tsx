@@ -580,14 +580,14 @@ function ProfilePage() {
                   <EmptyState
                     compact
                     icon={<UsersRound size={18} />}
-                    title="Belum ada penugasan Ketua Tim"
-                    description="Jika Anda ditetapkan sebagai Ketua Tim, daftar kegiatan akan muncul di sini."
+                    title="Belum ada penugasan PJ Kegiatan"
+                    description="Jika Anda ditetapkan sebagai PJ Kegiatan, daftar kegiatan akan muncul di sini."
                   />
                 )}
               </div>
               {ketuaTimKegiatan.length > 0 && (
                 <p className="mt-4 text-xs font-medium leading-5 text-info-text">
-                  Kegiatan yang Anda pimpin sebagai Ketua Tim.
+                  Kegiatan yang Anda pimpin sebagai PJ Kegiatan.
                 </p>
               )}
             </div>

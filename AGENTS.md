@@ -39,13 +39,14 @@ Konstanta: `src/lib/constants/roles.ts`.
 | `PPSPM` | PPSPM | Persetujuan akhir dokumen material, Nominal Realisasi |
 | `KEPALA_SUB_BAGIAN_UMUM` | Kepala Sub Bagian Umum | Pemberkasan, berkas, klasifikasi, penambahan dokumen, pembersihan berkas |
 | `PENANGGUNG_JAWAB_KINERJA` | Penanggung Jawab Kinerja | Laporan Kinerja (baca saja, termasuk lampiran dokumen final), tautan laporan, log aktivitas semua pengguna |
-| `ADMIN` | Administrator | Pengguna, peran, penugasan Ketua Tim, data master, pengaturan |
+| `ADMIN` | Administrator | Pengguna, peran, penugasan PJ Kegiatan, data master, pengaturan |
 
 Aturan:
 - Pengguna boleh punya beberapa peran non-admin dan berpindah peran aktif lewat header.
 - `ADMIN` berdiri sendiri: tidak digabung dengan peran lain dan **tidak bisa membaca atau memproses dokumen**.
-- **Ketua Tim bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu Ketua Tim. Pegawai yang ditugaskan mendapat menu Penambahan Dokumen, Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
-- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; Ketua Tim dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/Ketua Tim ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
+- Istilah di layar dan dokumen: **PJ Kegiatan** (dulu "Ketua Tim"). Nama internal tetap `ketua_tim`/`KETUA_TIM` di tabel, status, rute API, URL, dan nama file kode.
+- **PJ Kegiatan bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu PJ Kegiatan. Pegawai yang ditugaskan mendapat menu Penambahan Dokumen, Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
+- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; PJ Kegiatan dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/PJ Kegiatan ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
 
 ---
 
@@ -57,7 +58,7 @@ Aturan:
 
 - **Material** (punya nominal realisasi): seluruh transisi lewat `transition()` di `src/lib/fsm.ts`. Aksi: `SUBMIT`, `APPROVE`, `REJECT`, `RESUBMIT`, `RESUBMIT_PPK`, `KEMBALIKAN`,
   `TAMBAH_KETUA_TIM`, `KEMBALIKAN_KETUA_TIM`, `RESUBMIT_KETUA_TIM`, `BATALKAN`.
-- **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan Ketua Tim tanpa persetujuan,
+- **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan PJ Kegiatan tanpa persetujuan,
   langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
   Nominalnya masuk realisasi seperti dokumen lain; Nominal Realisasi, Laporan Kinerja, dan Laporan Kegiatan menyebut porsinya
@@ -68,7 +69,7 @@ Aturan:
   Pengembaliannya lewat `POST /api/{ppk,ppspm,kasubag}/dokumen/$id/kembalikan-ketua-tim` (satu layanan,
   `src/lib/dokumen/kembalikan-ketua-tim.ts`; catatan ≥ 10 karakter). Dokumen yang sudah diklasifikasikan tidak bisa
   dikembalikan (409). Pengembalian dan klasifikasi (`archive`) mengunci baris dokumen yang sama, jadi hanya satu yang berhasil.
-  PPK dan PPSPM melihatnya di menu "Dokumen dari Ketua Tim" (`GET /api/{ppk,ppspm}/dokumen-ketua-tim`); Dokumen Tervalidasi,
+  PPK dan PPSPM melihatnya di menu "Dokumen dari PJ Kegiatan" (`GET /api/{ppk,ppspm}/dokumen-ketua-tim`); Dokumen Tervalidasi,
   Dokumen Tidak Valid, dan Dokumen Selesai hanya memuat jalur `PENGAJUAN`. Di antrean klasifikasi, tanggal selesainya diambil dari
   log `TAMBAH_KETUA_TIM`/`RESUBMIT_KETUA_TIM` terakhir.
   Perbaikannya dikirim lewat `POST /api/dokumen/$id/submit` dengan seluruh isian di body (`src/lib/dokumen/kirim-ulang-ketua-tim.ts`):
@@ -125,7 +126,7 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
    Drive + riwayat berkas commit bersama.
 3. **Pembersihan Dokumen** → `DIBERSIHKAN` + `HAPUS_FILE`.
 4. **Hapus permanen dokumen non-material `TERSIMPAN`** → `DIHAPUS_PEMILIK` + `HAPUS_FILE`.
-5. **Pengembalian dokumen Ketua Tim** → `DIKEMBALIKAN` + `HAPUS_FILE`.
+5. **Pengembalian dokumen PJ Kegiatan** → `DIKEMBALIKAN` + `HAPUS_FILE`.
 
 `HAPUS_FILE` juga menulis ulang `DAFTAR_ISI.txt`. Job hapus yang `GAGAL` tampil di ADMIN → Pengaturan → "Perlu dihapus manual
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
@@ -166,7 +167,7 @@ memaksa logout seperti simpan tema/identitas.
 | Ekspor ZIP | 500 dokumen | `src/lib/export/document-zip.ts` |
 | Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
-| Lampiran penambahan dokumen Ketua Tim | 1–5 file | `src/lib/schemas/penambahan-dokumen.ts` |
+| Lampiran per dokumen di Penambahan Dokumen (PJ Kegiatan dan Kepala Sub Bagian Umum) | 1–20 file; pengajuan biasa tanpa batas | `src/lib/upload/document-upload-policy.ts` |
 | Catatan penolakan dan pengembalian, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
 | Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
@@ -194,7 +195,7 @@ src/lib/storage/                  unggah, pindah, hapus, akses file bertoken
 src/lib/archive/                  berkas arsip, klasifikasi, pemusnahan fisik
 src/lib/laporan/                  laporan, periode, tautan laporan
 src/lib/export/document-zip.ts    satu-satunya perakit ZIP
-src/lib/dokumen/                  submit, penambahan Ketua Tim, revisi, pembersihan, konflik transisi
+src/lib/dokumen/                  submit, penambahan PJ Kegiatan, revisi, pembersihan, konflik transisi
 src/db/schema/                    skema Drizzle: auth, master, dokumen, arsip, audit, app
 src/config/navigation.ts          menu per peran
 src/components/layout/AppLayout.tsx  bootstrap auth klien
@@ -231,7 +232,7 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 
 - Mulai dari tes terkecil yang relevan; sebutkan bila tes tidak dijalankan.
 - FSM: `pnpm test tests/fsm.test.ts`. Unit: `pnpm test`. Integrasi (butuh DB): `pnpm test:integration`. E2E: `npx playwright test`. Tipe: `pnpm typecheck`.
-- E2E alur Ketua Tim: `npx tsx tests/e2e/jalankan-terisolasi.ts`. Skrip ini membuat basis data, folder penyimpanan, dan server
+- E2E alur PJ Kegiatan: `npx tsx tests/e2e/jalankan-terisolasi.ts`. Skrip ini membuat basis data, folder penyimpanan, dan server
   (port 3100) sementara lalu menghapusnya lagi; basis data pengembangan tidak disentuh. Spec E2E lain sudah usang (login email).
 - Detail pola tes: skill `webapp-testing` dan `tests/TEST-CLASSIFICATION.md`.
 

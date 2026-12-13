@@ -254,7 +254,7 @@ function PembersihanDokumenPage() {
   )
 
   // Informational only -- per pemilik proyek, umur dokumen TIDAK pernah
-  // membatasi penghapusan. Ketua tim tetap bebas membersihkan dokumen yang
+  // membatasi penghapusan. PJ Kegiatan tetap bebas membersihkan dokumen yang
   // masih baru; ini semata memberi tahu supaya keputusannya sadar.
   const youngSelectedCount = useMemo(
     () => selectedRows.filter(row => !row.is_stale).length,
@@ -338,7 +338,7 @@ function PembersihanDokumenPage() {
         {!checkingAuth && !isAuthorized && (
           <EmptyState
             title="Akses ditolak"
-            description="Halaman Pembersihan Dokumen hanya dapat diakses oleh Pegawai yang ditunjuk sebagai Ketua Tim pada suatu kegiatan."
+            description="Halaman Pembersihan Dokumen hanya dapat diakses oleh Pegawai yang ditunjuk sebagai PJ Kegiatan pada suatu kegiatan."
             icon={<ShieldX size={20} />}
             action={<Button onClick={() => { window.location.href = '/' }}>Kembali ke Dashboard</Button>}
           />

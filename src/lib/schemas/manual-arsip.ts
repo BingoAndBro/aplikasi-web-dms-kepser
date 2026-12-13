@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN } from '#/lib/upload/document-upload-policy'
 import {
   MANUAL_ARCHIVE_RETENTION_LABELS,
   isDateOnlyString,
@@ -192,7 +193,7 @@ export const manualArsipPendingAttachmentsSchema = z
       .min(1, 'Judul lampiran wajib diisi')
       .max(120, 'Judul lampiran maksimal 120 karakter'),
   }).strict())
-  .max(5, 'Maksimal 5 lampiran')
+  .max(PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN, `Maksimal ${PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN} lampiran`)
   .superRefine((attachments, ctx) => {
     const seen = new Set<string>()
     for (const attachment of attachments) {

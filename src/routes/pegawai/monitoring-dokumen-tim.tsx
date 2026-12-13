@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { DokumenDetailDialog } from '#/components/dokumen/DokumenDetailDialog'
+import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
 import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import {
@@ -237,7 +238,7 @@ function MonitoringDokumenTimPage() {
         {!checkingAuth && !isAuthorized && (
           <EmptyState
             title="Akses ditolak"
-            description="Halaman Monitoring Dokumen Tim hanya dapat diakses oleh Pegawai yang ditunjuk sebagai Ketua Tim pada suatu kegiatan."
+            description="Halaman Monitoring Dokumen Tim hanya dapat diakses oleh Pegawai yang ditunjuk sebagai PJ Kegiatan pada suatu kegiatan."
             icon={<ShieldX size={20} />}
             action={<Button onClick={() => { window.location.href = '/' }}>Kembali ke Dashboard</Button>}
           />
@@ -574,7 +575,7 @@ function MonitoringDocumentTable({
                 aria-label={`Detail Dokumen ${dok.judul}`}
               >
                 <TableCell className="max-w-[420px] px-6 py-5">
-                  <p className="line-clamp-2 text-[15px] font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</p>
+                  <JudulDokumenBerlabel judul={dok.judul} jalur={dok.jalur} className="line-clamp-2" />
                   <p className="mt-1 text-xs font-medium text-zinc-500">
                     Pembuat: {getSubmitterName(dok)}
                     {dok.pengaju_id === currentUserId ? <Badge className="ml-2 border-brand-border-strong bg-brand-surface text-brand-solid-active">Anda</Badge> : null}
@@ -586,7 +587,6 @@ function MonitoringDocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <PosisiBadge dok={dok} />
-                    <LabelKetuaTim jalur={dok.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={dok.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={dok.lampiran_dibersihkan_alasan}
@@ -635,8 +635,10 @@ function MonitoringDocumentTable({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
-                <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
+                  <LabelKetuaTim jalur={dok.jalur} />
+                </div>
               </div>
               <PosisiBadge dok={dok} />
             </div>

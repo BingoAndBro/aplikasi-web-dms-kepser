@@ -9,7 +9,7 @@ type BarisBernominal = {
 }
 
 /**
- * Bagian dari total realisasi yang berasal dari dokumen tambahan Ketua Tim.
+ * Bagian dari total realisasi yang berasal dari dokumen tambahan PJ Kegiatan.
  * Aturan hitungnya sama dengan totalnya (berkas dimusnahkan dan non-material tidak dihitung),
  * sehingga porsi ini tidak pernah melebihi total.
  */
@@ -21,9 +21,9 @@ export function porsiKetuaTim(rows: readonly BarisBernominal[]): number {
   }, 0)
 }
 
-/** Mis. "termasuk Rp8.000.000 ditambahkan Ketua Tim"; `null` bila tidak ada porsinya. */
+/** Mis. "termasuk Rp8.000.000 ditambahkan PJ Kegiatan"; `null` bila tidak ada porsinya. */
 export function keteranganPorsiKetuaTim(rows: readonly BarisBernominal[]): string | null {
   const porsi = porsiKetuaTim(rows)
   if (porsi <= 0) return null
-  return `termasuk Rp${porsi.toLocaleString('id-ID', { maximumFractionDigits: 0 })} ditambahkan Ketua Tim`
+  return `termasuk Rp${porsi.toLocaleString('id-ID', { maximumFractionDigits: 0 })} ditambahkan PJ Kegiatan`
 }

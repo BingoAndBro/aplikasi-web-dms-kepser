@@ -211,7 +211,7 @@ function hasBuildableWorkflowDocumentMetadata(document: WorkflowAttachmentNaming
 
   if (document.is_non_material === true) return Boolean(trimToNull(document.nama_dokumen))
 
-  // nama_dokumen: dokumen tambahan Ketua Tim, yang tidak punya jenis permintaan.
+  // nama_dokumen: dokumen tambahan PJ Kegiatan, yang tidak punya jenis permintaan.
   return Boolean(
     trimToNull(document.detail_permintaan_nama)
       ?? trimToNull(document.kategori_permintaan_nama)

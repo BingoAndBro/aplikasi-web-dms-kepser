@@ -31,7 +31,7 @@ export const Route = createFileRoute('/api/ppspm/selesai')({
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
             .where(and(
               eq(dokumenTransaksi.status, 'COMPLETED'),
-              // Dokumen dari Ketua Tim tidak pernah disetujui PPSPM; daftarnya terpisah.
+              // Dokumen dari PJ Kegiatan tidak pernah disetujui PPSPM; daftarnya terpisah.
               eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
             ))
             .orderBy(desc(dokumenTransaksi.updatedAt))

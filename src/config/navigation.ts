@@ -100,7 +100,7 @@ export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
           icon: BarChart3,
           to: ROUTES.PPK.MONITORING_REALISASI,
         },
-        { id: 'dokumen_ketua_tim', label: 'Dokumen dari Ketua Tim', icon: Users, to: ROUTES.PPK.DOKUMEN_KETUA_TIM },
+        { id: 'dokumen_ketua_tim', label: 'Dokumen dari PJ Kegiatan', icon: Users, to: ROUTES.PPK.DOKUMEN_KETUA_TIM },
       ],
     },
     {
@@ -133,7 +133,7 @@ export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
           icon: BarChart3,
           to: ROUTES.PPSPM.MONITORING_REALISASI,
         },
-        { id: 'dokumen_ketua_tim', label: 'Dokumen dari Ketua Tim', icon: Users, to: ROUTES.PPSPM.DOKUMEN_KETUA_TIM },
+        { id: 'dokumen_ketua_tim', label: 'Dokumen dari PJ Kegiatan', icon: Users, to: ROUTES.PPSPM.DOKUMEN_KETUA_TIM },
       ],
     },
     {

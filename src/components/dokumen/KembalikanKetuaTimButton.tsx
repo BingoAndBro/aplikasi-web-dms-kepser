@@ -10,7 +10,7 @@ const CATATAN_MIN = 10
 const CATATAN_MAX = 2000
 
 /**
- * Tombol + dialog "Kembalikan Dokumen" untuk dokumen yang ditambahkan Ketua Tim.
+ * Tombol + dialog "Kembalikan Dokumen" untuk dokumen yang ditambahkan PJ Kegiatan.
  * Pemanggil yang memutuskan kapan tombol ini tampil; server tetap memeriksa
  * peran, jalur, status, dan klasifikasinya.
  */
@@ -58,7 +58,7 @@ export function KembalikanKetuaTimButton({
     setOpen(false)
     showToast({
       title: 'Dokumen dikembalikan',
-      description: 'Dokumen kembali ke Ketua Tim untuk diperbaiki.',
+      description: 'Dokumen kembali ke PJ Kegiatan untuk diperbaiki.',
       variant: 'success',
     })
     onDikembalikan()
@@ -84,7 +84,7 @@ export function KembalikanKetuaTimButton({
         tone="destructive"
         size="md"
         title="Kembalikan dokumen ini?"
-        description={`"${judul}" dikembalikan ke Ketua Tim yang menambahkannya untuk diperbaiki.`}
+        description={`"${judul}" dikembalikan ke PJ Kegiatan yang menambahkannya untuk diperbaiki.`}
         confirmLabel="Kembalikan Dokumen"
         cancelLabel="Batal"
         pending={pending}

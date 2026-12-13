@@ -333,7 +333,7 @@ function MetadataDetailCard({
   isNonMaterial: boolean
   dariKetuaTim: boolean
 }) {
-  // Dokumen dari Ketua Tim tidak punya jenis, kategori, dan detail permintaan.
+  // Dokumen dari PJ Kegiatan tidak punya jenis, kategori, dan detail permintaan.
   const tanpaJenis = isNonMaterial || dariKetuaTim
   const jenisLabel = tanpaJenis ? 'Nama Dokumen' : 'Jenis Permintaan'
   const jenisValue = tanpaJenis ? dok.nama_dokumen : dok.jenis_permintaan_nama
@@ -376,7 +376,7 @@ function MetadataDetailCard({
       label: 'Tahun / Tanggal',
       value: `${dok.tahun}${dok.tanggal ? ` - ${formatDate(dok.tanggal)}` : ''}`,
     },
-    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dok.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
+    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dok.is_ketua_tim ? 'PJ Kegiatan' : 'Anggota' },
     {
       label: dariKetuaTim ? 'Ditambahkan Oleh' : 'Diajukan Oleh',
       value: (
@@ -416,7 +416,7 @@ function MetadataDetailCard({
 function getDisplaySubmitter(dok: DokumenDetail): string {
   if (dok.pengaju_nama) return dok.pengaju_nama
   if (!dok.created_by || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(dok.created_by)) {
-    return dok.jalur === DOKUMEN_JALUR.KETUA_TIM ? 'Ketua Tim kegiatan ini' : 'Pegawai pengaju'
+    return dok.jalur === DOKUMEN_JALUR.KETUA_TIM ? 'PJ Kegiatan ini' : 'Pegawai pengaju'
   }
   return dok.created_by
 }
@@ -431,7 +431,7 @@ function RevisionNoteCard({
   pengembalian?: PengembalianInfo | null
 }) {
   const sourceLabel = pengembalian ? labelPengembali(pengembalian) : getRevisionSourceLabel(revisionTarget)
-  const targetLabel = pengembalian ? 'Ketua Tim' : revisionTarget === 'PPK' ? 'PPK' : 'Pegawai'
+  const targetLabel = pengembalian ? 'PJ Kegiatan' : revisionTarget === 'PPK' ? 'PPK' : 'Pegawai'
 
   return (
     <PegawaiPanel className="border-rose-100 bg-rose-50/55 p-2.5 shadow-none">
@@ -577,7 +577,7 @@ function getStatusDescription(status: string, isNonMaterial: boolean, dariKetuaT
     return 'Dokumen dikembalikan. Periksa catatan revisi.'
   }
   if (status === 'COMPLETED') {
-    if (dariKetuaTim) return 'Ditambahkan Ketua Tim dan langsung selesai, tanpa alur persetujuan.'
+    if (dariKetuaTim) return 'Ditambahkan PJ Kegiatan dan langsung selesai, tanpa alur persetujuan.'
     return 'Dokumen selesai disetujui.'
   }
   if (status === 'DIBATALKAN') {

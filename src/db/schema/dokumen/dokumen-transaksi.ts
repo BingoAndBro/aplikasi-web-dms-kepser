@@ -43,7 +43,7 @@ export const dokumenTransaksi = dokumenSchema.table(
       .notNull()
       .references(() => masterKegiatan.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     isKetuaTim: boolean('is_ketua_tim').notNull().default(false),
-    // PENGAJUAN (alur PPK -> PPSPM) atau KETUA_TIM (ditambahkan Ketua Tim,
+    // PENGAJUAN (alur PPK -> PPSPM) atau KETUA_TIM (ditambahkan PJ Kegiatan,
     // langsung COMPLETED). is_ketua_tim hanya menandai pengajunya.
     jalur: text('jalur').$type<DokumenJalur>().notNull().default('PENGAJUAN'),
     // Canonical values: DRAFT, IN_PPK_VALIDATION, IN_PPSPM_APPROVAL,
@@ -75,7 +75,7 @@ export const dokumenTransaksi = dokumenSchema.table(
       .references(() => masterKomponen.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     namaDokumen: text('nama_dokumen'),
     // Kondisi lampiran fisik -- TERPISAH dari `status` (posisi proses/FSM).
-    // Diisi lewat dua jalur: pembersihan non-material oleh ketua tim
+    // Diisi lewat dua jalur: pembersihan non-material oleh PJ Kegiatan
     // ('PEMBERSIHAN_NON_MATERIAL'), atau pemusnahan berkas oleh kasubag
     // ('BERKAS_DIMUSNAHKAN'). Hanya untuk tampilan (badge "File Dibersihkan");
     // otoritas pemblokiran akses arsip tetap join ke berkasArsip.statusArsip.

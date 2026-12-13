@@ -1,4 +1,6 @@
 export const DOCUMENT_UPLOAD_MAX_BYTES = 5 * 1024 * 1024
+/** Batas lampiran per dokumen di menu Penambahan Dokumen (PJ Kegiatan dan Kepala Sub Bagian Umum). */
+export const PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN = 20
 
 export const DOCUMENT_UPLOAD_ALLOWED_EXTENSIONS = [
   'pdf',

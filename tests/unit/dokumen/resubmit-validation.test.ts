@@ -123,16 +123,16 @@ describe('validateResubmitRequirements', () => {
     expect(repository.getRequiredKelengkapan).not.toHaveBeenCalled()
   })
 
-  // D-12 policy: the Ketua Tim value is locked at SUBMIT time and RESUBMIT
+  // D-12 policy: the PJ Kegiatan value is locked at SUBMIT time and RESUBMIT
   // never re-verifies it against the current assignment roster, even when the
   // repository could answer that question. The type of `repository` only
   // exposes `getRequiredKelengkapan`, so this is enforced by the compiler as
   // well as at runtime.
-  it('never re-verifies the Ketua Tim assignment on resubmit, even if it changed after submit', async () => {
+  it('never re-verifies the PJ Kegiatan assignment on resubmit, even if it changed after submit', async () => {
     const repository = fakeRepository()
-    // The document was submitted as Ketua Tim (isKetuaTim: true, locked in
+    // The document was submitted as PJ Kegiatan (isKetuaTim: true, locked in
     // `materialDokumen`). Assume the admin has since removed that assignment
-    // — resubmit must still use the stored value and check the Ketua Tim
+    // — resubmit must still use the stored value and check the PJ Kegiatan
     // checklist, not silently fall back to the Anggota checklist.
     const hasKetuaTimAssignment = vi.fn(async () => false)
 

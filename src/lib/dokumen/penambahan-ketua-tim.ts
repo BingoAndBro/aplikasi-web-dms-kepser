@@ -1,5 +1,5 @@
 // Server-only module. Do not import from client components.
-// Penambahan dokumen material oleh Ketua Tim (jalur KETUA_TIM): tanpa
+// Penambahan dokumen material oleh PJ Kegiatan (jalur KETUA_TIM): tanpa
 // persetujuan, langsung COMPLETED lewat transition().
 import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
@@ -32,7 +32,7 @@ export type PenambahanDokumenResult = {
   status: string
 }
 
-const BUKAN_KETUA_TIM = 'Anda bukan Ketua Tim untuk kegiatan ini'
+const BUKAN_KETUA_TIM = 'Anda bukan PJ Kegiatan ini'
 const GAGAL_MENYIMPAN = 'Gagal menambahkan dokumen, silakan coba lagi'
 export const LAMPIRAN_TIDAK_VALID = 'Lampiran tidak valid. Unggah ulang filenya, lalu simpan kembali.'
 

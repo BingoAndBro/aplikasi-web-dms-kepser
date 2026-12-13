@@ -55,7 +55,7 @@ export async function kembalikanDokumenKetuaTim(
 
     if (!dok) throw new KembalikanKetuaTimError('Dokumen tidak ditemukan', 404)
     if (dok.jalur !== DOKUMEN_JALUR.KETUA_TIM) {
-      throw new KembalikanKetuaTimError('Hanya dokumen yang ditambahkan Ketua Tim yang bisa dikembalikan di sini', 400)
+      throw new KembalikanKetuaTimError('Hanya dokumen yang ditambahkan PJ Kegiatan yang bisa dikembalikan di sini', 400)
     }
     if (dok.status !== DOC_STATUS.COMPLETED) throw new DokumenTransitionConflictError()
 
@@ -161,6 +161,6 @@ export function buatHandlerKembalikanKetuaTim(peran: PeranPengembali) {
       return Response.json({ error: 'Gagal mengembalikan dokumen' }, { status: 500 })
     }
 
-    return Response.json({ success: true, message: 'Dokumen dikembalikan ke Ketua Tim' })
+    return Response.json({ success: true, message: 'Dokumen dikembalikan ke PJ Kegiatan' })
   }
 }

@@ -97,7 +97,7 @@ function queueSelectResults(results: Array<{ terminalMethod: string; result: unk
   })
 }
 
-describe('GET /api/dokumen/$id -- ketua tim read access to non-material documents', () => {
+describe('GET /api/dokumen/$id -- PJ Kegiatan read access to non-material documents', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -130,7 +130,7 @@ describe('GET /api/dokumen/$id -- ketua tim read access to non-material document
     expect(response.status).toBe(403)
   })
 
-  it('allows a ketua tim of the document\'s own kegiatan to read it, even when cleaned', async () => {
+  it('allows a PJ Kegiatan of the document\'s own kegiatan to read it, even when cleaned', async () => {
     mocks.getLocalServerSession.mockResolvedValue({ user: { id: KETUA_TIM_ID }, roles: ['PEGAWAI'] })
     queueSelectResults([
       { terminalMethod: 'limit', result: [baseDokumenRow()] }, // dokumen lookup (already cleaned)
@@ -145,8 +145,8 @@ describe('GET /api/dokumen/$id -- ketua tim read access to non-material document
     expect(body.dokumen.lampiran_dibersihkan_at).toBeTruthy()
   })
 
-  it('allows a ketua tim who ALSO holds another role (PPK) -- role branches must grant, not deny', async () => {
-    // Regression: the role branches used to `return` a verdict, so a ketua tim
+  it('allows a PJ Kegiatan who ALSO holds another role (PPK) -- role branches must grant, not deny', async () => {
+    // Regression: the role branches used to `return` a verdict, so a PJ Kegiatan
     // who also held PPK got denied on a TERSIMPAN document (not in PPK's list)
     // and never reached the ketua-tim check below them.
     mocks.getLocalServerSession.mockResolvedValue({ user: { id: KETUA_TIM_ID }, roles: ['PEGAWAI', 'PPK'] })
@@ -173,7 +173,7 @@ describe('GET /api/dokumen/$id -- ketua tim read access to non-material document
     expect(mocks.dbSelect).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects a ketua tim who leads a different kegiatan than the document\'s', async () => {
+  it('rejects a PJ Kegiatan who leads a different kegiatan than the document\'s', async () => {
     mocks.getLocalServerSession.mockResolvedValue({ user: { id: KETUA_TIM_ID }, roles: ['PEGAWAI'] })
     queueSelectResults([
       { terminalMethod: 'limit', result: [baseDokumenRow({ kegiatan_jenis_id: OTHER_KEGIATAN_ID })] },
@@ -185,7 +185,7 @@ describe('GET /api/dokumen/$id -- ketua tim read access to non-material document
     expect(response.status).toBe(403)
   })
 
-  it('lets a ketua tim read an in-progress document (Monitoring Dokumen Tim)', async () => {
+  it('lets a PJ Kegiatan read an in-progress document (Monitoring Dokumen Tim)', async () => {
     mocks.getLocalServerSession.mockResolvedValue({ user: { id: KETUA_TIM_ID }, roles: ['PEGAWAI'] })
     queueSelectResults([
       { terminalMethod: 'limit', result: [baseDokumenRow({ status: 'IN_PPK_VALIDATION', is_non_material: false })] },
@@ -197,7 +197,7 @@ describe('GET /api/dokumen/$id -- ketua tim read access to non-material document
     expect(response.status).toBe(200)
   })
 
-  it('rejects a ketua tim on a DRAFT document -- not submitted yet, still private to the owner', async () => {
+  it('rejects a PJ Kegiatan on a DRAFT document -- not submitted yet, still private to the owner', async () => {
     mocks.getLocalServerSession.mockResolvedValue({ user: { id: KETUA_TIM_ID }, roles: ['PEGAWAI'] })
     queueSelectResults([
       { terminalMethod: 'limit', result: [baseDokumenRow({ status: 'DRAFT' })] },
@@ -278,7 +278,7 @@ describe('GET /api/dokumen/$id -- PJ Kinerja read access (Laporan Kinerja detail
   })
 })
 
-describe('hak baca detail dan log: dokumen dibatalkan dan jalur Ketua Tim', () => {
+describe('hak baca detail dan log: dokumen dibatalkan dan jalur PJ Kegiatan', () => {
   const ORANG_LAIN = OTHER_PEGAWAI_ID
 
   beforeEach(() => {
@@ -299,7 +299,7 @@ describe('hak baca detail dan log: dokumen dibatalkan dan jalur Ketua Tim', () =
       mocks.dbSelect.mockImplementation(() => {
         panggilan += 1
         if (panggilan === 1) return chainable('limit', [row])
-        // Panggilan kedua: penugasan Ketua Tim (limit) atau daftar log (orderBy).
+        // Panggilan kedua: penugasan PJ Kegiatan (limit) atau daftar log (orderBy).
         const node = chainable('limit', memimpinKegiatan ? [{ id: 'assignment-1' }] : [])
         node.orderBy = vi.fn(async () => [])
         return node
@@ -332,7 +332,7 @@ describe('hak baca detail dan log: dokumen dibatalkan dan jalur Ketua Tim', () =
     expect(await statusDetailDanLog(ORANG_LAIN, [role], dokumen)).toEqual([status, status])
   })
 
-  it('Ketua Tim kegiatan tetap bisa membaca dokumen jalur KETUA_TIM yang dikembalikan', async () => {
+  it('PJ Kegiatan kegiatan tetap bisa membaca dokumen jalur KETUA_TIM yang dikembalikan', async () => {
     const dokumen = { status: 'NEED_REVISION', revision_target: 'USER', jalur: 'KETUA_TIM' }
     expect(await statusDetailDanLog(KETUA_TIM_ID, ['PEGAWAI'], dokumen, { memimpinKegiatan: true })).toEqual([200, 200])
   })

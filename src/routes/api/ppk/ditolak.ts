@@ -39,7 +39,7 @@ export const Route = createFileRoute('/api/ppk/ditolak')({
             .where(and(
               eq(dokumenTransaksi.status, 'NEED_REVISION'),
               eq(dokumenTransaksi.revisionTarget, 'USER'),
-              // Dokumen dari Ketua Tim yang dikembalikan punya daftar sendiri.
+              // Dokumen dari PJ Kegiatan yang dikembalikan punya daftar sendiri.
               eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
             ))
             .orderBy(desc(dokumenTransaksi.updatedAt))

@@ -25,7 +25,7 @@ describe('hak baca dokumen per status', () => {
     )
   })
 
-  it.each(KASUS)('Ketua Tim kegiatan: $status / $revisionTarget / $jalur', (dok) => {
+  it.each(KASUS)('PJ Kegiatan kegiatan: $status / $revisionTarget / $jalur', (dok) => {
     expect(bisaDibacaKetuaTimKegiatan(dok)).toBe(!['DRAFT', 'DIBATALKAN'].includes(dok.status))
   })
 })

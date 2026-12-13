@@ -20,7 +20,7 @@ const bodySchema = z
   .strict()
 
 // ---------------------------------------------------------------------------
-// POST /api/pembersihan-dokumen/bersihkan - Ketua tim membersihkan LAMPIRAN
+// POST /api/pembersihan-dokumen/bersihkan - PJ Kegiatan membersihkan LAMPIRAN
 // FISIK sekumpulan dokumen non-material (metadata/baris tetap ada). Otorisasi
 // per dokumen divalidasi ulang di server (lihat buildPembersihanPlan) --
 // filter di UI TIDAK dipercaya. Lihat arsip/docs-2026-09-25:docs/planning/pembersihan-non-material/rencana.md.
@@ -59,7 +59,7 @@ export const Route = createFileRoute('/api/pembersihan-dokumen/bersihkan')({
         }
 
         if (actorKegiatanIds.size === 0) {
-          return Response.json({ error: 'Anda bukan ketua tim kegiatan manapun' }, { status: 403 })
+          return Response.json({ error: 'Anda bukan PJ Kegiatan mana pun' }, { status: 403 })
         }
 
         try {

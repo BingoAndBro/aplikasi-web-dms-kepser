@@ -371,7 +371,7 @@ describe('FSM transition()', () => {
   })
 
   // ═══════════════════════════════════════════════════════
-  // JALUR KETUA_TIM — ditambahkan Ketua Tim tanpa PPK/PPSPM
+  // JALUR KETUA_TIM — ditambahkan PJ Kegiatan tanpa PPK/PPSPM
   // ═══════════════════════════════════════════════════════
 
   const jalurError = (action: string, jalur: string) =>

@@ -213,11 +213,11 @@ export async function requireManualArsipApiSession(request: Request): Promise<Lo
  * who owns them) may open their detail and lampiran. Write access stays
  * KSBU-only through requireManualArsipApiSession.
  *
- * D-28: Laporan Kegiatan also lists them, so a Pegawai who is Ketua Tim may
+ * D-28: Laporan Kegiatan also lists them, so a Pegawai who is PJ Kegiatan may
  * open a manual document ONLY when its kegiatan is one they lead
  * (manual_arsip.kegiatan_id ↔ ketua_tim_assignments). Order: session (401) →
  * role → kegiatan ownership (403) → the route's own existence (404) and
- * destroyed (410) checks. A missing id is also 403 for a Ketua Tim, so the
+ * destroyed (410) checks. A missing id is also 403 for a PJ Kegiatan, so the
  * response never reveals whether another kegiatan's document exists.
  */
 export async function requireLaporanManualArsipSession(

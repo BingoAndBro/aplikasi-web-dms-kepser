@@ -32,6 +32,7 @@ import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
+import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
 import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import {
@@ -1672,7 +1673,7 @@ function DocumentTable({
                 aria-label={`Metadata dokumen ${row.judul}`}
               >
                 <TableCell className="max-w-[460px] px-6 py-5">
-                  <p className="line-clamp-2 text-[15px] font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-brand-text">{row.judul}</p>
+                  <JudulDokumenBerlabel judul={row.judul} jalur={row.jalur} className="line-clamp-2" />
                   <p className="mt-1 text-xs font-medium text-zinc-500">
                     Pembuat: {row.pengaju_nama || 'Tidak diketahui'}
                     {row.sumber === 'MANUAL' ? ' · Penambahan Dokumen (KSBU)' : ''}
@@ -1684,7 +1685,6 @@ function DocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReportStatusBadge status={row.status} />
-                    <LabelKetuaTim jalur={row.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={row.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={row.lampiran_dibersihkan_alasan}
@@ -1725,8 +1725,10 @@ function DocumentTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">Dokumen #{idx + 1}</p>
-                <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950">{row.judul}</h2>
-                <LabelKetuaTim jalur={row.jalur} className="mt-2" />
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{row.judul}</h2>
+                  <LabelKetuaTim jalur={row.jalur} />
+                </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 <ReportStatusBadge status={row.status} />

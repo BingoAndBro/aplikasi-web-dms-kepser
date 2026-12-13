@@ -1,9 +1,9 @@
 // Konstanta & helper murni untuk fitur "Pembersihan Dokumen" (non-material,
-// oleh ketua tim). Lihat arsip/docs-2026-09-25:docs/planning/pembersihan-non-material/rencana.md.
+// oleh PJ Kegiatan). Lihat arsip/docs-2026-09-25:docs/planning/pembersihan-non-material/rencana.md.
 
 /**
  * Ambang umur (hari, berbasis `dokumen.tanggal`) untuk menandai dokumen
- * non-material sebagai "lama" pada alert ketua tim. Satu triwulan -- cukup
+ * non-material sebagai "lama" pada alert PJ Kegiatan. Satu triwulan -- cukup
  * longgar untuk laporan bulanan maupun laporan kegiatan triwulanan. Bukan
  * master setting -- ubah di sini bila terbukti perlu beda di lapangan.
  */

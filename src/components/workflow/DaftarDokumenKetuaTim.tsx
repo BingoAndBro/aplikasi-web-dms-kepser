@@ -37,8 +37,8 @@ type Item = {
 }
 
 const TABS: Array<{ key: TabKetuaTim; label: string; kosong: string }> = [
-  { key: 'selesai', label: 'Selesai', kosong: 'Dokumen yang ditambahkan Ketua Tim akan muncul di sini.' },
-  { key: 'dikembalikan', label: 'Dikembalikan', kosong: 'Tidak ada dokumen yang sedang diperbaiki Ketua Tim.' },
+  { key: 'selesai', label: 'Selesai', kosong: 'Dokumen yang ditambahkan PJ Kegiatan akan muncul di sini.' },
+  { key: 'dikembalikan', label: 'Dikembalikan', kosong: 'Tidak ada dokumen yang sedang diperbaiki PJ Kegiatan.' },
 ]
 
 const HALAMAN_DETAIL = {
@@ -46,7 +46,7 @@ const HALAMAN_DETAIL = {
   ppspm: '/ppspm/dokumen/$id',
 } as const
 
-/** Dokumen yang ditambahkan Ketua Tim tanpa alur persetujuan, dipakai PPK dan PPSPM. */
+/** Dokumen yang ditambahkan PJ Kegiatan tanpa alur persetujuan, dipakai PPK dan PPSPM. */
 export function DaftarDokumenKetuaTim({
   peran,
   tab,
@@ -86,8 +86,8 @@ export function DaftarDokumenKetuaTim({
         <WorkflowPageHeader
           variant="list"
           eyebrow={<Users size={22} />}
-          title="Dokumen dari Ketua Tim"
-          description="Dokumen yang ditambahkan Ketua Tim tanpa alur persetujuan dan sudah masuk realisasi. Kembalikan bila ada yang keliru."
+          title="Dokumen dari PJ Kegiatan"
+          description="Dokumen yang ditambahkan PJ Kegiatan tanpa alur persetujuan dan sudah masuk realisasi. Kembalikan bila ada yang keliru."
         />
 
         <WorkflowSearchPanel
@@ -232,7 +232,6 @@ function Pelaku({ item, tab }: { item: Item; tab: TabKetuaTim }) {
     <>
       <p className="text-sm font-medium text-zinc-900">{labelPengembali(item.pengembalian)}</p>
       <p className="mt-1 text-xs text-zinc-500">{formatDateTime(item.pengembalian.waktu)}</p>
-      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-700">{item.pengembalian.catatan}</p>
     </>
   )
 }

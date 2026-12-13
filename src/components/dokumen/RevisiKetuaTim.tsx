@@ -30,7 +30,7 @@ import { requestPendingUploadCleanup } from '#/lib/storage/pending-upload-cleanu
 import { collectUnreferencedPendingUploadUrls } from '#/lib/storage/pending-upload-session'
 import { formatDateTime } from '#/lib/utils/format'
 
-/** Halaman revisi dokumen yang ditambahkan Ketua Tim: perbaiki isian, lalu kirim ulang dan langsung Selesai. */
+/** Halaman revisi dokumen yang ditambahkan PJ Kegiatan: perbaiki isian, lalu kirim ulang dan langsung Selesai. */
 export function RevisiKetuaTim({
   dokumen,
   pengembalian,

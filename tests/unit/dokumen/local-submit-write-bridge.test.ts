@@ -204,7 +204,7 @@ describe('local submit write bridge helper foundation', () => {
     })
   })
 
-  it('fails preparation before write payload creation for required lampiran and Ketua Tim violations', async () => {
+  it('fails preparation before write payload creation for required lampiran and PJ Kegiatan violations', async () => {
     const actor = expectActor(createLocalSubmitActorFromSession(session()))
 
     const missingLampiranRepo = createRepository()
@@ -240,15 +240,15 @@ describe('local submit write bridge helper foundation', () => {
       ok: false,
       issue: {
         code: 'ketua-tim-assignment-missing',
-        message: 'Anda bukan Ketua Tim yang ditunjuk untuk kegiatan ini.',
+        message: 'Anda bukan PJ Kegiatan yang ditunjuk untuk kegiatan ini.',
       },
     })
     expect(ketuaRepo.txCalls).toEqual([])
   })
 
-  // D-12: an assigned Ketua Tim cannot fall back to the lighter Anggota checklist
+  // D-12: an assigned PJ Kegiatan cannot fall back to the lighter Anggota checklist
   // by sending isKetuaTim=false.
-  it('uses the server-side Ketua Tim assignment when the client claims Anggota', async () => {
+  it('uses the server-side PJ Kegiatan assignment when the client claims Anggota', async () => {
     const repository = createRepository({ assignedKetuaTim: true })
     const actor = expectActor(createLocalSubmitActorFromSession(session()))
 
@@ -266,7 +266,7 @@ describe('local submit write bridge helper foundation', () => {
     expect(result.plan.documentCreatePayload.isKetuaTim).toBe(true)
   })
 
-  it('keeps Anggota when the pengaju has no Ketua Tim assignment', async () => {
+  it('keeps Anggota when the pengaju has no PJ Kegiatan assignment', async () => {
     const repository = createRepository({ assignedKetuaTim: false })
     const actor = expectActor(createLocalSubmitActorFromSession(session()))
 

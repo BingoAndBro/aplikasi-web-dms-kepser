@@ -71,10 +71,10 @@ async function totalRealisasi(page: Page) {
   return dokumen.filter(row => row.judul === JUDUL)
 }
 
-test('Ketua Tim menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengklasifikasikan', async ({ page }) => {
+test('PJ Kegiatan menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengklasifikasikan', async ({ page }) => {
   const dialog = page.getByRole('alertdialog')
 
-  await test.step('Ketua Tim menambahkan dokumen: langsung Selesai', async () => {
+  await test.step('PJ Kegiatan menambahkan dokumen: langsung Selesai', async () => {
     await masuk(page, 'e2e.ketua')
     await page.goto('/pegawai/penambahan-dokumen')
     await page.getByRole('button', { name: /Dev Fungsi/ }).click()
@@ -104,11 +104,11 @@ test('Ketua Tim menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengkla
 
     await page.goto('/pegawai/laporan/kegiatan')
     await page.getByRole('row', { name: /Dev Kegiatan/ }).click()
-    await expect(page.locator('table').getByText('Ditambahkan Ketua Tim')).toBeVisible()
-    await expect(page.getByText(/termasuk Rp8\.000\.000 ditambahkan Ketua Tim/)).toBeVisible()
+    await expect(page.locator('table').getByText('Ditambahkan PJ Kegiatan')).toBeVisible()
+    await expect(page.getByText(/termasuk Rp8\.000\.000 ditambahkan PJ Kegiatan/)).toBeVisible()
 
     await page.goto('/pegawai/laporan/saya')
-    await expect(page.locator('table').getByText('Ditambahkan Ketua Tim')).toBeVisible()
+    await expect(page.locator('table').getByText('Ditambahkan PJ Kegiatan')).toBeVisible()
   })
 
   const { id } = await dokumenDiDatabase(JUDUL)
@@ -117,7 +117,7 @@ test('Ketua Tim menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengkla
     await masuk(page, 'e2e.ppk')
     expect(await totalRealisasi(page)).toMatchObject([{ jalur: 'KETUA_TIM', nominal_realisasi: 8_000_000 }])
     await page.goto('/ppk/monitoring-realisasi')
-    await expect(page.getByText('termasuk Rp8.000.000 ditambahkan Ketua Tim')).toBeVisible()
+    await expect(page.getByText('termasuk Rp8.000.000 ditambahkan PJ Kegiatan')).toBeVisible()
 
     await page.goto(`/ppk/dokumen/${id}`)
     // Nama file unduhan memakai nama dokumen, bukan komponennya.
@@ -135,7 +135,7 @@ test('Ketua Tim menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengkla
     expect(await totalRealisasi(page)).toHaveLength(0)
   })
 
-  await test.step('Ketua Tim memperbaiki dan mengirim ulang: langsung Selesai lagi', async () => {
+  await test.step('PJ Kegiatan memperbaiki dan mengirim ulang: langsung Selesai lagi', async () => {
     await masuk(page, 'e2e.ketua')
     await page.goto('/pegawai/revisi')
     await page.getByRole('row', { name: new RegExp(JUDUL) }).click()

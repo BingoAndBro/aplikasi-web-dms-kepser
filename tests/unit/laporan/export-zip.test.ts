@@ -318,7 +318,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     expect(rows.map((r: { id: string }) => r.id)).toEqual([DOC_A])
   })
 
-  it('returns an empty ZIP (not 403/404) when the requester is not a Ketua Tim for any kegiatan', async () => {
+  it('returns an empty ZIP (not 403/404) when the requester is not a PJ Kegiatan for any kegiatan', async () => {
     mocks.dbSelect.mockReturnValueOnce(chainable([]))
 
     const response = await kegiatanHandler({

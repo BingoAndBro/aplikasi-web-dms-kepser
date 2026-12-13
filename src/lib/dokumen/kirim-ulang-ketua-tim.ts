@@ -1,7 +1,7 @@
 // Server-only module. Do not import from client components.
 // Perbaikan dan kirim ulang dokumen jalur KETUA_TIM yang dikembalikan. Isian dan
 // perubahan status disimpan dalam satu transaksi, dan dokumen langsung COMPLETED.
-// Penugasan Ketua Tim tidak diperiksa ulang (kebijakan D-12).
+// Penugasan PJ Kegiatan tidak diperiksa ulang (kebijakan D-12).
 import { and, eq } from 'drizzle-orm'
 
 import { db } from '#/db/client'
@@ -194,7 +194,7 @@ export async function tanganiKirimUlangKetuaTim(
     if (err instanceof PenambahanDokumenError) {
       return Response.json({ error: err.message }, { status: err.status })
     }
-    console.error('[API/dokumen/:id/submit] kirim ulang Ketua Tim error:', err)
+    console.error('[API/dokumen/:id/submit] kirim ulang PJ Kegiatan error:', err)
     return Response.json({ error: GAGAL_MENGIRIM }, { status: 500 })
   }
 

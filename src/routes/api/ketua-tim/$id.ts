@@ -53,13 +53,13 @@ export const Route = createFileRoute('/api/ketua-tim/$id')({
             .returning({ id: ketuaTimAssignments.id })
 
           if (deleted.length === 0) {
-            return Response.json({ error: 'Assignment ketua tim tidak ditemukan' }, { status: 404 })
+            return Response.json({ error: 'Assignment PJ Kegiatan tidak ditemukan' }, { status: 404 })
           }
 
           return Response.json({ success: true })
         } catch (err) {
           console.error('[API] /api/ketua-tim/$id DELETE error:', err)
-          return Response.json({ error: 'Gagal menghapus assignment ketua tim' }, { status: 500 })
+          return Response.json({ error: 'Gagal menghapus assignment PJ Kegiatan' }, { status: 500 })
         }
       },
     },

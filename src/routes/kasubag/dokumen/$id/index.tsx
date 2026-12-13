@@ -503,7 +503,7 @@ function ArsiparisDokumenDetailPage() {
   if (dikembalikan) return (
     <PageLayout className="px-4 py-6 sm:px-6 lg:px-7">
       <EmptyState
-        title="Dokumen dikembalikan ke Ketua Tim"
+        title="Dokumen dikembalikan ke PJ Kegiatan"
         description={`"${dokumen.judul}" akan muncul lagi di Pengklasifikasian Dokumen setelah diperbaiki dan dikirim ulang.`}
         icon={<CheckCircle2 size={20} />}
         action={<Link to="/kasubag/inbox"><Button size="sm">Kembali ke Pengklasifikasian</Button></Link>}
@@ -638,11 +638,11 @@ function ArsiparisDokumenDetailPage() {
                 <p className="font-mono text-sm font-bold text-zinc-950">Rp {dokumen.nominal_realisasi.toLocaleString('id-ID')}</p>
               </div>
             )}
-            <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Peran</p><p className="text-sm font-semibold text-on-surface">{dokumen.is_ketua_tim ? 'Ketua Tim' : 'Anggota'}</p></div>
+            <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Peran</p><p className="text-sm font-semibold text-on-surface">{dokumen.is_ketua_tim ? 'PJ Kegiatan' : 'Anggota'}</p></div>
             {dariKetuaTim ? (
               <>
                 <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Keterangan</p><p className="text-sm font-semibold text-on-surface">{dokumen.keterangan_detail ?? '—'}</p></div>
-                <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Ditambahkan Ketua Tim</p><p className="text-sm font-semibold text-on-surface">{[dokumen.ditambahkan_oleh, dokumen.selesai_at && formatDate(dokumen.selesai_at)].filter(Boolean).join(' — ') || '—'}</p></div>
+                <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Ditambahkan PJ Kegiatan</p><p className="text-sm font-semibold text-on-surface">{[dokumen.ditambahkan_oleh, dokumen.selesai_at && formatDate(dokumen.selesai_at)].filter(Boolean).join(' — ') || '—'}</p></div>
               </>
             ) : (
               <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Disetujui PPSPM</p><p className="text-sm font-semibold text-on-surface">{dokumen.ppspm_approve ? `${dokumen.ppspm_approve.nama} — ${formatDate(dokumen.ppspm_approve.tanggal)}` : '—'}</p></div>
@@ -864,7 +864,7 @@ function ArsiparisDokumenDetailPage() {
                 {dariKetuaTim && (
                   <div className="space-y-2 border-t border-brand-border pt-4">
                     <p className="text-xs leading-relaxed text-zinc-600">
-                      Ada yang keliru? Kembalikan ke Ketua Tim untuk diperbaiki.
+                      Ada yang keliru? Kembalikan ke PJ Kegiatan untuk diperbaiki.
                     </p>
                     <KembalikanKetuaTimButton
                       peran="kasubag"

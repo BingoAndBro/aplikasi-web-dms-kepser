@@ -110,7 +110,7 @@ describe('POST /api/pegawai/penambahan-dokumen', () => {
     ['nominal teks', isian({ nominalRealisasi: '1000' })],
     ['keterangan 9 karakter setelah dirapikan', isian({ keterangan: '  123456789  ' })],
     ['tanpa lampiran', isian({ lampiranUrls: [] })],
-    ['enam lampiran', isian({ lampiranUrls: [1, 2, 3, 4, 5, 6].map(lampiran) })],
+    ['21 lampiran', isian({ lampiranUrls: Array.from({ length: 21 }, (_, i) => lampiran(i + 1)) })],
     ['file yang sama dua kali', isian({ lampiranUrls: [lampiran(1), { ...lampiran(2), url: lampiran(1).url }] })],
     ['menitipkan status', isian({ status: 'COMPLETED' })],
     ['menitipkan jalur', isian({ jalur: 'PENGAJUAN' })],
@@ -120,10 +120,10 @@ describe('POST /api/pegawai/penambahan-dokumen', () => {
   })
 
   it('memakai status dari galat layanan', async () => {
-    mocks.tambah.mockRejectedValue(new PenambahanDokumenError('Anda bukan Ketua Tim untuk kegiatan ini', 403))
+    mocks.tambah.mockRejectedValue(new PenambahanDokumenError('Anda bukan PJ Kegiatan ini', 403))
     const response = await kirim(isian())
     expect(response.status).toBe(403)
-    expect(await response.json()).toEqual({ error: 'Anda bukan Ketua Tim untuk kegiatan ini' })
+    expect(await response.json()).toEqual({ error: 'Anda bukan PJ Kegiatan ini' })
   })
 
   it('galat tak terduga tidak membocorkan rincian', async () => {

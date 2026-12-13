@@ -18,6 +18,6 @@ export const LANGKAH_KETUA_TIM = [
 
 export function deskripsiStatusKetuaTim(status: string): string {
   return status === DOC_STATUS.NEED_REVISION
-    ? 'Dokumen dikembalikan dan sedang diperbaiki Ketua Tim.'
-    : 'Ditambahkan Ketua Tim dan langsung selesai, tanpa alur persetujuan.'
+    ? 'Dokumen dikembalikan dan sedang diperbaiki PJ Kegiatan.'
+    : 'Ditambahkan PJ Kegiatan dan langsung selesai, tanpa alur persetujuan.'
 }

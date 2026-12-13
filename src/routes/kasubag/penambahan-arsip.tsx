@@ -42,6 +42,7 @@ import type { FungsiRow, KegiatanRow, KomponenRow } from '#/lib/master-data/shar
 import {
   DOCUMENT_UPLOAD_ACCEPT,
   DOCUMENT_UPLOAD_HELPER_TEXT,
+  PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN,
   getDocumentUploadValidationUiMessage,
   validateDocumentUploadClientFileMetadata,
 } from '#/lib/upload/document-upload-policy'
@@ -188,7 +189,6 @@ type ManualCreateDraftState = {
   step: number
 }
 
-const MANUAL_ARSIP_ATTACHMENT_MAX_FILES = 5
 const KASUBAG_MANUAL_ARSIP_API = '/api/kasubag/manual-arsip'
 const MANUAL_ARSIP_ATTACHMENT_TITLE_MAX_LENGTH = 120
 const MANUAL_ARSIP_ATTACHMENT_ACCEPT = DOCUMENT_UPLOAD_ACCEPT
@@ -1039,8 +1039,8 @@ function CreateManualArsipModal({
   }
 
   function openAttachmentTitleForm() {
-    if (attachmentRows.length >= MANUAL_ARSIP_ATTACHMENT_MAX_FILES) {
-      setErrors((prev) => ({ ...prev, attachments: 'Maksimal 5 lampiran' }))
+    if (attachmentRows.length >= PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN) {
+      setErrors((prev) => ({ ...prev, attachments: `Maksimal ${PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN} lampiran` }))
       return
     }
 
@@ -1565,7 +1565,7 @@ function CreateManualArsipModal({
                       variant="ghost"
                       size="sm"
                       onClick={openAttachmentTitleForm}
-                      disabled={submitting || showAttachmentTitleForm || attachmentRows.length >= MANUAL_ARSIP_ATTACHMENT_MAX_FILES}
+                      disabled={submitting || showAttachmentTitleForm || attachmentRows.length >= PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN}
                       className="h-8 shrink-0 cursor-pointer gap-1 text-brand-solid hover:bg-bg-surface hover:text-brand-solid-hover"
                     >
                       <Plus size={13} /> Tambah
@@ -2429,8 +2429,8 @@ function validateAttachmentRows(rows: AttachmentRow[]): {
 
   if (rows.length === 0) {
     errors.attachments = MANUAL_ARSIP_ATTACHMENT_REQUIRED_MESSAGE
-  } else if (rows.length > MANUAL_ARSIP_ATTACHMENT_MAX_FILES) {
-    errors.attachments = 'Maksimal 5 lampiran'
+  } else if (rows.length > PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN) {
+    errors.attachments = `Maksimal ${PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN} lampiran`
   }
 
   for (const row of rows) {

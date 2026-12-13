@@ -334,7 +334,7 @@ function PpkDokumenDetailIndexPage() {
               <FileText size={13} className="text-zinc-500" />
               <span className="font-medium text-zinc-800">PPK</span>
               <ChevronRight size={12} className="text-zinc-300" />
-              <span>{dariKetuaTim ? 'Dokumen dari Ketua Tim' : 'Validasi Dokumen'}</span>
+              <span>{dariKetuaTim ? 'Dokumen dari PJ Kegiatan' : 'Validasi Dokumen'}</span>
               <LabelKetuaTim jalur={dokumen.jalur} />
             </div>
           </div>
@@ -476,7 +476,7 @@ function PpkDokumenDetailIndexPage() {
 
 function MetadataDetailCard({ dokumen, isNonMaterial }: { dokumen: DokumenDetail; isNonMaterial: boolean }) {
   const dariKetuaTim = dokumen.jalur === DOKUMEN_JALUR.KETUA_TIM
-  // Dokumen dari Ketua Tim tidak punya jenis, kategori, dan detail permintaan.
+  // Dokumen dari PJ Kegiatan tidak punya jenis, kategori, dan detail permintaan.
   const tanpaJenis = isNonMaterial || dariKetuaTim
   const jenisLabel = tanpaJenis ? 'Nama Dokumen' : 'Jenis Permintaan'
   const jenisValue = tanpaJenis ? dokumen.nama_dokumen : dokumen.jenis_permintaan_nama
@@ -517,7 +517,7 @@ function MetadataDetailCard({ dokumen, isNonMaterial }: { dokumen: DokumenDetail
       label: 'Tahun / Tanggal',
       value: `${dokumen.tahun}${dokumen.tanggal ? ` - ${formatDate(dokumen.tanggal)}` : ''}`,
     },
-    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dokumen.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
+    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dokumen.is_ketua_tim ? 'PJ Kegiatan' : 'Anggota' },
     {
       label: dariKetuaTim ? 'Ditambahkan Oleh' : 'Diajukan Oleh',
       value: (

@@ -1,6 +1,6 @@
 // Server-only module. Do not import from client components.
 // Daftar dokumen jalur KETUA_TIM untuk PPK dan PPSPM: yang sudah Selesai (bisa
-// dikembalikan) dan yang sedang direvisi Ketua Tim.
+// dikembalikan) dan yang sedang direvisi PJ Kegiatan.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 

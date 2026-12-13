@@ -94,7 +94,7 @@ describe('resolveDocumentLampiranLogicalPathForExport (non-HTTP resolver for ZIP
     expect(result).toEqual({ ok: false, status: 410, message: 'Data file sudah dimusnahkan' })
   })
 
-  it('blocks a document whose lampiran has been cleaned (non-material pembersihan by ketua tim)', async () => {
+  it('blocks a document whose lampiran has been cleaned (non-material pembersihan by PJ Kegiatan)', async () => {
     const document: MockDocument = {
       id: DOCUMENT_ID,
       createdBy: 'owner-user',

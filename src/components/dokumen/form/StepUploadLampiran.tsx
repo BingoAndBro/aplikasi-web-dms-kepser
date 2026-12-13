@@ -112,11 +112,11 @@ export function StepUploadLampiran({
             <p className="text-sm font-semibold text-stone-900">
             {isChairmanLoading || !chairmanBadgeVisible
               ? 'Memeriksa peran pada kegiatan...'
-              : `Status kegiatan Anda: ${isKetuaTim ? 'Ketua Tim' : 'Anggota'}`}
+              : `Status kegiatan Anda: ${isKetuaTim ? 'PJ Kegiatan' : 'Anggota'}`}
             </p>
             {!isChairmanLoading && chairmanBadgeVisible && (
               <span className="rounded-full border border-warning-border bg-warning-surface px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-[#B77900]">
-                {isKetuaTim ? 'Ketua Tim' : 'Anggota'}
+                {isKetuaTim ? 'PJ Kegiatan' : 'Anggota'}
               </span>
             )}
           </div>

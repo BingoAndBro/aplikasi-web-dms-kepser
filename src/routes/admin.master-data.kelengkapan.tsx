@@ -560,15 +560,15 @@ function KelengkapanPage() {
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <KelengkapanMetric label="Leaf terpilih" />
-                  <KelengkapanMetric label={`Ketua Tim: ${ketuaItems.length}`} />
+                  <KelengkapanMetric label={`PJ Kegiatan: ${ketuaItems.length}`} />
                   <KelengkapanMetric label={`Anggota: ${anggotaItems.length}`} />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <KelengkapanSection
-                  title="Kelengkapan Ketua Tim"
-                  description="Dokumen wajib dan opsional untuk peran Ketua Tim."
+                  title="Kelengkapan PJ Kegiatan"
+                  description="Dokumen wajib dan opsional untuk peran PJ Kegiatan."
                   items={ketuaItems}
                   onAdd={() => openCreate(true)}
                   onEdit={openEdit}
@@ -593,7 +593,7 @@ function KelengkapanPage() {
       <Dialog open={modalOpen} onOpenChange={open => open ? setModalOpen(true) : requestCloseModal()}>
         <DialogContent className={adminDialogContentClassName + ' sm:max-w-[560px]'}>
           <DialogHeader className={adminDialogHeaderClassName}>
-            <DialogTitle>{editing ? `Edit Kelengkapan ${formIsKetuaTim ? 'Ketua Tim' : 'Anggota'}` : `Tambah Kelengkapan ${formIsKetuaTim ? 'Ketua Tim' : 'Anggota'}`}</DialogTitle>
+            <DialogTitle>{editing ? `Edit Kelengkapan ${formIsKetuaTim ? 'PJ Kegiatan' : 'Anggota'}` : `Tambah Kelengkapan ${formIsKetuaTim ? 'PJ Kegiatan' : 'Anggota'}`}</DialogTitle>
           </DialogHeader>
           <div className={adminDialogBodyClassName}>
             {error && <div className="bg-error/10 text-error text-xs px-3 py-2 rounded-lg font-medium">{error}</div>}
@@ -602,7 +602,7 @@ function KelengkapanPage() {
                 <span className="text-text-muted">Konteks:</span>
                 <span>{activeChainLabel}</span>
                 <span className="text-text-muted">Untuk:</span>
-                <span className="text-brand-text">{formIsKetuaTim ? 'Ketua Tim' : 'Anggota'}</span>
+                <span className="text-brand-text">{formIsKetuaTim ? 'PJ Kegiatan' : 'Anggota'}</span>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -794,7 +794,7 @@ function KelengkapanSection({ title, description, items, onAdd, onEdit, onDelete
           variant="outline"
           className="h-10 w-full justify-center gap-2 rounded-[13px] border border-dashed border-brand-border-strong bg-bg-surface text-sm font-semibold text-brand-text-muted hover:border-brand-solid hover:bg-brand-surface hover:text-brand-solid"
         >
-          <Plus size={15} /> Tambah Dokumen {isKetua ? 'Ketua Tim' : 'Anggota'}
+          <Plus size={15} /> Tambah Dokumen {isKetua ? 'PJ Kegiatan' : 'Anggota'}
         </Button>
       </div>
 

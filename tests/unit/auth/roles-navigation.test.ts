@@ -65,14 +65,14 @@ describe('PENANGGUNG_JAWAB_KINERJA role foundation', () => {
     }
   })
 
-  it('menampilkan Dokumen dari Ketua Tim hanya untuk PPK dan PPSPM', () => {
+  it('menampilkan Dokumen dari PJ Kegiatan hanya untuk PPK dan PPSPM', () => {
     const tujuan = Object.entries(NAV_CONFIG).flatMap(([role, groups]) => groups
       .flatMap((group) => group.items)
       .filter((item) => item.id === 'dokumen_ketua_tim')
       .map((item) => [role, item.label, item.to]))
     expect(tujuan).toEqual([
-      [ROLES.PPK, 'Dokumen dari Ketua Tim', '/ppk/dokumen-ketua-tim'],
-      [ROLES.PPSPM, 'Dokumen dari Ketua Tim', '/ppspm/dokumen-ketua-tim'],
+      [ROLES.PPK, 'Dokumen dari PJ Kegiatan', '/ppk/dokumen-ketua-tim'],
+      [ROLES.PPSPM, 'Dokumen dari PJ Kegiatan', '/ppspm/dokumen-ketua-tim'],
     ])
   })
 

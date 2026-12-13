@@ -103,7 +103,7 @@ export const Route = createFileRoute('/api/ketua-tim/kegiatan/$kegiatanId')({
           })
         } catch (err) {
           console.error('[API] /api/ketua-tim/kegiatan/$kegiatanId GET error:', err)
-          return Response.json({ error: 'Gagal mengambil ketua tim kegiatan' }, { status: 500 })
+          return Response.json({ error: 'Gagal mengambil PJ Kegiatan' }, { status: 500 })
         }
       },
 
@@ -162,13 +162,13 @@ export const Route = createFileRoute('/api/ketua-tim/kegiatan/$kegiatanId')({
 
           const assignment = saved ? await getAssignmentResponse(saved.id) : null
           if (!assignment) {
-            return Response.json({ error: 'Gagal mengganti ketua tim kegiatan' }, { status: 500 })
+            return Response.json({ error: 'Gagal mengganti PJ Kegiatan' }, { status: 500 })
           }
 
           return Response.json({ assignment })
         } catch (err) {
           console.error('[API] /api/ketua-tim/kegiatan/$kegiatanId PATCH error:', err)
-          return Response.json({ error: 'Gagal mengganti ketua tim kegiatan' }, { status: 500 })
+          return Response.json({ error: 'Gagal mengganti PJ Kegiatan' }, { status: 500 })
         }
       },
     },

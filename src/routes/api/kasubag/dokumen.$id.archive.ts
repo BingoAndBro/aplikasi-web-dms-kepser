@@ -110,7 +110,7 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id/archive')({
         try {
           await db.transaction(async (tx) => {
             // Kunci baris dokumen dan periksa ulang: sejak pemeriksaan di atas,
-            // dokumen Ketua Tim bisa saja sudah dikembalikan oleh PPK atau PPSPM.
+            // dokumen PJ Kegiatan bisa saja sudah dikembalikan oleh PPK atau PPSPM.
             const [terkunci] = await tx
               .select({ status: dokumenTransaksi.status })
               .from(dokumenTransaksi)

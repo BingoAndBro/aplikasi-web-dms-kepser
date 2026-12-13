@@ -258,7 +258,7 @@ describe('required kelengkapan exact-match (six columns, same rule as the client
     expect(komponenOnly.map((row) => row.id)).toEqual(['k-komponen-a-only'])
   })
 
-  it('still separates ketua tim and anggota kelengkapan', async () => {
+  it('still separates PJ Kegiatan and anggota kelengkapan', async () => {
     const adapter = createLocalSubmitDrizzleAdapter(createKelengkapanDatabase(rows))
 
     const anggota = await adapter.selectRequiredKelengkapan({

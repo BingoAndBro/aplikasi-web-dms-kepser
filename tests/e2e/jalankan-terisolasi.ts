@@ -1,5 +1,5 @@
 /**
- * Menjalankan E2E alur Ketua Tim di lingkungan sekali pakai:
+ * Menjalankan E2E alur PJ Kegiatan di lingkungan sekali pakai:
  *
  *   npx tsx tests/e2e/jalankan-terisolasi.ts
  *

@@ -77,7 +77,7 @@ afterEach(async () => {
   await rm(akar, { recursive: true, force: true })
 })
 
-/** Fungsi, kegiatan, dan komponen baru; pengguna uji menjadi Ketua Tim bila diminta. */
+/** Fungsi, kegiatan, dan komponen baru; pengguna uji menjadi PJ Kegiatan bila diminta. */
 async function denganMaster(
   { ketuaTim = true }: { ketuaTim?: boolean },
   run: (tx: Tx, data: Master) => Promise<void>,
@@ -165,7 +165,7 @@ async function pastikanTidakAdaJejak(tx: Tx, kegiatanId: string) {
   expect(isi.filter((item) => item.isFile() && !item.name.startsWith('user-custom-'))).toEqual([])
 }
 
-describe('penambahan dokumen Ketua Tim di PostgreSQL', () => {
+describe('penambahan dokumen PJ Kegiatan di PostgreSQL', () => {
   it('langsung COMPLETED, satu log, dan file pindah ke folder dokumen', async () => {
     await denganMaster({}, async (tx, data) => {
       const lampiran = [await unggah('kuitansi'), await unggah('foto')]
@@ -212,7 +212,7 @@ describe('penambahan dokumen Ketua Tim di PostgreSQL', () => {
     })
   })
 
-  it('403 bila bukan Ketua Tim kegiatan itu, file tetap tertunda', async () => {
+  it('403 bila bukan PJ Kegiatan kegiatan itu, file tetap tertunda', async () => {
     await denganMaster({ ketuaTim: false }, async (tx, data) => {
       const lampiran = await unggah('kuitansi')
       expect((await kirim(data, [lampiran])).status).toBe(403)
@@ -312,7 +312,7 @@ describe('penambahan dokumen Ketua Tim di PostgreSQL', () => {
     diam.mockRestore()
   })
 
-  it('daftar kegiatan Ketua Tim memuat fungsi dan status aktif untuk form', async () => {
+  it('daftar kegiatan PJ Kegiatan memuat fungsi dan status aktif untuk form', async () => {
     await denganMaster({}, async (tx, data) => {
       const ambil = async () => {
         const response = await kegiatanSaya({ request: new Request('http://localhost/api/users/me/ketua-tim') })

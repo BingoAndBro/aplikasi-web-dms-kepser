@@ -17,7 +17,7 @@ export const AUDIT_ENTITY_TYPE_VALUES = ['DOKUMEN', 'GOOGLE_DRIVE_AKUN', 'LAPORA
 export type AuditEntityType = typeof AUDIT_ENTITY_TYPE_VALUES[number]
 
 // Canonical aksi values:
-// - DOKUMEN_LAMPIRAN_DIBERSIHKAN: ketua tim membersihkan lampiran dokumen non-material.
+// - DOKUMEN_LAMPIRAN_DIBERSIHKAN: PJ Kegiatan membersihkan lampiran dokumen non-material.
 // - DOKUMEN_DIHAPUS_PERMANEN: pegawai hard-delete dokumen non-material miliknya.
 // - BERKAS_LAMPIRAN_DIBERSIHKAN: kasubag memusnahkan berkas; dokumen anggota ikut tercatat.
 // - DRIVE_AKUN_DIHUBUNGKAN: admin menghubungkan (atau menghubungkan ulang) akun Google Drive.

@@ -92,7 +92,7 @@ export const Route = createFileRoute('/api/ketua-tim/')({
           })
         } catch (err) {
           console.error('[API] /api/ketua-tim GET error:', err)
-          return Response.json({ error: 'Gagal mengambil data ketua tim' }, { status: 500 })
+          return Response.json({ error: 'Gagal mengambil data PJ Kegiatan' }, { status: 500 })
         }
       },
 
@@ -134,13 +134,13 @@ export const Route = createFileRoute('/api/ketua-tim/')({
 
           const assignment = saved ? await getAssignmentResponse(saved.id) : null
           if (!assignment) {
-            return Response.json({ error: 'Gagal menyimpan assignment ketua tim' }, { status: 500 })
+            return Response.json({ error: 'Gagal menyimpan assignment PJ Kegiatan' }, { status: 500 })
           }
 
           return Response.json({ assignment }, { status: 201 })
         } catch (err) {
           console.error('[API] /api/ketua-tim POST error:', err)
-          return Response.json({ error: 'Gagal menyimpan assignment ketua tim' }, { status: 500 })
+          return Response.json({ error: 'Gagal menyimpan assignment PJ Kegiatan' }, { status: 500 })
         }
       },
 
@@ -162,13 +162,13 @@ export const Route = createFileRoute('/api/ketua-tim/')({
             .returning({ id: ketuaTimAssignments.id })
 
           if (deleted.length === 0) {
-            return Response.json({ error: 'Assignment ketua tim tidak ditemukan' }, { status: 404 })
+            return Response.json({ error: 'Assignment PJ Kegiatan tidak ditemukan' }, { status: 404 })
           }
 
           return Response.json({ success: true })
         } catch (err) {
           console.error('[API] /api/ketua-tim DELETE error:', err)
-          return Response.json({ error: 'Gagal menghapus assignment ketua tim' }, { status: 500 })
+          return Response.json({ error: 'Gagal menghapus assignment PJ Kegiatan' }, { status: 500 })
         }
       },
     },

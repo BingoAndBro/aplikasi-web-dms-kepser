@@ -62,7 +62,7 @@ beforeEach(() => {
   mocks.transaction.mockResolvedValue(undefined)
 })
 
-describe('kirim ulang dokumen Ketua Tim', () => {
+describe('kirim ulang dokumen PJ Kegiatan', () => {
   it('menerima isian lengkap', async () => {
     expect((await kirim(ISIAN)).status).toBe(200)
     expect(mocks.transaction).toHaveBeenCalledOnce()

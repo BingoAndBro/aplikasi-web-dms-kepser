@@ -14,6 +14,7 @@ import {
   WORKFLOW_TABLE_HEAD_CLASS,
 } from '#/components/workflow/PpkPpspmPagePrimitives'
 import { PageLayout } from '#/components/dashboard/PageLayout'
+import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
 import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
@@ -58,7 +59,7 @@ type SortOrder = 'newest' | 'oldest' | 'nominal_desc' | 'nominal_asc'
 const SOURCE_FILTER_OPTIONS = [
   { value: 'ALL', label: 'Semua Sumber' },
   { value: 'WORKFLOW', label: 'Persetujuan' },
-  { value: 'KETUA_TIM', label: 'Ditambahkan Ketua Tim' },
+  { value: 'KETUA_TIM', label: 'Ditambahkan PJ Kegiatan' },
   { value: 'MANUAL', label: 'Manual' },
 ]
 
@@ -212,13 +213,10 @@ function ArsiparisInboxPage() {
                     >
                       <td className="px-6 py-5 text-center text-sm font-normal text-zinc-950">{index + 1}</td>
                       <td className="max-w-[460px] px-6 py-5">
-                        <p className="line-clamp-1 text-[15px] font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-brand-text">
-                          {dokumen.judul}
-                        </p>
+                        <JudulDokumenBerlabel judul={dokumen.judul} jalur={dokumen.jalur} className="line-clamp-1" />
                         <p className="mt-1 line-clamp-1 text-xs font-medium text-zinc-500">
                           {subjudul(dokumen)}
                         </p>
-                        <LabelKetuaTim jalur={dokumen.jalur} className="mt-2" />
                       </td>
                       <td className="max-w-[320px] px-6 py-5">
                         <span className="block truncate text-sm font-normal text-zinc-900">{dokumen.kegiatan_nama ?? '-'}</span>

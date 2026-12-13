@@ -12,7 +12,7 @@ Dokumen ini hanya memuat hal yang terbukti dari kode atau git. Hal yang tidak da
 
 Route API (`routes/api/**`) tidak dimasukkan. Route layout yang hanya berisi `<Outlet />` atau penjaga peran (`admin.tsx`, `kasubag.tsx`, `ppk.tsx`, `ppspm.tsx`, `penanggung-jawab-kinerja.tsx`, `pegawai/dokumen.tsx`, `pegawai/dokumen/$id.tsx`, `ppk/dokumen/$id.tsx`) juga tidak dimasukkan sebagai halaman. Pengecualiannya `pegawai.tsx`, karena berkas itu juga merender Dashboard Pegawai.
 
-Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawai/*` (dijaga peran `PEGAWAI`), lalu tiap halaman memeriksa sendiri status ketua tim melalui `/users/me/ketua-tim`.
+PJ Kegiatan tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawai/*` (dijaga peran `PEGAWAI`), lalu tiap halaman memeriksa sendiri status PJ Kegiatan melalui `/users/me/ketua-tim`.
 
 | Peran | Halaman | Route | Berkas route | Komponen halaman utama | Tangkapan layar (INDEX.md) |
 |---|---|---|---|---|---|
@@ -24,17 +24,17 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | Pegawai | Dashboard Pegawai | `/pegawai` | `routes/pegawai.tsx` | `dashboard/DashboardShell`, `dashboard/RoleDashboardPrimitives` | `pegawai/01-dashboard.png` |
 | Pegawai | Ajukan Dokumen (wizard) | `/pegawai/dokumen/aju` | `routes/pegawai/dokumen/aju.tsx` | `dokumen/StepIndicator`, `dokumen/form/Step*` (10 langkah), `ui/ConfirmDialog`, `PegawaiPagePrimitives` | `pegawai/02-…` s.d. `16-…` |
 | Pegawai | Dokumen Diajukan | `/pegawai/dokumen` | `routes/pegawai/dokumen/index.tsx` | `PegawaiPagePrimitives` + `WorkflowSearchPanel`/`WorkflowStatusSelect` | `pegawai/20-dokumen-diajukan.png` |
-| Pegawai, Ketua Tim | Detail Dokumen | `/pegawai/dokumen/:id` | `routes/pegawai/dokumen/$id/index.tsx` | `dokumen/AttachmentViewer`, `dokumen/ActivityLog`, `ui/StatusBadge`, `dokumen/LampiranDibersihkanBadge` | `pegawai/21-…` s.d. `25-…`, `pegawai/35-…`, `ketua-tim/10-…` |
+| Pegawai, PJ Kegiatan | Detail Dokumen | `/pegawai/dokumen/:id` | `routes/pegawai/dokumen/$id/index.tsx` | `dokumen/AttachmentViewer`, `dokumen/ActivityLog`, `ui/StatusBadge`, `dokumen/LampiranDibersihkanBadge` | `pegawai/21-…` s.d. `25-…`, `pegawai/35-…`, `ketua-tim/10-…` |
 | Pegawai | Edit Dokumen (Non-Material) | `/pegawai/dokumen/:id/edit` | `routes/pegawai/dokumen/$id/edit.tsx` | `dokumen/AttachmentEditor` | tidak dipotret |
 | Pegawai | Revisi Dokumen (daftar) | `/pegawai/revisi` | `routes/pegawai/revisi.tsx` | `PegawaiPagePrimitives` + `Workflow*` | `pegawai/30-revisi-dokumen-daftar.png` |
 | Pegawai | Halaman Revisi Dokumen | `/pegawai/dokumen/:id/revisi` | `routes/pegawai/dokumen/$id/revisi.tsx` | `dokumen/AttachmentEditor`, `dokumen/BatalkanDokumenButton`, `dokumen/ActivityLog`, `ui/ConfirmDialog` | `pegawai/31-…` s.d. `34-…` |
 | Pegawai | Laporan Saya | `/pegawai/laporan/saya` | `routes/pegawai/laporan/saya.tsx` | `laporan/PeriodeSelector`, `laporan/HierarchicalFilter`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog` | `pegawai/40-…`, `41-…` |
 | Pegawai | Log Aktivitas | `/pegawai/activity-log` | `routes/pegawai/activity-log.tsx` | `activity-log/ActivityLogView` (`scope="self"`) | `pegawai/50-log-aktivitas.png` |
-| Ketua Tim | Penambahan Dokumen (wizard) | `/pegawai/penambahan-dokumen` | `routes/pegawai/penambahan-dokumen.tsx` | `StepIndicator`, `form/StepFungsiTanggal`, `form/StepKegiatan`, `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `ConfirmDialog` | tidak dipotret |
-| Ketua Tim | Revisi Dokumen yang ditambahkan sendiri | `/pegawai/dokumen/:id/revisi` | `routes/pegawai/dokumen/$id/revisi.tsx` → `components/dokumen/RevisiKetuaTim.tsx` | `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `LabelKetuaTim`, `BatalkanDokumenButton`, `ActivityLog`, `ConfirmDialog` | tidak dipotret |
-| Ketua Tim | Monitoring Dokumen Tim | `/pegawai/monitoring-dokumen-tim` | `routes/pegawai/monitoring-dokumen-tim.tsx` | `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `SummaryCard` (dari `kinerja/MonitoringRealisasiView`) | `ketua-tim/01-…`, `02-…` |
-| Ketua Tim | Laporan Kegiatan | `/pegawai/laporan/kegiatan` | `routes/pegawai/laporan/kegiatan.tsx` | `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `arsip/ManualArsipDetailDialog`, `SummaryCard` | `ketua-tim/03-…` s.d. `05-…`, `11-…` |
-| Ketua Tim | Pembersihan Dokumen (Non-Material) | `/pegawai/pembersihan-dokumen` | `routes/pegawai/pembersihan-dokumen.tsx` | `ui/ConfirmDialog` (`requireTyped`), `dokumen/DokumenDetailDialog` | `ketua-tim/06-…` s.d. `09-…` |
+| PJ Kegiatan | Penambahan Dokumen (wizard) | `/pegawai/penambahan-dokumen` | `routes/pegawai/penambahan-dokumen.tsx` | `StepIndicator`, `form/StepFungsiTanggal`, `form/StepKegiatan`, `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `ConfirmDialog` | tidak dipotret |
+| PJ Kegiatan | Revisi Dokumen yang ditambahkan sendiri | `/pegawai/dokumen/:id/revisi` | `routes/pegawai/dokumen/$id/revisi.tsx` → `components/dokumen/RevisiKetuaTim.tsx` | `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `LabelKetuaTim`, `BatalkanDokumenButton`, `ActivityLog`, `ConfirmDialog` | tidak dipotret |
+| PJ Kegiatan | Monitoring Dokumen Tim | `/pegawai/monitoring-dokumen-tim` | `routes/pegawai/monitoring-dokumen-tim.tsx` | `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `SummaryCard` (dari `kinerja/MonitoringRealisasiView`) | `ketua-tim/01-…`, `02-…` |
+| PJ Kegiatan | Laporan Kegiatan | `/pegawai/laporan/kegiatan` | `routes/pegawai/laporan/kegiatan.tsx` | `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `arsip/ManualArsipDetailDialog`, `SummaryCard` | `ketua-tim/03-…` s.d. `05-…`, `11-…` |
+| PJ Kegiatan | Pembersihan Dokumen (Non-Material) | `/pegawai/pembersihan-dokumen` | `routes/pegawai/pembersihan-dokumen.tsx` | `ui/ConfirmDialog` (`requireTyped`), `dokumen/DokumenDetailDialog` | `ketua-tim/06-…` s.d. `09-…` |
 | PPK | Dashboard PPK | `/ppk` | `routes/ppk/index.tsx` | `RoleDashboardPrimitives` | `ppk/01-dashboard.png` |
 | PPK | Validasi Dokumen | `/ppk/inbox` | `routes/ppk/inbox.tsx` | `workflow/PpkPpspmPagePrimitives` | `ppk/02-validasi-dokumen.png` |
 | PPK | Detail Dokumen PPK | `/ppk/dokumen/:id` | `routes/ppk/dokumen/$id/index.tsx` | `AttachmentViewer` (`apiType="ppk"`), `ActivityLog`, `ConfirmDialog` (Validasi; Tolak dengan `withReason`) | `ppk/03-…` s.d. `09-…` |
@@ -43,7 +43,7 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | PPK | Dokumen Tidak Valid | `/ppk/ditolak` | `routes/ppk/ditolak.tsx` | `PpkPpspmPagePrimitives` | `ppk/11-dokumen-tidak-valid.png` |
 | PPK | Revisi dari PPSPM | `/ppk/revisi` | `routes/ppk/revisi.tsx` | `PpkPpspmPagePrimitives` | `ppk/12-revisi-dari-ppspm.png` |
 | PPK | Nominal Realisasi | `/ppk/monitoring-realisasi` | `routes/ppk/monitoring-realisasi.tsx` | `kinerja/MonitoringRealisasiView` | `ppk/13-…` s.d. `18-…` |
-| PPK | Dokumen dari Ketua Tim | `/ppk/dokumen-ketua-tim` | `routes/ppk/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
+| PPK | Dokumen dari PJ Kegiatan | `/ppk/dokumen-ketua-tim` | `routes/ppk/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
 | PPK | Log Aktivitas | `/ppk/activity-log` | `routes/ppk/activity-log.tsx` | `ActivityLogView` (`self`) | `ppk/19-log-aktivitas.png` |
 | PPSPM | Dashboard PPSPM | `/ppspm` | `routes/ppspm/index.tsx` | `RoleDashboardPrimitives` | `ppspm/01-dashboard.png` |
 | PPSPM | Persetujuan Dokumen | `/ppspm/inbox` | `routes/ppspm/inbox.tsx` | `PpkPpspmPagePrimitives` | `ppspm/02-persetujuan-dokumen.png` |
@@ -51,7 +51,7 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | PPSPM | Dokumen Ditolak | `/ppspm/ditolak` | `routes/ppspm/ditolak.tsx` | `PpkPpspmPagePrimitives` | `ppspm/10-dokumen-ditolak.png` |
 | PPSPM | Dokumen Selesai | `/ppspm/selesai` | `routes/ppspm/selesai.tsx` | `PpkPpspmPagePrimitives` | `ppspm/11-dokumen-selesai.png` |
 | PPSPM | Nominal Realisasi | `/ppspm/monitoring-realisasi` | `routes/ppspm/monitoring-realisasi.tsx` | `MonitoringRealisasiView` | `ppspm/12-…` s.d. `17-…` |
-| PPSPM | Dokumen dari Ketua Tim | `/ppspm/dokumen-ketua-tim` | `routes/ppspm/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
+| PPSPM | Dokumen dari PJ Kegiatan | `/ppspm/dokumen-ketua-tim` | `routes/ppspm/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
 | PPSPM | Log Aktivitas | `/ppspm/activity-log` | `routes/ppspm/activity-log.tsx` | `ActivityLogView` (`self`) | `ppspm/18-log-aktivitas.png` |
 | KSBU | Dashboard Kepala Sub Bagian Umum | `/kasubag` | `routes/kasubag/index.tsx` | `RoleDashboardPrimitives` | `kepala-sub-bagian-umum/01-dashboard.png` |
 | KSBU | Pengklasifikasian Dokumen (daftar) | `/kasubag/inbox` | `routes/kasubag/inbox.tsx` | `Workflow*` + `ArchiveTableShell`/`ArchiveMobileList` | `kepala-sub-bagian-umum/02-…` |
@@ -93,14 +93,14 @@ Kolom terakhir menjawab pertanyaan apakah anggota kelompok benar-benar merender 
 
 | # | Kelompok | Dasar kesamaan | Satu komponen? |
 |---|---|---|---|
-| A | Detail dokumen (Pegawai/Ketua Tim, PPK, PPSPM, KSBU) | `AttachmentViewer` + `ActivityLog` + pola 3 tab | **Tidak.** Empat berkas route terpisah dengan tata letak disalin |
+| A | Detail dokumen (Pegawai/PJ Kegiatan, PPK, PPSPM, KSBU) | `AttachmentViewer` + `ActivityLog` + pola 3 tab | **Tidak.** Empat berkas route terpisah dengan tata letak disalin |
 | B | Penyunting revisi (Pegawai Revisi, PPK Ajukan Ulang, Edit Non-Material) | `AttachmentEditor` | **Tidak.** Dua berkas revisi disalin; Edit lebih sederhana |
 | C | Daftar dokumen alur kerja | `PpkPpspmPagePrimitives` | **Tidak.** Satu berkas per halaman; primitif bersama |
 | D | Monitoring/laporan berbasis `MonitoringRealisasiView` | `kinerja/MonitoringRealisasiView` | **Ya.** Route hanya 32–42 baris |
-| E | Laporan halaman Pegawai/Ketua Tim (Saya, Kegiatan, Monitoring Tim) | `laporan/*`, `DokumenDetailDialog`, `ExportZipDialog` | **Tidak.** Tiga berkas besar terpisah |
+| E | Laporan halaman Pegawai/PJ Kegiatan (Saya, Kegiatan, Monitoring Tim) | `laporan/*`, `DokumenDetailDialog`, `ExportZipDialog` | **Tidak.** Tiga berkas besar terpisah |
 | F | Arsip/berkas KSBU | `ArchivePagePrimitives` | **Tidak.** Primitif bersama |
 | G | Data master Admin | `AdminPagePrimitives` | **Tidak.** Primitif bersama |
-| H | Wizard pengajuan/penambahan | `StepIndicator` + `form/Step*` | **Tidak.** Tiga berkas (Ajukan Dokumen, Penambahan Dokumen KSBU, Penambahan Dokumen Ketua Tim); tiga langkah form dipakai bersama |
+| H | Wizard pengajuan/penambahan | `StepIndicator` + `form/Step*` | **Tidak.** Tiga berkas (Ajukan Dokumen, Penambahan Dokumen KSBU, Penambahan Dokumen PJ Kegiatan); tiga langkah form dipakai bersama |
 | I | Log Aktivitas | `activity-log/ActivityLogView` | **Ya.** Route 6 baris |
 | J | Dashboard peran | `RoleDashboardPrimitives` | **Tidak.** Primitif bersama |
 | K | Dialog (konfirmasi, pop-up detail, ekspor ZIP) | `ui/ConfirmDialog`, `DokumenDetailDialog`, `ExportZipDialog` | Ya untuk tiap komponen dialog; ada beberapa varian lokal |
@@ -112,7 +112,7 @@ Kolom terakhir menjawab pertanyaan apakah anggota kelompok benar-benar merender 
 **Komponen bersama:** `components/dokumen/AttachmentViewer.tsx`, `components/dokumen/ActivityLog.tsx`, `components/ui/StatusBadge.tsx`, `components/ui/ConfirmDialog.tsx`, `components/dokumen/LampiranDibersihkanBadge.tsx` (tidak dipakai oleh halaman KSBU).
 
 **Anggota:**
-- `routes/pegawai/dokumen/$id/index.tsx`: Pegawai, dan juga Ketua Tim (`ketua-tim/10-…`)
+- `routes/pegawai/dokumen/$id/index.tsx`: Pegawai, dan juga PJ Kegiatan (`ketua-tim/10-…`)
 - `routes/ppk/dokumen/$id/index.tsx`: PPK
 - `routes/ppspm/dokumen/$id.tsx`: PPSPM
 - `routes/kasubag/dokumen/$id/index.tsx`: KSBU
@@ -123,7 +123,7 @@ Untuk dokumen jalur `KETUA_TIM`, keempatnya memakai bagian yang sama: `LabelKetu
 
 **Yang berbeda antaranggota:**
 
-| Aspek | Pegawai/Ketua Tim | PPK | PPSPM | KSBU |
+| Aspek | Pegawai/PJ Kegiatan | PPK | PPSPM | KSBU |
 |---|---|---|---|---|
 | Panel aksi kanan | "Edit Dokumen" (hanya Non-Material, ke `/pegawai/dokumen/:id/edit`) dan Kembali | "Validasi ke PPSPM" dan "Tolak" bila status `IN_PPK_VALIDATION`, lalu Kembali | "Setujui Dokumen" dan "Tolak" bila status `IN_PPSPM_APPROVAL`, lalu Kembali | Form "Klasifikasi Dokumen" (pohon Cara Pembayaran/Klasifikasi dan Catatan Klasifikasi opsional), dengan draf disimpan lokal |
 | Dialog | — | `ConfirmDialog` Validasi; Tolak dengan `withReason` | `ConfirmDialog` Setujui; Tolak dengan `withReason` | `ConfirmDialog` konfirmasi klasifikasi dan peringatan keluar halaman |
@@ -140,7 +140,7 @@ Untuk dokumen jalur `KETUA_TIM`, keempatnya memakai bagian yang sama: `LabelKetu
 **Yang sama, tetapi disalin.** Halaman Revisi Pegawai dan Ajukan Ulang PPK sama-sama mendefinisikan tahapan Draft → PPK → PPSPM → Selesai serta tab "Metadata & Ringkasan Revisi / Metadata & Lampiran / Riwayat". Isinya identik, tetapi ditulis di dua berkas.
 
 **Yang berbeda:**
-- **Tombol kirim.** Pegawai: "Ajukan Ulang ke PPK", atau "Ajukan Ulang ke Ketua Tim" untuk Non-Material. PPK: "Ajukan Ulang ke PPSPM". Edit: "Simpan Perubahan".
+- **Tombol kirim.** Pegawai: "Ajukan Ulang ke PPK", atau "Ajukan Ulang ke PJ Kegiatan" untuk Non-Material. PPK: "Ajukan Ulang ke PPSPM". Edit: "Simpan Perubahan".
 - **Aksi tambahan PPK.** Ada dialog "Kembalikan ke Pegawai?".
 - **Halaman Edit** tidak punya tab maupun riwayat; isinya hanya `AttachmentEditor`.
 
@@ -182,9 +182,9 @@ Setiap halaman adalah berkas terpisah, dengan sumber data (`/ppk/inbox`, `/ppk/t
 
 Mode "per pegawai" (`groupBy=pegawai`) tersedia di ketiga route, karena ketiganya meneruskan `onSelectPegawai`/`onSelectGroupBy` dari `createMonitoringRealisasiHandlers`. Kode komponen ini tidak memuat tombol Ekspor ZIP.
 
-Dokumen tambahan Ketua Tim diberi label "Ditambahkan Ketua Tim" (`dokumen/LabelKetuaTim.tsx`), dan setiap total menyebut porsinya, misalnya "termasuk Rp8.000.000 ditambahkan Ketua Tim" (`lib/laporan/porsi-ketua-tim.ts`).
+Dokumen tambahan PJ Kegiatan diberi label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`), dan setiap total menyebut porsinya, misalnya "termasuk Rp8.000.000 ditambahkan PJ Kegiatan" (`lib/laporan/porsi-ketua-tim.ts`).
 
-### E. Laporan halaman Pegawai/Ketua Tim (mirip, kode terpisah)
+### E. Laporan halaman Pegawai/PJ Kegiatan (mirip, kode terpisah)
 
 **Komponen bersama:** `components/laporan/ExportZipDialog.tsx`, `components/laporan/FilterToolbar.tsx`, `components/laporan/PeriodeSelector.tsx`, `components/dokumen/DokumenDetailDialog.tsx`, `components/dokumen/LampiranDibersihkanBadge.tsx`, `PegawaiPanel`, dan `SummaryCard` (diimpor dari `kinerja/MonitoringRealisasiView.tsx`).
 
@@ -201,11 +201,11 @@ Dokumen tambahan Ketua Tim diberi label "Ditambahkan Ketua Tim" (`dokumen/LabelK
 | Pop-up detail | `DokumenDetailDialog` | `DokumenDetailDialog` + `ManualArsipDetailDialog` (dokumen tambahan KSBU) | `DokumenDetailDialog` |
 | Periode di URL | tidak dibaca (tanpa `validateSearch`) | tidak dibaca (`validateSearch` hanya `kegiatanId`) | — |
 
-Ketiganya memakai label "Ditambahkan Ketua Tim" (`dokumen/LabelKetuaTim.tsx`); Laporan Kegiatan juga menyebut porsi nominalnya di kartu Total Nominal Realisasi.
+Ketiganya memakai label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`); Laporan Kegiatan juga menyebut porsi nominalnya di kartu Total Nominal Realisasi.
 
 **Tampak mirip, kode terpisah:**
 - **Laporan Kegiatan vs Laporan Kinerja.** Keduanya punya catatan cakupan yang hampir sama, tetapi Laporan Kegiatan ditulis di berkas sendiri. Laporan Kegiatan tidak memakai `MonitoringRealisasiView`; ia hanya mengimpor `SummaryCard` dari sana.
-- **Pembersihan Dokumen Ketua Tim** (`pegawai/pembersihan-dokumen.tsx`) memakai `DokumenDetailDialog` dan `DatePicker` seperti kelompok ini, tetapi bukan halaman laporan.
+- **Pembersihan Dokumen PJ Kegiatan** (`pegawai/pembersihan-dokumen.tsx`) memakai `DokumenDetailDialog` dan `DatePicker` seperti kelompok ini, tetapi bukan halaman laporan.
 
 ### F. Arsip/berkas KSBU
 
@@ -296,7 +296,7 @@ Tampak mirip, kode terpisah: "Ekspor ZIP Berkas" di Detail Berkas adalah fungsi 
 
 ### Halaman tunggal (tanpa kelompok)
 
-Login, Profil, Bantuan, Forbidden, Pengklasifikasian KSBU (secara struktur termasuk kelompok A), dan Pembersihan Dokumen Ketua Tim. Pembersihan Dokumen Ketua Tim (`pegawai/pembersihan-dokumen.tsx`) dan Pembersihan Berkas KSBU (`kasubag/pembersihan/index.tsx`) bernama mirip, tetapi kodenya terpisah dan memakai primitif berbeda (`PegawaiPanel` vs `ArchivePagePrimitives`).
+Login, Profil, Bantuan, Forbidden, Pengklasifikasian KSBU (secara struktur termasuk kelompok A), dan Pembersihan Dokumen PJ Kegiatan. Pembersihan Dokumen PJ Kegiatan (`pegawai/pembersihan-dokumen.tsx`) dan Pembersihan Berkas KSBU (`kasubag/pembersihan/index.tsx`) bernama mirip, tetapi kodenya terpisah dan memakai primitif berbeda (`PegawaiPanel` vs `ArchivePagePrimitives`).
 
 ---
 
@@ -308,7 +308,7 @@ Login, Profil, Bantuan, Forbidden, Pengklasifikasian KSBU (secara struktur terma
 | B. Penyunting revisi | Halaman Revisi — tab Metadata & Lampiran | `pegawai/32-revisi-dokumen-tab-lampiran.png` | Menampilkan `AttachmentEditor`; Ajukan Ulang PPK dan Edit tidak dipotret |
 | C. Daftar alur kerja | Validasi Dokumen (PPK) | `ppk/02-validasi-dokumen.png` | Memakai semua primitif termasuk `WorkflowPagination` |
 | D. `MonitoringRealisasiView` | Nominal Realisasi — per fungsi (PPK) | `ppk/13-nominal-realisasi-per-fungsi.png` | Tampilan awal komponen; drill-down ke Komponen hanya ada di varian ini |
-| E. Laporan Pegawai/Ketua Tim | Laporan Kegiatan | `ketua-tim/03-laporan-kegiatan.png` | Memuat `PeriodeSelector`, `FilterToolbar`, dan tabel. **Lihat catatan di bawah:** gambar ini menampilkan mode Triwulan, bukan Tahunan |
+| E. Laporan Pegawai/PJ Kegiatan | Laporan Kegiatan | `ketua-tim/03-laporan-kegiatan.png` | Memuat `PeriodeSelector`, `FilterToolbar`, dan tabel. **Lihat catatan di bawah:** gambar ini menampilkan mode Triwulan, bukan Tahunan |
 | F. Arsip KSBU | Berkas Terbuka | `kepala-sub-bagian-umum/20-berkas-terbuka.png` | Pola daftar berkas paling dasar |
 | G. Data master Admin | Master Kegiatan | `admin/12-master-kegiatan.png` | Varian "standar" (filter induk + relasi) yang dipakai 4 dari 8 halaman master |
 | H. Wizard | Ajukan Dokumen (Material) — Informasi Dasar (terisi) | `pegawai/03-ajukan-dokumen-material-langkah-1-terisi.png` | Memperlihatkan `StepIndicator` dan langkah form bersama |

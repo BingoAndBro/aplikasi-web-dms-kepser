@@ -9,7 +9,7 @@ describe('isDokumenNonMaterial', () => {
     expect(isDokumenNonMaterial({ ...KOSONG, is_non_material: true, jenis_permintaan_id: 'x' })).toBe(true)
   })
 
-  it('dokumen Ketua Tim (false, tanpa jenis/kategori/detail) adalah material', () => {
+  it('dokumen PJ Kegiatan (false, tanpa jenis/kategori/detail) adalah material', () => {
     expect(isDokumenNonMaterial({ ...KOSONG, is_non_material: false })).toBe(false)
   })
 

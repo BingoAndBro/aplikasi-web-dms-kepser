@@ -7,7 +7,7 @@ import type { DokumenRow, LampiranUrl } from './types'
  *
  * FORMAT:
  * - Material: [Kelengkapan]_[Detail/Kategori/Jenis_Permintaan]_[Kegiatan]_[YYYY-MM-DD].ext
- * - Material dari Ketua Tim (tanpa jenis permintaan): [Kelengkapan]_[Nama_Dokumen]_[Kegiatan]_[YYYY-MM-DD].ext
+ * - Material dari PJ Kegiatan (tanpa jenis permintaan): [Kelengkapan]_[Nama_Dokumen]_[Kegiatan]_[YYYY-MM-DD].ext
  * - Non-Material: [Kelengkapan]_[Nama_Dokumen]_[Kegiatan]_[YYYY-MM-DD].ext
  *
  * Contoh Material: "Daftar_Nilai_Translok>8_Jam_SAKERNAS_2026-05-05.pdf"

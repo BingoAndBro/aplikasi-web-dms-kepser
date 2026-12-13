@@ -276,9 +276,9 @@ export async function prepareLocalSubmitWriteBridge({
     return fail('kegiatan-not-found', 'Kegiatan tidak ditemukan')
   }
 
-  // The Ketua Tim / Anggota role is decided by the server, not the client: a
-  // Ketua Tim claim without an assignment is rejected, and an assigned Ketua
-  // Tim who sends isKetuaTim=false is still recorded (and checked) as Ketua Tim.
+  // The PJ Kegiatan / Anggota role is decided by the server, not the client: a
+  // PJ Kegiatan claim without an assignment is rejected, and an assigned Ketua
+  // Tim who sends isKetuaTim=false is still recorded (and checked) as PJ Kegiatan.
   const isAssignedKetuaTim = await repository.hasKetuaTimAssignment({
     userId: actor.userId,
     kegiatanId: payload.kegiatanJenisId,
@@ -287,7 +287,7 @@ export async function prepareLocalSubmitWriteBridge({
   if (payload.isKetuaTim && !isAssignedKetuaTim) {
     return fail(
       'ketua-tim-assignment-missing',
-      'Anda bukan Ketua Tim yang ditunjuk untuk kegiatan ini.',
+      'Anda bukan PJ Kegiatan yang ditunjuk untuk kegiatan ini.',
     )
   }
 

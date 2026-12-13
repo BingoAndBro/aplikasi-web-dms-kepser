@@ -7,6 +7,7 @@ import {
 } from '#/components/pegawai/PegawaiPagePrimitives'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#/components/ui/table'
 import { Button } from '#/components/ui/button'
+import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
 import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
@@ -21,8 +22,7 @@ import {
   FileText,
   ChevronRight,
 } from 'lucide-react'
-import { labelPengembali, type PengembalianInfo } from '#/lib/dokumen/pengembalian'
-import { formatDate, formatDateTime } from '#/lib/utils/format'
+import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
 
 type Item = {
@@ -39,7 +39,6 @@ type Item = {
   updated_at: string
   revision_notes: string | null
   jalur?: string
-  pengembalian?: PengembalianInfo | null
 }
 
 export const Route = createFileRoute('/pegawai/revisi')({
@@ -164,9 +163,8 @@ function PegawaiRevisiPage() {
                         </TableCell>
                         <TableCell className="max-w-[420px] px-6 py-5">
                           <div>
-                            <p className="line-clamp-1 text-[15px] font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</p>
+                            <JudulDokumenBerlabel judul={dok.judul} jalur={dok.jalur} className="line-clamp-1" />
                             <p className="mt-1 line-clamp-1 text-xs font-medium text-zinc-500">{dok.fungsi_nama ?? '-'}</p>
-                            <AsalPengembalian dok={dok} />
                           </div>
                         </TableCell>
                         <TableCell className="max-w-[260px] px-6 py-5">
@@ -195,11 +193,13 @@ function PegawaiRevisiPage() {
                       <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">
                         Revisi #{page * PAGE_SIZE + i + 1}
                       </p>
-                      <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</h2>
+                        <LabelKetuaTim jalur={dok.jalur} />
+                      </div>
                     </div>
                     <DocumentListStatusBadge status={dok.status} className="shrink-0" />
                   </div>
-                  <AsalPengembalian dok={dok} />
                     <div className="space-y-2 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3 text-xs text-amber-900">
                     <p className="font-semibold text-zinc-950">Catatan revisi</p>
                     <p className="line-clamp-3">{dok.revision_notes ?? 'Tidak ada catatan tambahan.'}</p>
@@ -235,19 +235,6 @@ function PegawaiRevisiPage() {
         )}
       </div>
     </PageLayout>
-  )
-}
-
-/** Asal dokumen dan siapa yang mengembalikannya; hanya untuk dokumen yang ditambahkan Ketua Tim. */
-function AsalPengembalian({ dok }: { dok: Item }) {
-  if (!dok.pengembalian) return <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
-  return (
-    <div className="mt-2 space-y-1">
-      <LabelKetuaTim jalur={dok.jalur} />
-      <p className="text-xs leading-relaxed text-zinc-600">
-        Dikembalikan oleh {labelPengembali(dok.pengembalian)}, {formatDateTime(dok.pengembalian.waktu)}
-      </p>
-    </div>
   )
 }
 

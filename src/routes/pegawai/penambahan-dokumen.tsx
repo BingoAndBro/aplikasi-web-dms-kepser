@@ -116,7 +116,7 @@ function PenambahanDokumenPage() {
           <EmptyState
             icon={<Users size={18} />}
             title="Tidak ada kegiatan yang bisa dipilih"
-            description="Menu ini hanya untuk Ketua Tim. Hubungi Administrator bila Anda seharusnya memimpin kegiatan yang masih aktif."
+            description="Menu ini hanya untuk PJ Kegiatan. Hubungi Administrator bila Anda seharusnya memimpin kegiatan yang masih aktif."
           />
         ) : tersimpan ? (
           <BerhasilDisimpan

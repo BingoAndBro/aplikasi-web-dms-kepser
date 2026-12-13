@@ -102,7 +102,7 @@
   --money-icon-border: #62C995;        /* deliberately distinct from --money-border for icon-chip contrast, see Fase 5 */
   --money-glow: rgba(16, 185, 129, 0.18);
 
-  /* --- Group 5: TEAM MEMBER ACCENT (Kelengkapan "Ketua Tim" vs "Anggota Tim"
+  /* --- Group 5: TEAM MEMBER ACCENT (Kelengkapan "PJ Kegiatan" vs "Anggota Tim"
      distinction — fixed across se/sp/st like Group 3/4, this is an identity
      accent not a brand color) --- */
   --team-member-solid: #00B9A6;

@@ -79,7 +79,7 @@ export const GOOGLE_DRIVE_API = {
   COBA_LAGI_PENGHAPUSAN: '/api/admin/google-drive/coba-lagi-penghapusan',
 } as const
 
-/** Segmen rute peran yang boleh mengembalikan dokumen dari Ketua Tim. */
+/** Segmen rute peran yang boleh mengembalikan dokumen dari PJ Kegiatan. */
 export type PengembaliKetuaTim = 'ppk' | 'ppspm' | 'kasubag'
 
 export const DOKUMEN_API = {

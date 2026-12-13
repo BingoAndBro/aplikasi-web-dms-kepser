@@ -1,4 +1,4 @@
-// Integration test: pengembalian dokumen Ketua Tim dan daftarnya pada PostgreSQL
+// Integration test: pengembalian dokumen PJ Kegiatan dan daftarnya pada PostgreSQL
 // asli. Tes biasa berjalan di transaksi yang selalu di-ROLLBACK. Tes "bersamaan"
 // butuh beberapa koneksi dan data yang ter-commit; datanya dihapus di `finally`.
 import { randomUUID } from 'node:crypto'
@@ -96,8 +96,8 @@ async function tambahDokumen(database: Db | Tx, ubah: IsiDokumen = {}) {
   const id = randomUUID()
   await database.insert(dokumen.dokumenTransaksi).values({
     id,
-    judul: 'Uji kembalikan Ketua Tim',
-    namaDokumen: 'Uji kembalikan Ketua Tim',
+    judul: 'Uji kembalikan PJ Kegiatan',
+    namaDokumen: 'Uji kembalikan PJ Kegiatan',
     keteranganDetail: 'Dibayar langsung di lapangan.',
     fungsiId: base.fungsiId,
     kegiatanJenisId: base.kegiatanId,
@@ -161,7 +161,7 @@ async function ambilDaftar(peran: 'ppk' | 'ppspm', tab: string, id: string) {
   return body.dokumen.find((item) => item.id === id)
 }
 
-describe('kembalikan dokumen Ketua Tim di PostgreSQL', () => {
+describe('kembalikan dokumen PJ Kegiatan di PostgreSQL', () => {
   it.each([
     ['ppk', 'PPK_KEMBALIKAN_KETUA_TIM', 'PPK'],
     ['ppspm', 'PPSPM_KEMBALIKAN_KETUA_TIM', 'PPSPM'],
@@ -170,7 +170,7 @@ describe('kembalikan dokumen Ketua Tim di PostgreSQL', () => {
     await inRollback(async (tx) => {
       const id = await tambahDokumen(tx)
       expect(await ambilDaftar('ppk', 'selesai', id)).toMatchObject({
-        judul: 'Uji kembalikan Ketua Tim',
+        judul: 'Uji kembalikan PJ Kegiatan',
         nominal_realisasi: 2500000,
         keterangan: 'Dibayar langsung di lapangan.',
         sudah_diklasifikasikan: false,
@@ -247,7 +247,7 @@ describe('kembalikan dokumen Ketua Tim di PostgreSQL', () => {
   })
 })
 
-describe('halaman PPK, PPSPM, dan Kasubag untuk dokumen Ketua Tim', () => {
+describe('halaman PPK, PPSPM, dan Kasubag untuk dokumen PJ Kegiatan', () => {
   type Baris = Record<string, unknown> & { id: string }
   async function ambil(aksi: Handler, id = '') {
     const response = await aksi({ request: new Request('http://localhost/api/uji'), params: { id } })
@@ -307,7 +307,7 @@ describe('halaman PPK, PPSPM, dan Kasubag untuk dokumen Ketua Tim', () => {
       expect((await kirim(kembalikan.ppk, id, CATATAN)).status).toBe(200)
       expect(await cari(halaman.inboxKasubag, id)).toBeUndefined()
       expect(await ambil(halaman.detailKasubag, id)).toEqual({
-        status: 400, body: { error: 'Dokumen sudah dikembalikan ke Ketua Tim' },
+        status: 400, body: { error: 'Dokumen sudah dikembalikan ke PJ Kegiatan' },
       })
     })
   })
@@ -323,7 +323,7 @@ describe('halaman PPK, PPSPM, dan Kasubag untuk dokumen Ketua Tim', () => {
       for (const detail of [halaman.detailPpk, halaman.detailPpspm]) {
         expect((await ambil(detail, id)).body.dokumen).toMatchObject({
           is_non_material: false,
-          nama_dokumen: 'Uji kembalikan Ketua Tim',
+          nama_dokumen: 'Uji kembalikan PJ Kegiatan',
           komponen_nama: expect.any(String),
           ditambahkan_oleh: expect.any(String),
           sudah_diklasifikasikan: true,

@@ -137,7 +137,7 @@ function DokumenRevisiPage() {
   const [cancelRequestSignal, setCancelRequestSignal] = useState(0)
 
   const isDirty = guardEnabled && attachmentDirty && !resubmitSuccess
-  const targetLabel = isNonMaterial ? 'Ketua Tim' : 'PPK'
+  const targetLabel = isNonMaterial ? 'PJ Kegiatan' : 'PPK'
 
   const shouldBlockLeave = useCallback(
     ({ current, next }: { current: { pathname: string }; next: { pathname: string } }) => {
@@ -598,7 +598,7 @@ function DokumenRevisiPage() {
                 kelengkapan={isNonMaterial ? [] : kelengkapan}
                 isNonMaterial={isNonMaterial}
                 nominalValue={dok.nominal_realisasi}
-                submitLabel={isNonMaterial ? 'Ajukan Ulang ke Ketua Tim' : 'Ajukan Ulang ke PPK'}
+                submitLabel={isNonMaterial ? 'Ajukan Ulang ke PJ Kegiatan' : 'Ajukan Ulang ke PPK'}
                 onSubmit={handleSubmit}
                 confirmBeforeSubmit={confirmBeforeSubmit}
                 hideDefaultActions

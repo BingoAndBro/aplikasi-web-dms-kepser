@@ -75,7 +75,7 @@ async function canSessionReadDokumen(
   // Tiap cabang peran MEMBERI izin, bukan menolak: satu user bisa memegang
   // beberapa peran sekaligus (ada role switcher), jadi cabang yang tidak
   // cocok harus jatuh ke pengecekan berikutnya -- bukan `return false` yang
-  // memotong jalur ketua tim di bawah.
+  // memotong jalur PJ Kegiatan di bawah.
   const aturan = { status: dokumen.status, revisionTarget: dokumen.revision_target, jalur: dokumen.jalur }
   if (hasLocalRole(session, 'PPK') && bisaDibacaPpk(aturan)) return true
   if (hasLocalRole(session, 'PPSPM') && bisaDibacaPpspm(aturan)) return true
@@ -90,10 +90,10 @@ async function canSessionReadDokumen(
     return true
   }
 
-  // Ketua tim kegiatan ini boleh membaca metadata dokumen apa pun (termasuk
+  // PJ Kegiatan ini boleh membaca metadata dokumen apa pun (termasuk
   // yang bukan miliknya) di kegiatan yang ia pimpin -- selaras dengan
   // "Laporan Kegiatan" & "Pembersihan Dokumen" yang sudah menampilkan
-  // dokumen ini ke ketua tim. Read-only: guard PATCH/DELETE tidak berubah.
+  // dokumen ini ke PJ Kegiatan. Read-only: guard PATCH/DELETE tidak berubah.
   // DRAFT dan DIBATALKAN dikecualikan: keduanya ranah pribadi pembuat.
   if (!bisaDibacaKetuaTimKegiatan(aturan)) return false
 

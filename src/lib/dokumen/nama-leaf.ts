@@ -15,7 +15,7 @@ export type SumberNamaLeaf = {
  *
  * - Non-material: nama dokumen yang diketik pegawai.
  * - Material dari pengajuan: detail, kategori, atau jenis permintaan.
- * - Material yang ditambahkan Ketua Tim: nama dokumen, karena jenis permintaannya kosong.
+ * - Material yang ditambahkan PJ Kegiatan: nama dokumen, karena jenis permintaannya kosong.
  */
 export function namaLeafDokumen(dok: SumberNamaLeaf): string | null {
   if (dok.is_non_material) return dok.nama_dokumen || null

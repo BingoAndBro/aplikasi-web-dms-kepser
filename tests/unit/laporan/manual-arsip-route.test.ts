@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Read-only access to manual KSBU documents (T-5/D-26) from Laporan Kinerja,
 // Monitoring Nominal Realisasi and — since D-28 — Laporan Kegiatan:
 // /api/laporan/manual-arsip/$id (+ lampiran preview/download). Detail/file
-// lookups are mocked; the role guard and the Ketua Tim ownership check are
+// lookups are mocked; the role guard and the PJ Kegiatan ownership check are
 // real, running against a fake `db` that answers the ownership join query.
 // `status_arsip` from getManualArsipDetail / the file response is already the
 // EFFECTIVE status (that of the berkas, D-29) — verified against Postgres in
@@ -135,7 +135,7 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     ['PPK'],
     ['PPSPM'],
     ['KEPALA_SUB_BAGIAN_UMUM'],
-  ])('lets %s read the detail with its lampiran metadata (no Ketua Tim check needed)', async (role) => {
+  ])('lets %s read the detail with its lampiran metadata (no PJ Kegiatan check needed)', async (role) => {
     mocks.getLocalServerSession.mockResolvedValue(session([role]))
 
     const response = await detailGet(detailArgs())
@@ -148,7 +148,7 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     expect(mocks.ketuaTimRows).not.toHaveBeenCalled()
   })
 
-  it('lets a Ketua Tim read a manual document of a kegiatan they lead (D-28)', async () => {
+  it('lets a PJ Kegiatan read a manual document of a kegiatan they lead (D-28)', async () => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
     mocks.ketuaTimRows.mockReturnValue([{ id: MANUAL_ID }])
 
@@ -169,7 +169,7 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     expect(mocks.getManualArsipDetail).not.toHaveBeenCalled()
   })
 
-  it('answers 403 (not 404) to a Ketua Tim for a bad or unknown id, so existence is not revealed', async () => {
+  it('answers 403 (not 404) to a PJ Kegiatan for a bad or unknown id, so existence is not revealed', async () => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
 
     const badId = await detailGet(detailArgs('nope'))
@@ -243,7 +243,7 @@ describe('GET /api/laporan/manual-arsip/$id/attachments/$attachmentId/{preview,d
   it.each([
     ['preview', previewGet],
     ['download', downloadGet],
-  ] as const)('serves %s to the Ketua Tim who leads the kegiatan', async (purpose, handler) => {
+  ] as const)('serves %s to the PJ Kegiatan who leads the kegiatan', async (purpose, handler) => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
     mocks.ketuaTimRows.mockReturnValue([{ id: MANUAL_ID }])
 

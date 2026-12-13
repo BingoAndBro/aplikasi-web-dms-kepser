@@ -27,7 +27,7 @@ export type DokumenRow = {
   created_at: string
   updated_at: string
   // Kondisi lampiran fisik -- TERPISAH dari `status`. Diisi lewat pembersihan
-  // non-material oleh ketua tim, atau pemusnahan berkas oleh kasubag.
+  // non-material oleh PJ Kegiatan, atau pemusnahan berkas oleh kasubag.
   lampiran_dibersihkan_at?: string | null
   lampiran_dibersihkan_alasan?: string | null
   // D-28/D-29: berkas penaungnya DIMUSNAHKAN (otoritas: berkas_arsip, bukan

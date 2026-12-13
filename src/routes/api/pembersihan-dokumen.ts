@@ -20,7 +20,7 @@ function displayUserName(user: {
 
 // ---------------------------------------------------------------------------
 // GET /api/pembersihan-dokumen - Dokumen non-material (TERSIMPAN) dari
-// kegiatan yang dipimpin caller sebagai ketua tim. Lihat
+// kegiatan yang dipimpin caller sebagai PJ Kegiatan. Lihat
 // arsip/docs-2026-09-25:docs/planning/pembersihan-non-material/rencana.md.
 // ---------------------------------------------------------------------------
 

@@ -57,7 +57,7 @@ const laporanKinerjaRowSchema = z.object({
   judul: z.string(),
   status: z.enum(ALL_LAPORAN_KINERJA_STATUSES),
   sumber: z.enum(LAPORAN_KINERJA_SUMBER),
-  /** Asal dokumen alur (pengajuan pegawai atau tambahan Ketua Tim); `null` untuk dokumen manual. */
+  /** Asal dokumen alur (pengajuan pegawai atau tambahan PJ Kegiatan); `null` untuk dokumen manual. */
   jalur: z.enum(DOKUMEN_JALUR_VALUES).nullable(),
   fungsi_nama: z.string().nullable(),
   kegiatan_nama: z.string().nullable(),

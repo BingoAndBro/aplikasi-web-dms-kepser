@@ -16,7 +16,7 @@ describe('profile avatar source guard', () => {
     expect(profileSource).toContain('Informasi Akun')
     expect(profileSource).toContain('Hak Akses')
     expect(profileSource).toContain('Penugasan')
-    expect(profileSource).toContain('Ketua Tim')
+    expect(profileSource).toContain('PJ Kegiatan')
     expect(profileSource).toContain('Sign Out')
   })
 

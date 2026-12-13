@@ -116,7 +116,7 @@ async function createKegiatanExportZipResponse(
       .from(ketuaTimAssignments)
       .where(eq(ketuaTimAssignments.userId, session.user.id))
 
-    // Not a Ketua Tim for any kegiatan: mirror GET /api/laporan/kegiatan's
+    // Not a PJ Kegiatan for any kegiatan: mirror GET /api/laporan/kegiatan's
     // existing behavior (empty result, not 403) so assignment status is
     // not leaked through a different status code.
     if (assignments.length === 0) {

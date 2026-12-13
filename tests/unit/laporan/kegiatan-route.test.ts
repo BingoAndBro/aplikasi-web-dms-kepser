@@ -149,7 +149,7 @@ function seed(extra: Extra = {}) {
   setFakeTables(new Map<object, Record<string, unknown>[]>([
     [manualArsipAttachment, extra.attachments ?? []],
     [users, [
-      { id: KETUA_TIM, displayName: 'Ketua Tim', namaLengkap: null, username: 'kt' },
+      { id: KETUA_TIM, displayName: 'PJ Kegiatan', namaLengkap: null, username: 'kt' },
       { id: PPK_USER, displayName: 'Pegawai A', namaLengkap: null, username: 'pa' },
       { id: KSBU_USER, displayName: 'KSBU', namaLengkap: null, username: 'ksbu' },
     ]],
@@ -233,7 +233,7 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
     seed()
   })
 
-  it('(1) Ketua Tim melihat dokumen tambahan KSBU dari kegiatan yang ia pimpin, ditandai sumber MANUAL', async () => {
+  it('(1) PJ Kegiatan melihat dokumen tambahan KSBU dari kegiatan yang ia pimpin, ditandai sumber MANUAL', async () => {
     const rows = await fetchLaporanKegiatan()
     const m1 = rows.find((row) => row.id === 'M1')
 
@@ -295,7 +295,7 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
     expect(rows.map((row) => row.id)).toContain('D5-belum-final')
   })
 
-  it('menandai dokumen tambahan Ketua Tim lewat jalur, dan tetap menghitungnya', async () => {
+  it('menandai dokumen tambahan PJ Kegiatan lewat jalur, dan tetap menghitungnya', async () => {
     seed({
       dokumen: [dokumen('D9-ketua-tim', { jalur: 'KETUA_TIM', namaDokumen: 'Honor Petugas', nominalRealisasi: '800000.00' })],
     })

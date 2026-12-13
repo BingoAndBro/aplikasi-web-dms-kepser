@@ -5,6 +5,7 @@ import {
   DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES,
   DOCUMENT_UPLOAD_EXTENSIONS_BY_MIME_TYPE,
   DOCUMENT_UPLOAD_MAX_BYTES,
+  PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN,
   type DocumentUploadAllowedExtension,
   type DocumentUploadAllowedMimeType,
   getDocumentUploadExtension,
@@ -17,7 +18,7 @@ import {
 } from '#/lib/storage/local-storage-paths'
 import { sanitizeClientUploadFilename } from '#/lib/storage/local-upload'
 
-export const MANUAL_ARSIP_ATTACHMENT_MAX_FILES = 5
+export const MANUAL_ARSIP_ATTACHMENT_MAX_FILES = PENAMBAHAN_DOKUMEN_MAX_LAMPIRAN
 export const MANUAL_ARSIP_ATTACHMENT_MAX_BYTES = DOCUMENT_UPLOAD_MAX_BYTES
 export const MANUAL_ARSIP_ALLOWED_CONTENT_TYPES = DOCUMENT_UPLOAD_ALLOWED_MIME_TYPES
 

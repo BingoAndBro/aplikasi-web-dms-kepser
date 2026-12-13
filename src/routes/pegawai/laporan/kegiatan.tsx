@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { ManualArsipDetailDialog } from '#/components/arsip/ManualArsipDetailDialog'
 import { DokumenDetailDialog } from '#/components/dokumen/DokumenDetailDialog'
+import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
 import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import { PegawaiPanel } from '#/components/pegawai/PegawaiPagePrimitives'
@@ -180,7 +181,7 @@ function LaporanKegiatanPage() {
   const [statusFilter, setStatusFilter] = useState<LaporanStatus | undefined>(undefined)
   const [periode, setPeriode] = useState<PeriodeValue>(() => defaultPeriode('TRIWULAN'))
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
-  const [currentUserName, setCurrentUserName] = useState('Ketua Tim')
+  const [currentUserName, setCurrentUserName] = useState('PJ Kegiatan')
   const [search, setSearch] = useState('')
   const [detailSearch, setDetailSearch] = useState('')
   const [detailFilter, setDetailFilter] = useState<DetailFilterValue>({})
@@ -354,7 +355,7 @@ function LaporanKegiatanPage() {
         {!checkingAuth && !isAuthorized && (
           <EmptyState
             title="Akses ditolak"
-            description="Halaman Laporan Kegiatan hanya dapat diakses oleh Pegawai yang ditunjuk sebagai Ketua Tim pada suatu kegiatan."
+            description="Halaman Laporan Kegiatan hanya dapat diakses oleh Pegawai yang ditunjuk sebagai PJ Kegiatan pada suatu kegiatan."
             icon={<ShieldX size={20} />}
             action={<Button onClick={() => { window.location.href = '/' }}>Kembali ke Dashboard</Button>}
           />
@@ -420,7 +421,7 @@ function LaporanKegiatanPage() {
                     Laporan Kegiatan
                   </h1>
                   <p className="mt-1 max-w-2xl text-sm font-medium leading-6 text-zinc-700">
-                    Pantau dokumen berdasarkan kegiatan yang Anda pimpin sebagai Ketua Tim.
+                    Pantau dokumen berdasarkan kegiatan yang Anda pimpin sebagai PJ Kegiatan.
                   </p>
                 </div>
               </div>
@@ -464,7 +465,7 @@ function LaporanKegiatanPage() {
             {!loading && !error && filteredKegiatanRows.length === 0 && kegiatanRows.length === 0 && (
               <EmptyState
                 title="Belum ada kegiatan yang Anda pimpin"
-                description="Kegiatan akan muncul di sini jika Anda terdaftar sebagai Ketua Tim."
+                description="Kegiatan akan muncul di sini jika Anda terdaftar sebagai PJ Kegiatan."
                 icon={<Users size={20} />}
               />
             )}
@@ -1109,7 +1110,7 @@ function KegiatanDetailCards({
       <SummaryCard
         label="Nama Kegiatan"
         value={kegiatan.nama}
-        detail={`Ketua Tim: ${kegiatan.ketuaTimName}`}
+        detail={`PJ Kegiatan: ${kegiatan.ketuaTimName}`}
         icon={<FolderOpen size={16} />}
         tone="neutral"
       />
@@ -1181,7 +1182,7 @@ function DocumentTable({
                 aria-label={`Detail Dokumen ${dok.judul}`}
               >
                 <TableCell className="max-w-[460px] px-6 py-5">
-                  <p className="line-clamp-2 text-[15px] font-semibold tracking-tight text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</p>
+                  <JudulDokumenBerlabel judul={dok.judul} jalur={dok.jalur} className="line-clamp-2" />
                   <p className="mt-1 text-xs font-medium text-zinc-500">
                     Pembuat: {dok.pengaju_nama ?? 'Tidak diketahui'}
                     {dok.sumber === 'MANUAL' ? ' · Penambahan Dokumen (KSBU)' : ''}
@@ -1197,7 +1198,6 @@ function DocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReportStatusBadge status={dok.status} />
-                    <LabelKetuaTim jalur={dok.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={dok.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={dok.lampiran_dibersihkan_alasan}
@@ -1235,8 +1235,10 @@ function DocumentTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">Dokumen #{idx + 1}</p>
-                <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
-                <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
+                  <LabelKetuaTim jalur={dok.jalur} />
+                </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 <ReportStatusBadge status={dok.status} />
@@ -1433,7 +1435,7 @@ function getSubmitterName(dok: DokumenLaporanRow) {
 function displayCurrentUserName(response: CurrentUserResponse) {
   return response.user.metadata?.nama_lengkap
     ?? response.user.username
-    ?? 'Ketua Tim'
+    ?? 'PJ Kegiatan'
 }
 
 function selectKegiatan(id: string | null, navigate: ReturnType<typeof useNavigate>) {

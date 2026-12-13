@@ -27,7 +27,7 @@ async function canSessionReadDokumenLog(
     return true
   }
 
-  // Ketua tim kegiatan ini boleh membaca log dokumen di kegiatannya,
+  // PJ Kegiatan ini boleh membaca log dokumen di kegiatannya,
   // konsisten dengan akses baca metadata dokumennya (DRAFT dan DIBATALKAN tidak termasuk).
   if (!bisaDibacaKetuaTimKegiatan(aturan)) return false
 
