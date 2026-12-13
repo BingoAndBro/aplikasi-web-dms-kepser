@@ -78,7 +78,9 @@ export class FakeDrive implements DriveClient {
     this.objects.delete(id)
   }
 
+  /** `root` = langsung di Drive Saya. */
   listChildren(parentId: string): FakeDriveObject[] {
+    if (parentId === 'root') return [...this.objects.values()].filter((o) => o.parents.length === 0)
     return [...this.objects.values()].filter((o) => o.parents.includes(parentId))
   }
 
@@ -185,6 +187,7 @@ export class FakeDrive implements DriveClient {
       mimeType: o.mimeType,
       parents: [...o.parents],
       trashed: this.isTrashed(o.id),
+      explicitlyTrashed: o.trashed,
       md5: o.content === null ? null : createHash('md5').update(o.content).digest('hex'),
       targetId: o.targetId,
       permissionIds: this.permissionsOf(o.id).map((izin) => izin.id),

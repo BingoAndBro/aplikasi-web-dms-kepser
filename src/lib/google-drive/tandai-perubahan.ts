@@ -16,6 +16,7 @@ export type TandaiExecutor = Pick<typeof Database, 'select' | 'insert' | 'update
 
 const PRIORITAS_HAPUS = 0
 
+/** Mengembalikan jumlah dokumen yang diantrekan. */
 export async function tandaiDokumenBerubah(
   tx: TandaiExecutor,
   { dokumenIds = [], manualArsipIds = [], prioritas, now }: {
@@ -25,9 +26,9 @@ export async function tandaiDokumenBerubah(
     prioritas?: number
     now: Date
   },
-): Promise<void> {
-  await tandaiSumber(tx, 'DOKUMEN', dokumenIds, { prioritas, now })
-  await tandaiSumber(tx, 'MANUAL_ARSIP', manualArsipIds, { prioritas, now })
+): Promise<number> {
+  return await tandaiSumber(tx, 'DOKUMEN', dokumenIds, { prioritas, now })
+    + await tandaiSumber(tx, 'MANUAL_ARSIP', manualArsipIds, { prioritas, now })
 }
 
 async function tandaiSumber(
@@ -35,10 +36,10 @@ async function tandaiSumber(
   sumber: DriveArsipSumber,
   daftarId: readonly string[],
   { prioritas, now }: { prioritas?: number; now: Date },
-): Promise<void> {
+): Promise<number> {
   // Terurut supaya dua transaksi yang berbarengan mengunci barisnya dalam urutan yang sama.
   const ids = [...new Set(daftarId)].sort()
-  if (ids.length === 0) return
+  if (ids.length === 0) return 0
 
   const [aktif] = await tx
     .select({ id: googleDriveAkun.id })
@@ -54,13 +55,15 @@ async function tandaiSumber(
       inArray(driveArsipDokumen.sumberId, ids),
       ne(googleDriveAkun.status, 'DIPUTUS'),
     ))
-  if (!aktif && adaBaris.length === 0) return
+  if (!aktif && adaBaris.length === 0) return 0
 
+  let jumlah = 0
   const keputusan = await keputusanArsip(tx, sumber, ids)
   for (const sumberId of ids) {
     const berisi = keputusan.get(sumberId)?.keadaan === 'BERISI'
     const akunIds = new Set(adaBaris.filter(row => row.sumberId === sumberId).map(row => row.akunId))
     if (aktif && berisi) akunIds.add(aktif.id)
+    if (akunIds.size > 0) jumlah += 1
 
     for (const akunId of [...akunIds].sort()) {
       const [arsip] = await tx
@@ -76,6 +79,7 @@ async function tandaiSumber(
       })
     }
   }
+  return jumlah
 }
 
 /**

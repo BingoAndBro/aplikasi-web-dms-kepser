@@ -16,9 +16,11 @@ import { bacaLampiran } from '#/lib/google-drive/baca-lampiran'
 import type { DriveClient } from '#/lib/google-drive/drive-client'
 import { DriveApiError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
 import {
+  CATATAN_FILE_HILANG,
   FolderSedangDibuat,
   cariFolder,
   cariFolderTertinggal,
+  catatanFolderHilang,
   kunciFolderDokumen,
   langkahFolderBersama,
   langkahFolderDokumen,
@@ -163,22 +165,29 @@ async function hapusFile(ctx: Konteks, row: DriveArsipFile, folder: DriveFolder 
 }
 
 async function samakanFile(ctx: Konteks, row: DriveArsipFile, file: FileSeharusnya, folder: DriveFolder): Promise<void> {
+  const fileId = row.driveFileId!
+  // md5 dikosongkan pemeriksaan: isinya di Drive berbeda dengan file server. Bila file servernya
+  // tidak bisa dibaca, isi di Drive dibiarkan dan pemeriksaan berikutnya mencoba lagi.
+  const isi = row.md5 === null ? await bacaLampiran(file.logicalPath) : null
   try {
     await ctx.drive.updateItem({
-      fileId: row.driveFileId!,
+      fileId,
       name: file.namaFile,
       ...(row.selaras ? {} : { parentId: folder.driveId!, trashed: false as const }),
     })
+    if (isi) await ctx.drive.updateFileContent({ fileId, mimeType: file.contentType, body: Readable.from([isi]) })
   } catch (error) {
     if (!isDriveNotFound(error)) throw error
-    await ctx.db
-      .update(driveArsipFile)
-      .set({ status: 'MENUNGGU', driveFileId: null, md5: null, diunggahPada: null, selaras: true })
-      .where(eq(driveArsipFile.id, row.id))
+    await ctx.db.update(driveArsipFile).set(CATATAN_FILE_HILANG).where(eq(driveArsipFile.id, row.id))
     return
   }
-  await ctx.db.update(driveArsipFile).set({ namaFile: file.namaFile, selaras: true }).where(eq(driveArsipFile.id, row.id))
+  await ctx.db
+    .update(driveArsipFile)
+    .set({ namaFile: file.namaFile, selaras: true, ...(isi ? sidikIsi(isi) : {}) })
+    .where(eq(driveArsipFile.id, row.id))
 }
+
+const sidikIsi = (isi: Buffer) => ({ ukuran: isi.length, md5: createHash('md5').update(isi).digest('hex') })
 
 async function unggahFile(ctx: Konteks, lama: DriveArsipFile | undefined, file: FileSeharusnya, folder: DriveFolder): Promise<void> {
   const { db, drive } = ctx
@@ -228,8 +237,7 @@ async function unggahFile(ctx: Konteks, lama: DriveArsipFile | undefined, file: 
       driveFileId,
       namaFile: file.namaFile,
       contentType: file.contentType,
-      ukuran: isi.length,
-      md5: createHash('md5').update(isi).digest('hex'),
+      ...sidikIsi(isi),
       selaras: true,
       dicobaPada: null,
       diunggahPada: ctx.now(),
@@ -242,11 +250,11 @@ async function kosongkanCatatanFolder(ctx: Konteks, folder: DriveFolder): Promis
   await ctx.db.transaction(async (tx) => {
     await tx
       .update(driveFolder)
-      .set({ driveId: null, url: null, dicobaPada: null, selaras: true, dibuatUlangPada: ctx.now() })
+      .set(catatanFolderHilang(ctx.now()))
       .where(eq(driveFolder.id, folder.id))
     await tx
       .update(driveArsipFile)
-      .set({ status: 'MENUNGGU', driveFileId: null, md5: null, dicobaPada: null, diunggahPada: null, selaras: true })
+      .set(CATATAN_FILE_HILANG)
       .where(eq(driveArsipFile.arsipDokumenId, ctx.arsip.id))
   })
 }

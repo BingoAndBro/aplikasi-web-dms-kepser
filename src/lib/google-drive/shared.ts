@@ -56,12 +56,37 @@ export type PerluHapusManualItem = {
   jumlah_file: number | null
 }
 
+/** Kartu arsip di Pengaturan ADMIN. Hanya angka dan waktu; nama dokumen tidak pernah dikirim. */
+export type RingkasanArsip = {
+  terunggah: number
+  menunggu: number
+  gagal: number
+  file_tidak_tersedia: number
+  /** Rem pengaman aktif sejak: terlalu banyak isi arsip hilang, menunggu keputusan ADMIN. */
+  perlu_tinjauan_sejak: string | null
+  pemeriksaan: {
+    berjalan: boolean
+    terakhir_pada: string | null
+    berikutnya_pada: string | null
+    /** Penyebab percobaan terakhir gagal; null bila yang terakhir berhasil. */
+    galat: DriveGalatKategori | null
+    hasil: { item_diperiksa: number; dokumen_diantrekan: number; diperbaiki: number; hilang: number } | null
+  }
+}
+
+/** Dokumen yang sudah tidak ada di DMS tetapi salinannya masih tertinggal di akun itu. */
+export type DokumenPerluHapus = { email_akun: string; jumlah: number }
+
+export type AksiArsip = 'PERIKSA_SEKARANG' | 'COBA_LAGI' | 'BUAT_ULANG'
+
 /** Respons GET /api/admin/google-drive. */
 export type GoogleDriveAdminResponse = {
   dikonfigurasi: boolean
   akun_aktif: GoogleDriveAkunSummary | null
   akun_lain: GoogleDriveAkunSummary[]
   perlu_hapus_manual: PerluHapusManualItem[]
+  arsip: RingkasanArsip | null
+  dokumen_perlu_hapus: DokumenPerluHapus[]
 }
 
 export type MulaiHubungMode = 'HUBUNGKAN' | 'GANTI' | 'HUBUNGKAN_ULANG'

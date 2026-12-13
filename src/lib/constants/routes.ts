@@ -77,6 +77,7 @@ export const GOOGLE_DRIVE_API = {
   HUBUNGKAN: '/api/admin/google-drive/hubungkan',
   putuskan: (id: string) => `/api/admin/google-drive/${encodeURIComponent(id)}/putuskan`,
   COBA_LAGI_PENGHAPUSAN: '/api/admin/google-drive/coba-lagi-penghapusan',
+  ARSIP: '/api/admin/google-drive/arsip',
 } as const
 
 /** Segmen rute peran yang boleh mengembalikan dokumen dari PJ Kegiatan. */

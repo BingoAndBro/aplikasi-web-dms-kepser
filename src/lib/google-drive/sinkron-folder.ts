@@ -1,23 +1,41 @@
 // Server-only module. Do not import from client components.
 //
-// Handler SINKRON_FOLDER: nama, lokasi, dan keadaan Sampah satu folder bersama disamakan
-// dengan data master. Link foldernya tidak berubah.
+// Handler SINKRON_FOLDER: nama, lokasi, dan keadaan Sampah satu folder disamakan dengan catatan
+// DMS; nama fungsi dan kegiatan diambil dari data master. Link foldernya tidak berubah.
 import { eq } from 'drizzle-orm'
 import { driveFolder } from '#/db/schema/app/drive-folder'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
-import { muatFolder, namaFolderFungsi, namaFolderKegiatan, namaUnikDiInduk } from '#/lib/google-drive/folder-arsip'
+import {
+  FolderSedangDibuat,
+  muatFolder,
+  namaFolderFungsi,
+  namaFolderKegiatan,
+  namaUnikDiInduk,
+  pastikanFolderBersama,
+} from '#/lib/google-drive/folder-arsip'
+import { lanjutkanDriveJob } from '#/lib/google-drive/jobs'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
 import { BATAS_NAMA } from '#/lib/susunan/nama-arsip'
 
 export function buatHandlerSinkronFolder(sambungan: SambunganDrive = {}): DriveJobHandler {
-  return async ({ job }) => {
-    const { db, drive, akun } = await bukaSambungan(job.akunId, sambungan)
+  return async ({ job, now }) => {
+    const konteks = await bukaSambungan(job.akunId, sambungan)
+    const { db, drive, akun } = konteks
     const folder = await muatFolder(db, job.targetId)
     // Yang belum ada di Drive dibuat dengan nama terbaru oleh SINKRON_DOKUMEN.
     if (!folder?.driveId || akun.status !== 'AKTIF') return { hasil: 'DIBATALKAN' }
 
-    const induk = await muatFolder(db, folder.indukId)
+    let induk = await muatFolder(db, folder.indukId)
+    if (induk) {
+      try {
+        induk = await pastikanFolderBersama(konteks, induk, now)
+      } catch (error) {
+        if (!(error instanceof FolderSedangDibuat)) throw error
+        await lanjutkanDriveJob(job.id, { now: now(), ms: error.tungguMs, executor: db })
+        return { hasil: 'DITUNDA' }
+      }
+    }
     const dariMaster = await namaDariMaster(db, folder.kunci)
     const nama = dariMaster && induk
       ? await namaUnikDiInduk(db, { indukId: induk.id, kecualiId: folder.id, ...dariMaster })
@@ -25,7 +43,7 @@ export function buatHandlerSinkronFolder(sambungan: SambunganDrive = {}): DriveJ
     if (folder.selaras && nama === folder.nama) return { hasil: 'SELESAI' }
 
     await drive.updateItem({
-      fileId: folder.driveId, name: nama, trashed: false, ...(induk?.driveId ? { parentId: induk.driveId } : {}),
+      fileId: folder.driveId, name: nama, trashed: false, parentId: induk?.driveId ?? undefined,
     })
     await db.update(driveFolder).set({ nama, selaras: true }).where(eq(driveFolder.id, folder.id))
     return { hasil: 'SELESAI' }

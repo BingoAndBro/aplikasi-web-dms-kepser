@@ -166,6 +166,7 @@ import { Route as ApiDokumenIdBatalkanRouteImport } from './routes/api/dokumen.$
 import { Route as ApiAdminGoogleDriveMulaiHubungRouteImport } from './routes/api/admin/google-drive/mulai-hubung'
 import { Route as ApiAdminGoogleDriveHubungkanRouteImport } from './routes/api/admin/google-drive/hubungkan'
 import { Route as ApiAdminGoogleDriveCobaLagiPenghapusanRouteImport } from './routes/api/admin/google-drive/coba-lagi-penghapusan'
+import { Route as ApiAdminGoogleDriveArsipRouteImport } from './routes/api/admin/google-drive/arsip'
 import { Route as LampiranTautanIdDokumenIdRefSigRouteImport } from './routes/lampiran.$tautanId.$dokumenId.$ref.$sig'
 import { Route as ApiUsersMeIsKetuaTimKegiatanIdRouteImport } from './routes/api/users/me/is-ketua-tim/$kegiatanId'
 import { Route as ApiPpspmDokumenIdRejectRouteImport } from './routes/api/ppspm/dokumen/$id/reject'
@@ -1005,6 +1006,12 @@ const ApiAdminGoogleDriveCobaLagiPenghapusanRoute =
     path: '/api/admin/google-drive/coba-lagi-penghapusan',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminGoogleDriveArsipRoute =
+  ApiAdminGoogleDriveArsipRouteImport.update({
+    id: '/api/admin/google-drive/arsip',
+    path: '/api/admin/google-drive/arsip',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LampiranTautanIdDokumenIdRefSigRoute =
   LampiranTautanIdDokumenIdRefSigRouteImport.update({
     id: '/lampiran/$tautanId/$dokumenId/$ref/$sig',
@@ -1324,6 +1331,7 @@ export interface FileRoutesByFullPath {
   '/kasubag/berkas/': typeof KasubagBerkasIndexRoute
   '/kasubag/pembersihan/': typeof KasubagPembersihanIndexRoute
   '/pegawai/dokumen/': typeof PegawaiDokumenIndexRoute
+  '/api/admin/google-drive/arsip': typeof ApiAdminGoogleDriveArsipRoute
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
@@ -1508,6 +1516,7 @@ export interface FileRoutesByTo {
   '/kasubag/berkas': typeof KasubagBerkasIndexRoute
   '/kasubag/pembersihan': typeof KasubagPembersihanIndexRoute
   '/pegawai/dokumen': typeof PegawaiDokumenIndexRoute
+  '/api/admin/google-drive/arsip': typeof ApiAdminGoogleDriveArsipRoute
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
@@ -1701,6 +1710,7 @@ export interface FileRoutesById {
   '/kasubag/berkas/': typeof KasubagBerkasIndexRoute
   '/kasubag/pembersihan/': typeof KasubagPembersihanIndexRoute
   '/pegawai/dokumen/': typeof PegawaiDokumenIndexRoute
+  '/api/admin/google-drive/arsip': typeof ApiAdminGoogleDriveArsipRoute
   '/api/admin/google-drive/coba-lagi-penghapusan': typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   '/api/admin/google-drive/hubungkan': typeof ApiAdminGoogleDriveHubungkanRoute
   '/api/admin/google-drive/mulai-hubung': typeof ApiAdminGoogleDriveMulaiHubungRoute
@@ -1895,6 +1905,7 @@ export interface FileRouteTypes {
     | '/kasubag/berkas/'
     | '/kasubag/pembersihan/'
     | '/pegawai/dokumen/'
+    | '/api/admin/google-drive/arsip'
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
@@ -2079,6 +2090,7 @@ export interface FileRouteTypes {
     | '/kasubag/berkas'
     | '/kasubag/pembersihan'
     | '/pegawai/dokumen'
+    | '/api/admin/google-drive/arsip'
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
@@ -2271,6 +2283,7 @@ export interface FileRouteTypes {
     | '/kasubag/berkas/'
     | '/kasubag/pembersihan/'
     | '/pegawai/dokumen/'
+    | '/api/admin/google-drive/arsip'
     | '/api/admin/google-drive/coba-lagi-penghapusan'
     | '/api/admin/google-drive/hubungkan'
     | '/api/admin/google-drive/mulai-hubung'
@@ -2404,6 +2417,7 @@ export interface RootRouteChildren {
   ApiDokumenIndexRoute: typeof ApiDokumenIndexRoute
   ApiKetuaTimIndexRoute: typeof ApiKetuaTimIndexRoute
   ApiUsersIndexRoute: typeof ApiUsersIndexRoute
+  ApiAdminGoogleDriveArsipRoute: typeof ApiAdminGoogleDriveArsipRoute
   ApiAdminGoogleDriveCobaLagiPenghapusanRoute: typeof ApiAdminGoogleDriveCobaLagiPenghapusanRoute
   ApiAdminGoogleDriveHubungkanRoute: typeof ApiAdminGoogleDriveHubungkanRoute
   ApiAdminGoogleDriveMulaiHubungRoute: typeof ApiAdminGoogleDriveMulaiHubungRoute
@@ -3528,6 +3542,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminGoogleDriveCobaLagiPenghapusanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/google-drive/arsip': {
+      id: '/api/admin/google-drive/arsip'
+      path: '/api/admin/google-drive/arsip'
+      fullPath: '/api/admin/google-drive/arsip'
+      preLoaderRoute: typeof ApiAdminGoogleDriveArsipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lampiran/$tautanId/$dokumenId/$ref/$sig': {
       id: '/lampiran/$tautanId/$dokumenId/$ref/$sig'
       path: '/lampiran/$tautanId/$dokumenId/$ref/$sig'
@@ -4362,6 +4383,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDokumenIndexRoute: ApiDokumenIndexRoute,
   ApiKetuaTimIndexRoute: ApiKetuaTimIndexRoute,
   ApiUsersIndexRoute: ApiUsersIndexRoute,
+  ApiAdminGoogleDriveArsipRoute: ApiAdminGoogleDriveArsipRoute,
   ApiAdminGoogleDriveCobaLagiPenghapusanRoute:
     ApiAdminGoogleDriveCobaLagiPenghapusanRoute,
   ApiAdminGoogleDriveHubungkanRoute: ApiAdminGoogleDriveHubungkanRoute,

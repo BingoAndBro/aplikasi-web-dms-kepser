@@ -104,11 +104,11 @@ Aturan:
 Modul `src/lib/google-drive/`.
 
 > **Sedang dibangun ulang** menjadi arsip kantor (spec `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`, rencana
-> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A3: setiap dokumen yang selesai otomatis
-> disalin ke arsip di akun `AKTIF`, dan dihapus dari sana saat dokumennya dikembalikan, dibatalkan, dibersihkan, dimusnahkan, atau
-> dihapus. Dokumen lama belum diisikan (A4), belum ada yang diberi akses ke arsipnya (A5), dan tautan DRIVE baru masih ditolak (409
+> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A4: setiap dokumen yang selesai, termasuk
+> dokumen lama, otomatis disalin ke arsip di akun `AKTIF`, dan dihapus dari sana saat dokumennya dikembalikan, dibatalkan, dibersihkan,
+> dimusnahkan, atau dihapus. Isi Drive diperiksa setiap hari. Belum ada yang diberi akses ke arsipnya (A5), dan tautan DRIVE baru masih ditolak (409
 > `SEDANG_DIPERBARUI`, A6). Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE aktif.
-> **Jangan menghubungkan akun Google asli di komputer pengembangan**: dokumen uji akan terunggah ke sana. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
+> **Jangan menghubungkan akun Google asli di komputer pengembangan**: semua dokumen di basis datanya langsung terunggah ke sana. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
 > sampai A8 sebagai acuan.
 
 **Tabel** (skema `app`, migrasi `0024` dan `0027`):
@@ -131,6 +131,11 @@ dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus per
   transaksinya, sesudah perubahannya ditulis**, lalu rutenya memanggil `triggerDriveRunner()` setelah commit. Ganti nama fungsi atau
   kegiatan memakai `tandaiFolderBergantiNama`. Tanpa akun Drive keduanya tidak melakukan apa-apa.
 - Handler `SINKRON_DOKUMEN` dan `SINKRON_FOLDER` membaca keadaan terkini sendiri, jadi job ganda atau terlambat aman.
+- **Pemeriksaan harian** (`PERIKSA_ARSIP`, `periksa-arsip.ts`) pukul 19.00 WIB: mengantrekan dokumen yang belum ada atau tertinggal,
+  lalu membandingkan seluruh isi Drive dengan catatan DMS. Pemeriksa hanya membaca Drive; perbaikannya dikerjakan dua handler tadi.
+  Jadwal yang terlewat dikerjakan saat server menyala; menghubungkan akun langsung memulai pemeriksaan.
+- **Rem pengaman** (`rem-pengaman.ts`): bila yang hilang lebih dari 20 item **dan** lebih dari 10%, tidak ada yang dibuat ulang sampai
+  ADMIN menekan **Buat ulang** (`perlu_tinjauan_sejak`).
 - Akun `NONAKTIF` hanya menerima penghapusan. Email yang pernah diputus memakai baris akun dan catatan foldernya yang lama.
 
 **Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
@@ -154,11 +159,14 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
 
 **Runner.** Single-flight di proses server, dipicu oleh: buat tautan DRIVE, GET riwayat, coba lagi, cabut, pemusnahan,
-pembersihan, hapus permanen (yang menyangkut tautan †), setiap aksi yang memanggil `tandaiDokumenBerubah`, hubungkan akun, plus timer ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
+pembersihan, hapus permanen (yang menyangkut tautan †), setiap aksi yang memanggil `tandaiDokumenBerubah`, hubungkan akun,
+aksi arsip ADMIN, saat server menyala (plugin Nitro `src/server/plugins/drive-runner.ts`, didaftarkan di `vite.config.ts`), plus timer
+ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
 Saat server mati atau sebagai penjadwal: `pnpm drive:sync` (Windows Task Scheduler). Jeda coba ulang `SEMENTARA`:
 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j → `GAGAL`. `TOKEN_TIDAK_VALID` menjeda job sampai akun dihubungkan ulang.
 
-**Akun (ADMIN → Pengaturan).** Hubungkan / Ganti akun / Hubungkan ulang lewat alur salin-tempel: tab login Google →
+**Akun (ADMIN → Pengaturan).** Kartu "Arsip dokumen" menampilkan jumlah dan hasil pemeriksaan terakhir saja, dengan aksi **Periksa
+sekarang**, **Coba lagi**, dan **Buat ulang** (`POST /api/admin/google-drive/arsip`, `arsip-admin.ts`). Hubungkan / Ganti akun / Hubungkan ulang lewat alur salin-tempel: tab login Google →
 setelah Izinkan, tab gagal memuat `http://127.0.0.1:53682/...` (normal) → alamat itu ditempel ke DMS. Scope hanya
 `drive.file`. Putuskan mencabut token (best effort) dan menggagalkan job akun itu (`AKUN_DIPUTUS`). Aksi Drive tidak
 memaksa logout seperti simpan tema/identitas.
@@ -209,8 +217,10 @@ src/routes/tautan.$token.tsx      halaman tautan laporan (LOGIN/PUBLIK; DRIVE se
 src/routes/api/laporan/tautan*.ts rute buat/riwayat/cabut/coba lagi tautan laporan
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
 src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner,
-                                  tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip
-src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx  UI tautan dan pengaturan Drive
+                                  tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip,
+                                  periksa-arsip (pemeriksaan harian), rem-pengaman, jadwal-pemeriksaan, arsip-admin (kartu ADMIN)
+src/server/plugins/drive-runner.ts  menyalakan runner Drive saat server menyala
+src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx  UI tautan dan pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
 src/lib/fsm.ts                    transisi status dokumen
 src/lib/auth/                     sesi, kata sandi, rate limit login, resolusi peran

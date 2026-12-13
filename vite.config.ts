@@ -22,7 +22,11 @@ const config = defineConfig({
   plugins: [
     basicSsl(),
     devtools(),
-    nitro({ rollupConfig: { external: [/^@sentry\//, /^pg-native$/] } }),
+    nitro({
+      // Berkas di luar folder `plugins/` harus didaftarkan sendiri.
+      plugins: ['./src/server/plugins/drive-runner.ts'],
+      rollupConfig: { external: [/^@sentry\//, /^pg-native$/] },
+    }),
     tsconfigPaths({ projects: ['./tsconfig.json'] }),
     tailwindcss(),
     tanstackStart(),

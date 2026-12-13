@@ -34,3 +34,7 @@ export const putuskanRequestSchema = z
   .strict()
 
 export type PutuskanRequest = z.infer<typeof putuskanRequestSchema>
+
+export const aksiArsipRequestSchema = z
+  .object({ aksi: z.enum(['PERIKSA_SEKARANG', 'COBA_LAGI', 'BUAT_ULANG'], { error: 'Aksi tidak dikenal' }) })
+  .strict()

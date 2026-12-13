@@ -152,7 +152,8 @@ describe('runner dengan antrean asli', () => {
         nextScheduledAt: () => jobs.nextScheduledAt({ executor: tx }),
       },
       handlers,
-      tandaiPerluHubungUlang: (id, now) => akunMod.tandaiPerluHubungUlang(id, now, { executor: tx }),
+      pastikanJadwalPemeriksaan: async () => false,
+    tandaiPerluHubungUlang: (id, now) => akunMod.tandaiPerluHubungUlang(id, now, { executor: tx }),
       tandaiTautanGagal: (id) => driveRepo.tandaiTautanGagal(id, tx),
       tandaiArsipGagal: async () => undefined,
     }

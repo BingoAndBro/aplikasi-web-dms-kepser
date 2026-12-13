@@ -29,6 +29,8 @@ export type DriveItem = {
   mimeType: string
   parents: string[]
   trashed: boolean
+  /** Dibuang langsung, bukan sekadar ikut karena folder di atasnya dibuang. */
+  explicitlyTrashed: boolean
   /** null untuk folder dan shortcut. */
   md5: string | null
   /** Tujuan shortcut; null untuk item lain. */
@@ -261,7 +263,7 @@ export function createGoogleDriveClient({
       do {
         // Tanpa `q`: scope drive.file sudah membatasi ke buatan DMS, dan isi Sampah ikut terbaca.
         const { data }: { data: drive_v3.Schema$FileList } = await api.files.list({
-          fields: 'nextPageToken, incompleteSearch, files(id, name, mimeType, parents, trashed, md5Checksum, shortcutDetails(targetId), permissionIds, appProperties)',
+          fields: 'nextPageToken, incompleteSearch, files(id, name, mimeType, parents, trashed, explicitlyTrashed, md5Checksum, shortcutDetails(targetId), permissionIds, appProperties)',
           pageSize: LIST_ALL_PAGE_SIZE,
           pageToken,
           spaces: 'drive',
@@ -275,6 +277,7 @@ export function createGoogleDriveClient({
             mimeType: file.mimeType ?? '',
             parents: file.parents ?? [],
             trashed: file.trashed === true,
+            explicitlyTrashed: file.explicitlyTrashed === true,
             md5: file.md5Checksum ?? null,
             targetId: file.shortcutDetails?.targetId ?? null,
             permissionIds: file.permissionIds ?? [],

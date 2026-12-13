@@ -6,7 +6,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { KUNCI_FOLDER_AKAR, driveFolder, type DriveFolder } from '#/db/schema/app/drive-folder'
-import { DRIVE_HTTP_TIMEOUT_MS } from '#/lib/google-drive/config'
+import { DRIVE_HTTP_TIMEOUT_MS, DRIVE_MY_DRIVE_ID } from '#/lib/google-drive/config'
 import { DriveApiError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
 import type { LokasiArsip } from '#/lib/google-drive/keadaan-arsip'
 import type { DriveExecutor, KonteksDrive } from '#/lib/google-drive/sambungan'
@@ -34,6 +34,23 @@ export class FolderSedangDibuat extends Error {
 export function kunciFolderDokumen(sumber: DriveArsipSumber, sumberId: string): string {
   return `${sumber === 'DOKUMEN' ? 'DOKUMEN' : 'MANUAL'}:${sumberId}`
 }
+
+/** Kebalikan `kunciFolderDokumen`; null untuk folder bersama. */
+export function dokumenDariKunci(kunci: string): { sumber: DriveArsipSumber; sumberId: string } | null {
+  const [jenis, sumberId] = kunci.split(':')
+  if (jenis === 'DOKUMEN') return { sumber: 'DOKUMEN', sumberId }
+  if (jenis === 'MANUAL') return { sumber: 'MANUAL_ARSIP', sumberId }
+  return null
+}
+
+/** Isian baris folder yang hilang permanen di Drive: perlu dibuat ulang dengan link baru. */
+export const catatanFolderHilang = (now: Date) =>
+  ({ driveId: null, url: null, dicobaPada: null, selaras: true, dibuatUlangPada: now })
+
+/** Isian baris file yang hilang permanen di Drive: perlu diunggah ulang. */
+export const CATATAN_FILE_HILANG = {
+  status: 'MENUNGGU', driveFileId: null, md5: null, dicobaPada: null, diunggahPada: null, selaras: true,
+} as const
 
 export const namaFolderFungsi = (nama: string) => bersihkanNama(nama, NAMA_CADANGAN.fungsi)
 export const namaFolderKegiatan = (nama: string) => bersihkanNama(nama, NAMA_CADANGAN.kegiatan)
@@ -81,16 +98,16 @@ async function siapkanBaris(
  */
 export async function cariFolderTertinggal({ db, drive }: KonteksDrive, folder: DriveFolder): Promise<string | null> {
   if (!folder.dicobaPada) return null
-  const induk = await muatFolder(db, folder.indukId)
-  if (!induk?.driveId) return null
-  return drive.findChildByAppProperty({ parentId: induk.driveId, key: 'dmsId', value: folder.id })
+  const parentId = folder.indukId ? (await muatFolder(db, folder.indukId))?.driveId : DRIVE_MY_DRIVE_ID
+  if (!parentId) return null
+  return drive.findChildByAppProperty({ parentId, key: 'dmsId', value: folder.id })
 }
 
-/** Buat folder di Drive untuk baris yang belum punya drive_id. */
+/** Buat folder di Drive untuk baris yang belum punya drive_id. `induk` null hanya untuk folder akar. */
 async function buatFolder(
   ctx: KonteksDrive,
   folder: DriveFolder,
-  { induk, nama, bersama, now }: { induk: DriveFolder; nama: string; bersama: boolean; now: () => Date },
+  { induk, nama, bersama, now }: { induk: DriveFolder | null; nama: string; bersama: boolean; now: () => Date },
 ): Promise<void> {
   const { db, drive } = ctx
   const mulai = now()
@@ -110,17 +127,27 @@ async function buatFolder(
     .returning({ id: driveFolder.id })
   if (dapat.length === 0) throw new FolderSedangDibuat(0)
 
+  const parentId = induk?.driveId ?? undefined
   const tertinggal = await cariFolderTertinggal(ctx, folder)
   if (tertinggal) {
     // Nama atau lokasinya bisa sudah berubah sejak percobaan itu, jadi disamakan sekalian.
-    await drive.updateItem({ fileId: tertinggal, name: nama, parentId: induk.driveId! })
+    await drive.updateItem({ fileId: tertinggal, name: nama, parentId })
   }
   const driveId = tertinggal
-    ?? (await drive.createFolder({ name: nama, parentId: induk.driveId!, appProperties: { dmsId: folder.id } })).id
+    ?? (await drive.createFolder({ name: nama, parentId, appProperties: { dmsId: folder.id } })).id
   await db
     .update(driveFolder)
-    .set({ driveId, url: null, nama, indukId: induk.id, dicobaPada: null, selaras: true })
+    .set({ driveId, url: null, nama, indukId: induk?.id ?? null, dicobaPada: null, selaras: true })
     .where(eq(driveFolder.id, folder.id))
+}
+
+/** Folder bersama yang belum ada di Drive dibuat, mulai dari induknya yang paling atas. */
+export async function pastikanFolderBersama(ctx: KonteksDrive, folder: DriveFolder, now: () => Date): Promise<DriveFolder> {
+  if (folder.driveId) return folder
+  const barisInduk = await muatFolder(ctx.db, folder.indukId)
+  const induk = barisInduk && await pastikanFolderBersama(ctx, barisInduk, now)
+  await buatFolder(ctx, folder, { induk, nama: folder.nama, bersama: true, now })
+  return (await muatFolder(ctx.db, folder.id))!
 }
 
 /**
@@ -142,15 +169,16 @@ export async function langkahFolderBersama(
     { kunci: `PERIODE:${fungsiId}:${kegiatanId}:${lokasi.kunciPeriode}`, nama: lokasi.namaPeriode, maks: BATAS_NAMA.periode },
   ]
 
-  let induk = await cariFolder(db, akun.id, KUNCI_FOLDER_AKAR)
-  if (!induk?.driveId) throw new DriveApiError('TIDAK_DITEMUKAN')
+  const akar = await cariFolder(db, akun.id, KUNCI_FOLDER_AKAR)
+  if (!akar) throw new DriveApiError('TIDAK_DITEMUKAN')
+  const buat = (folder: DriveFolder) => ({ langkah: async () => { await pastikanFolderBersama(ctx, folder, now) } })
+  // Hanya kosong setelah pemeriksaan memastikan folder akarnya hilang permanen.
+  if (!akar.driveId) return buat(akar)
+  let induk = akar
   for (const bagian of susunan) {
-    const folder: DriveFolder = await cariFolder(db, akun.id, bagian.kunci)
+    const folder = await cariFolder(db, akun.id, bagian.kunci)
       ?? await siapkanBaris(db, { akunId: akun.id, indukId: induk.id, ...bagian })
-    if (!folder.driveId) {
-      const indukAda = induk
-      return { langkah: () => buatFolder(ctx, folder, { induk: indukAda, nama: folder.nama, bersama: true, now }) }
-    }
+    if (!folder.driveId) return buat(folder)
     induk = folder
   }
   return { periode: induk }

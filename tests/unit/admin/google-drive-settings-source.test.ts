@@ -65,7 +65,10 @@ describe('GoogleDriveSettings', () => {
   it('putuskan wajib konfirmasi dan menyebut jumlah tautan aktif', () => {
     expect(source).toContain('body: { konfirmasi: true }')
     expect(source).toContain('jumlah_tautan_aktif')
-    expect(source).toContain('harus dihapus manual di Google Drive')
+    // Spec A 9.7: akibat Putuskan dan Ganti akun.
+    expect(source).toMatch(/sampai akun\s+yang sama dihubungkan lagi/)
+    expect(source).toContain("panel.mode === 'GANTI' && (")
+    expect(source).toContain('Seluruh arsip akan diunggah ulang ke akun baru')
   })
 
   it('tanpa konfigurasi menampilkan nama tiga variabel env saja', () => {

@@ -1,15 +1,17 @@
 /**
  * Admin → Pengaturan → bagian "Google Drive" (SPEC 10.3): menghubungkan,
- * mengganti, menghubungkan ulang, dan memutus akun Google tujuan tautan
- * laporan, serta menangani salinan yang perlu dihapus manual di Drive.
+ * mengganti, menghubungkan ulang, dan memutus akun Google tempat arsip kantor
+ * disimpan, memantau arsipnya, serta menangani salinan yang perlu dihapus
+ * manual di Drive.
  *
  * Berbeda dengan tema/identitas, aksi di sini TIDAK memaksa logout. ADMIN
  * tidak melihat daftar dokumen: yang tampil hanya judul tautan, nama folder,
- * dan email akun.
+ * email akun, dan jumlah dokumen.
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { CloudUpload, ExternalLink, Loader2, RefreshCw, Unplug } from 'lucide-react'
 
+import { ArsipDriveCard } from '#/components/admin/ArsipDriveCard'
 import {
   adminDialogBodyClassName,
   adminDialogCancelButtonClassName,
@@ -38,6 +40,7 @@ import { apiMutation } from '#/lib/api-mutation'
 import { GOOGLE_DRIVE_API } from '#/lib/constants/routes'
 import {
   DRIVE_PESAN_GALAT,
+  type DokumenPerluHapus,
   type GoogleDriveAdminResponse,
   type GoogleDriveAkunSummary,
   type MulaiHubungMode,
@@ -55,6 +58,9 @@ const MODE_JUDUL: Record<MulaiHubungMode, string> = {
   GANTI: 'Ganti akun',
   HUBUNGKAN_ULANG: 'Hubungkan ulang',
 }
+
+/** Selama arsip masih dikerjakan, angkanya diperbarui sendiri. */
+const JEDA_PERBARUI_MS = 10_000
 
 type HubungPanel = { mode: MulaiHubungMode; akunId?: string; email?: string }
 type PutusTarget = { akun: GoogleDriveAkunSummary; permanen: boolean }
@@ -108,6 +114,13 @@ export function GoogleDriveSettings() {
 
   useEffect(() => { void load() }, [load])
 
+  const arsipBerjalan = Boolean(data?.arsip && (data.arsip.menunggu > 0 || data.arsip.pemeriksaan.berjalan))
+  useEffect(() => {
+    if (!arsipBerjalan) return
+    const timer = setInterval(() => { void load() }, JEDA_PERBARUI_MS)
+    return () => clearInterval(timer)
+  }, [arsipBerjalan, load])
+
   function openPanel(next: HubungPanel) {
     setPanel(next)
     setAuthUrl(null)
@@ -154,7 +167,7 @@ export function GoogleDriveSettings() {
       const result = await apiMutation<{ akun: { email: string } }>(GOOGLE_DRIVE_API.HUBUNGKAN, {
         body: { alamat: alamat.trim() },
       })
-      showToast({ title: 'Akun terhubung', description: `Google Drive ${result.akun.email} siap dipakai.`, variant: 'success' })
+      showToast({ title: 'Akun terhubung', description: `Dokumen mulai disalin ke ${result.akun.email}. Kemajuannya tampil di Arsip dokumen.`, variant: 'success' })
       setSimpanPending(false)
       setPanel(null)
       setAuthUrl(null)
@@ -207,7 +220,7 @@ export function GoogleDriveSettings() {
         <h2 id="google-drive-settings-title" className="text-sm font-extrabold text-text-strong">Google Drive</h2>
       </div>
       <p className="text-xs font-medium text-text-muted">
-        Akun Google tujuan tautan laporan "Google Drive". Perubahan di bagian ini tidak membuat Anda keluar dari aplikasi.
+        Akun Google tempat arsip dokumen kantor disimpan. Perubahan di bagian ini tidak membuat Anda keluar dari aplikasi.
       </p>
 
       {loading && !data ? (
@@ -254,6 +267,15 @@ export function GoogleDriveSettings() {
             </div>
           )}
 
+          {data.akun_aktif && data.arsip && (
+            <ArsipDriveCard
+              arsip={data.arsip}
+              bisaDijalankan={!data.akun_aktif.perlu_hubung_ulang}
+              onBerubah={load}
+              pesanGalat={errorMessage}
+            />
+          )}
+
           {data.akun_lain.length > 0 && (
             <div className="space-y-2">
               <p className={adminFormLabelClassName}>Akun tidak aktif</p>
@@ -284,6 +306,7 @@ export function GoogleDriveSettings() {
 
           <PerluHapusManual
             items={data.perlu_hapus_manual}
+            dokumen={data.dokumen_perlu_hapus}
             retryPending={retryPending}
             onRetry={() => { void handleCobaLagiPenghapusan() }}
           />
@@ -301,6 +324,11 @@ export function GoogleDriveSettings() {
             </DialogHeader>
 
             <div className={adminDialogBodyClassName}>
+              {panel.mode === 'GANTI' && (
+                <p className="rounded-[14px] border border-warning-border bg-warning-surface px-4 py-2.5 text-xs font-semibold text-warning-text">
+                  Seluruh arsip akan diunggah ulang ke akun baru dan link dokumennya berubah. Link lama tetap menunjuk ke akun lama.
+                </p>
+              )}
               <ol className="space-y-5">
                 <Langkah nomor={1} judul="Login ke Google">
                   <p className="text-xs font-medium text-text-muted">
@@ -403,12 +431,12 @@ export function GoogleDriveSettings() {
       >
         {putusTarget && (
           <>
-            Akun <strong className="text-text-strong">{putusTarget.akun.email}</strong> memiliki
+            Akun <strong className="break-all text-text-strong">{putusTarget.akun.email}</strong> memiliki
             {' '}<strong className="text-text-strong">{putusTarget.akun.jumlah_tautan_aktif} tautan Google Drive aktif</strong>.
-            {' '}Setelah diputus, aplikasi tidak bisa lagi mengunggah atau menghapus salinan di akun ini; folder tautan yang
-            {' '}masih ada harus dihapus manual di Google Drive.
-            {!putusTarget.permanen && ' Tautan baru tujuan Google Drive tidak bisa dibuat sampai akun lain dihubungkan.'}
-            {' '}Tindakan ini tidak dapat dibatalkan.
+            {' '}{putusTarget.permanen ? '' : 'Arsip dokumen berhenti diperbarui. '}
+            Salinan yang sudah ada tetap di Google Drive, dan dokumen yang dihapus di DMS tidak ikut terhapus di sana sampai akun
+            yang sama dihubungkan lagi. Arsipnya lalu dilanjutkan, tidak diunggah ulang dari awal.
+            {!putusTarget.permanen && ' Tautan baru tujuan Google Drive juga tidak bisa dibuat sampai ada akun yang terhubung.'}
           </>
         )}
       </AdminConfirmationDialog>
@@ -482,29 +510,42 @@ function AkunAktifRow({
 
 function PerluHapusManual({
   items,
+  dokumen,
   retryPending,
   onRetry,
 }: {
   items: PerluHapusManualItem[]
+  dokumen: DokumenPerluHapus[]
   retryPending: boolean
   onRetry: () => void
 }) {
-  if (items.length === 0) return null
+  if (items.length === 0 && dokumen.length === 0) return null
 
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className={adminFormLabelClassName}>Perlu dihapus manual di Drive</p>
-        <Button type="button" variant="outline" className={SECONDARY_BUTTON_CLASS} disabled={retryPending} onClick={onRetry}>
-          {retryPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-          Coba lagi penghapusan yang gagal
-        </Button>
+        {items.length > 0 && (
+          <Button type="button" variant="outline" className={SECONDARY_BUTTON_CLASS} disabled={retryPending} onClick={onRetry}>
+            {retryPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+            Coba lagi penghapusan yang gagal
+          </Button>
+        )}
       </div>
       <p className="text-[11px] font-medium text-text-muted">
         Penghapusan salinan di bawah ini gagal. Selama belum terhapus, link Google Drive-nya masih bisa dibuka.
         Hapus foldernya sendiri di Google Drive akun yang disebut, atau coba lagi.
       </p>
       <ul className="space-y-2">
+        {dokumen.map((item) => (
+          <li key={item.email_akun} className="rounded-[14px] border border-warning-border bg-warning-surface px-4 py-3 text-warning-text">
+            <p className="text-sm font-bold">{item.jumlah} dokumen sudah dihapus di DMS, tetapi salinannya masih ada di Drive</p>
+            <p className="mt-0.5 break-all text-xs font-medium">{item.email_akun}</p>
+            <p className="mt-0.5 text-xs font-medium">
+              Bila akun ini sudah diputus, hubungkan lagi supaya DMS menghapusnya. Bila masih terhubung, DMS mencoba lagi setiap hari.
+            </p>
+          </li>
+        ))}
         {items.map((item) => (
           <li key={item.job_id} className="rounded-[14px] border border-warning-border bg-warning-surface px-4 py-3 text-warning-text">
             <p className="text-sm font-bold">{item.judul_tautan}</p>

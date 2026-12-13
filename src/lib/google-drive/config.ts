@@ -21,6 +21,8 @@ export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.fi
 export const GOOGLE_OAUTH_SCOPES = [GOOGLE_DRIVE_FILE_SCOPE, 'openid', 'email'] as const
 
 export const DRIVE_ROOT_FOLDER_NAME = 'DMS Kepser'
+/** Alias Google untuk "Drive Saya", tempat folder akar berada. */
+export const DRIVE_MY_DRIVE_ID = 'root'
 export const DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 export const DRIVE_SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut'
 export const DRIVE_HTTP_TIMEOUT_MS = 60_000

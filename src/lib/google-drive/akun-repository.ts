@@ -16,6 +16,7 @@ import { laporanTautan } from '#/db/schema/app/laporan-tautan'
 import { auditLog } from '#/db/schema/audit/audit-log'
 import { DRIVE_ROOT_FOLDER_NAME } from '#/lib/google-drive/config'
 import { classifyDriveError } from '#/lib/google-drive/drive-errors'
+import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import {
   DRIVE_PESAN_GALAT,
   buildDriveFolderName,
@@ -208,6 +209,10 @@ export async function simpanAkunTerhubung(input: {
         .update(driveJob)
         .set({ jadwalBerikut: now })
         .where(and(eq(driveJob.akunId, target.id), eq(driveJob.status, 'MENUNGGU')))
+      // Dokumen lama dan perubahan selama akun tidak terhubung langsung dikejar.
+      if (target.status === 'AKTIF') {
+        await enqueueDriveJob(tx, { jenis: 'PERIKSA_ARSIP', akunId: target.id, targetId: target.id, now })
+      }
       return target
     })
   } catch (error) {
@@ -394,7 +399,12 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
              WHERE t.drive_akun_id = a.id AND t.revoked_at IS NULL
                AND t.drive_status IN ('MENUNGGU', 'MENGUNGGAH', 'SIAP', 'GAGAL')) AS jumlah_tautan_aktif,
            (SELECT count(*)::int FROM app.drive_job j
-             WHERE j.akun_id = a.id AND j.status = 'GAGAL') AS jumlah_job_gagal
+             WHERE j.akun_id = a.id AND j.status = 'GAGAL'
+               -- Yang sudah diantrekan ulang atau berhasil sesudahnya tidak dihitung lagi.
+               AND NOT EXISTS (
+                 SELECT 1 FROM app.drive_job b
+                  WHERE b.akun_id = j.akun_id AND b.jenis = j.jenis AND b.target_id = j.target_id AND b.dibuat_pada > j.dibuat_pada
+               )) AS jumlah_job_gagal
       FROM app.google_drive_akun a
      WHERE a.status <> 'DIPUTUS'
      ORDER BY a.dihubungkan_pada DESC, a.email

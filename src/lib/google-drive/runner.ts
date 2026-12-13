@@ -17,12 +17,15 @@ import {
   nextScheduledAt,
   type DriveJob,
 } from '#/lib/google-drive/jobs'
+import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google-drive/periksa-arsip'
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
 import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
 
 export const DRIVE_RUNNER_ANGGARAN_MS = 5 * 60_000
 export const DRIVE_RUNNER_TIMER_MAKS_MS = 60 * 60_000
+/** Putaran yang gagal total (mis. PostgreSQL belum menyala saat server dinyalakan) diulang setelah ini. */
+export const DRIVE_RUNNER_JEDA_GAGAL_MS = 60_000
 export const DRIVE_RUNNER_PESAN_UMUM = 'Gagal memproses salinan Google Drive'
 
 /**
@@ -41,6 +44,8 @@ export type DriveRunnerDeps = {
   }
   /** Handler per jenis; jenis tanpa handler (mis. job peninggalan versi lama) -> DIBATALKAN. */
   handlers: Partial<Record<DriveJobJenis, DriveJobHandler>>
+  /** true bila akun AKTIF tadinya tidak punya jadwal pemeriksaan dan baru dibuatkan. */
+  pastikanJadwalPemeriksaan(now: Date): Promise<boolean>
   tandaiPerluHubungUlang(akunId: string, now: Date): Promise<unknown>
   /** drive_status tautan -> GAGAL (bersyarat belum dicabut). */
   tandaiTautanGagal(tautanId: string): Promise<unknown>
@@ -70,7 +75,9 @@ export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
     handlers: {
       SINKRON_DOKUMEN: buatHandlerSinkronDokumen(),
       SINKRON_FOLDER: buatHandlerSinkronFolder(),
+      PERIKSA_ARSIP: buatHandlerPeriksaArsip(),
     },
+    pastikanJadwalPemeriksaan: (now) => pastikanJadwalPemeriksaan({ now }),
     tandaiPerluHubungUlang: (akunId, now) => tandaiPerluHubungUlang(akunId, now),
     tandaiTautanGagal: (tautanId) => tandaiTautanGagal(tautanId),
     tandaiArsipGagal: (arsipDokumenId) => tandaiArsipGagal(arsipDokumenId),
@@ -102,7 +109,11 @@ export async function runDriveRunnerOnce({
       break
     }
     const job = await deps.jobs.claim({ now: now() })
-    if (!job) break
+    if (!job) {
+      // Termasuk jadwal besok setelah pemeriksaan selesai atau gagal, dan akun yang belum pernah diperiksa.
+      if (await deps.pastikanJadwalPemeriksaan(now())) continue
+      break
+    }
     ringkasan.diproses += 1
 
     try {
@@ -133,17 +144,20 @@ export async function runDriveRunnerOnce({
 }
 
 type RunnerState = {
-  deps: DriveRunnerDeps | null
   berjalan: boolean
   ulangi: boolean
   timer: ReturnType<typeof setTimeout> | null
 }
 
-const state: RunnerState = { deps: null, berjalan: false, ulangi: false, timer: null }
+// Plugin Nitro dan rute dibundel terpisah, jadi modul ini termuat dua kali dalam satu proses.
+// Statusnya disimpan di globalThis supaya tetap hanya ada satu loop.
+const global = globalThis as { __dmsDriveRunner?: RunnerState }
+const state: RunnerState = (global.__dmsDriveRunner ??= { berjalan: false, ulangi: false, timer: null })
+let depsTerpasang: DriveRunnerDeps | null = null
 
 function getDeps(): DriveRunnerDeps {
-  state.deps ??= createDefaultDriveRunnerDeps()
-  return state.deps
+  depsTerpasang ??= createDefaultDriveRunnerDeps()
+  return depsTerpasang
 }
 
 function hentikanTimer(): void {
@@ -175,13 +189,14 @@ async function putaran(): Promise<void> {
     }
   } catch {
     console.error('[google-drive/runner] putaran gagal', { kategori: 'TAK_TERDUGA' })
+    jadwalkanTimer(new Date(Date.now() + DRIVE_RUNNER_JEDA_GAGAL_MS))
   } finally {
     state.berjalan = false
   }
   if (segera || state.ulangi) setImmediate(triggerDriveRunner)
 }
 
-/** Pemicu tanpa menunggu, dipanggil SETELAH commit: dokumen berubah, tautan, hubungkan akun, timer. Tidak pernah melempar. */
+/** Pemicu tanpa menunggu, dipanggil SETELAH commit (dokumen berubah, tautan, hubungkan akun), oleh timer, dan saat server menyala. Tidak pernah melempar. */
 export function triggerDriveRunner(): void {
   if (state.berjalan) {
     state.ulangi = true
@@ -195,7 +210,7 @@ export function triggerDriveRunner(): void {
 /** Untuk tes: hentikan timer, kosongkan status, dan pasang deps tiruan (null = bawaan). */
 export function resetDriveRunnerForTest(deps: DriveRunnerDeps | null = null): void {
   hentikanTimer()
-  state.deps = deps
+  depsTerpasang = deps
   state.berjalan = false
   state.ulangi = false
 }

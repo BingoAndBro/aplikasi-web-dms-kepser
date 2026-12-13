@@ -5,6 +5,7 @@ import { DriveApiError } from '#/lib/google-drive/drive-errors'
 import type { DriveJob } from '#/lib/google-drive/jobs'
 import {
   DRIVE_RUNNER_ANGGARAN_MS,
+  DRIVE_RUNNER_JEDA_GAGAL_MS,
   DRIVE_RUNNER_TIMER_MAKS_MS,
   resetDriveRunnerForTest,
   runDriveRunnerOnce,
@@ -77,6 +78,7 @@ function deps(handlers: DriveRunnerDeps['handlers'], overrides: Partial<DriveRun
     isConfigured: () => true,
     jobs: jobs.deps(),
     handlers,
+    pastikanJadwalPemeriksaan: async () => false,
     tandaiPerluHubungUlang: async (akunId) => { perluHubungUlang.push(akunId) },
     tandaiTautanGagal: async (tautanId) => { tautanGagal.push(tautanId) },
     tandaiArsipGagal: async (arsipDokumenId) => { arsipGagal.push(arsipDokumenId) },
@@ -316,6 +318,70 @@ describe('triggerDriveRunner', () => {
   })
 })
 
+describe('jadwal pemeriksaan harian', () => {
+  it('antrean kosong dan jadwal baru dibuat -> langsung diklaim di putaran yang sama', async () => {
+    let dibuat = 0
+    const ringkasan = await runDriveRunnerOnce({
+      now: () => NOW,
+      deps: deps({ PERIKSA_ARSIP: ok }, {
+        pastikanJadwalPemeriksaan: async () => {
+          if (dibuat++ > 0) return false
+          jobs.add('PERIKSA_ARSIP')
+          return true
+        },
+      }),
+    })
+    expect(ringkasan).toMatchObject({ diproses: 1, selesai: 1 })
+    expect(dibuat).toBe(2)
+  })
+
+  it('tanpa env Google jadwal tidak dibuat', async () => {
+    const pastikanJadwalPemeriksaan = vi.fn(async () => true)
+    await runDriveRunnerOnce({ deps: deps({}, { isConfigured: () => false, pastikanJadwalPemeriksaan }) })
+    expect(pastikanJadwalPemeriksaan).not.toHaveBeenCalled()
+  })
+
+  it('basis data belum siap saat server menyala -> dicoba lagi semenit kemudian', async () => {
+    vi.useFakeTimers({ now: NOW })
+    let siap = false
+    const antrean = jobs.deps()
+    jobs.add()
+    resetDriveRunnerForTest(deps({ SINKRON_TAUTAN: ok }, {
+      jobs: { ...antrean, claim: async (input) => { if (!siap) throw new Error('ECONNREFUSED'); return antrean.claim(input) } },
+    }))
+    triggerDriveRunner()
+    await vi.advanceTimersByTimeAsync(0)
+    siap = true
+    await vi.advanceTimersByTimeAsync(DRIVE_RUNNER_JEDA_GAGAL_MS - 1)
+    expect(jobs.completed).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(jobs.completed).toHaveLength(1)
+  })
+
+  it('modul yang termuat dua kali (plugin Nitro dan rute) tetap berbagi satu loop', async () => {
+    let lepas!: () => void
+    jobs.add()
+    jobs.add()
+    resetDriveRunnerForTest(deps({
+      SINKRON_TAUTAN: async () => { await new Promise<void>((resolve) => { lepas = resolve }); return { hasil: 'SELESAI' } },
+    }))
+    triggerDriveRunner()
+    await vi.waitFor(() => expect(jobs.claimCalls).toBe(1))
+
+    vi.resetModules()
+    const salinan = await import('#/lib/google-drive/runner')
+    const depsSalinan = deps({}, { isConfigured: vi.fn(() => true) })
+    salinan.resetDriveRunnerForTest(depsSalinan)
+    // resetDriveRunnerForTest mengosongkan status bersama; kembalikan ke keadaan sedang berjalan.
+    Object.assign((globalThis as unknown as { __dmsDriveRunner: object }).__dmsDriveRunner, { berjalan: true })
+    salinan.triggerDriveRunner()
+    expect(depsSalinan.isConfigured).not.toHaveBeenCalled()
+    lepas()
+    await vi.waitFor(() => expect(jobs.claimCalls).toBeGreaterThan(1))
+    lepas()
+  })
+})
+
 describe('nasib job selain SELESAI', () => {
   it("hasil 'DITUNDA': job tidak di-complete dan tidak dihitung gagal, tautan tidak ditandai", async () => {
     jobs.add('HAPUS_TAUTAN')
@@ -348,8 +414,8 @@ describe('nasib job selain SELESAI', () => {
     expect(tautanGagal).toEqual([])
   })
 
-  it('deps bawaan punya handler arsip dokumen dan folder', async () => {
+  it('deps bawaan punya handler arsip dokumen, folder, dan pemeriksaan', async () => {
     const { createDefaultDriveRunnerDeps } = await import('#/lib/google-drive/runner')
-    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER'])
+    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'PERIKSA_ARSIP'])
   })
 })

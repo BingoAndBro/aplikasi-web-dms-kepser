@@ -18,6 +18,11 @@ const mocks = vi.hoisted(() => ({
   mulaiHubung: vi.fn(),
   hubungkanDariAlamat: vi.fn(),
   resetFailedDeletionJobs: vi.fn(),
+  muatAkunAktif: vi.fn(),
+  muatArsipAdmin: vi.fn(),
+  mintaPemeriksaan: vi.fn(),
+  cobaLagiArsip: vi.fn(),
+  setujuiBuatUlang: vi.fn(),
   createGoogleDriveClient: vi.fn(),
   revokeToken: vi.fn(),
   triggerDriveRunner: vi.fn(),
@@ -35,6 +40,14 @@ vi.mock('#/lib/google-drive/akun-repository', async (importOriginal) => ({
   muatRingkasanAdmin: mocks.muatRingkasanAdmin,
   muatAkunUntukJob: mocks.muatAkunUntukJob,
   putuskanAkun: mocks.putuskanAkun,
+  muatAkunAktif: mocks.muatAkunAktif,
+}))
+
+vi.mock('#/lib/google-drive/arsip-admin', () => ({
+  muatArsipAdmin: mocks.muatArsipAdmin,
+  mintaPemeriksaan: mocks.mintaPemeriksaan,
+  cobaLagiArsip: mocks.cobaLagiArsip,
+  setujuiBuatUlang: mocks.setujuiBuatUlang,
 }))
 
 vi.mock('#/lib/google-drive/oauth', async (importOriginal) => ({
@@ -55,6 +68,7 @@ import { Route as IndexRoute } from '#/routes/api/admin/google-drive/index'
 import { Route as MulaiHubungRoute } from '#/routes/api/admin/google-drive/mulai-hubung'
 import { Route as HubungkanRoute } from '#/routes/api/admin/google-drive/hubungkan'
 import { Route as PutuskanRoute } from '#/routes/api/admin/google-drive/$id.putuskan'
+import { Route as ArsipRoute } from '#/routes/api/admin/google-drive/arsip'
 import { Route as CobaLagiRoute } from '#/routes/api/admin/google-drive/coba-lagi-penghapusan'
 
 type Handler = (args: { request: Request; params?: Record<string, string> }) => Promise<Response>
@@ -82,6 +96,7 @@ const POSTS: PostCase[] = [
   { name: 'hubungkan', route: HubungkanRoute, path: '/api/admin/google-drive/hubungkan', body: { alamat: 'http://127.0.0.1:53682/?state=s&code=c' } },
   { name: 'putuskan', route: PutuskanRoute, path: `/api/admin/google-drive/${AKUN_ID}/putuskan`, body: { konfirmasi: true }, params: { id: AKUN_ID } },
   { name: 'coba-lagi-penghapusan', route: CobaLagiRoute, path: '/api/admin/google-drive/coba-lagi-penghapusan', body: {} },
+  { name: 'arsip', route: ArsipRoute, path: '/api/admin/google-drive/arsip', body: { aksi: 'PERIKSA_SEKARANG' } },
 ]
 const callPost = (c: PostCase, origin?: string, body = c.body) => handler(c.route, 'POST')({ request: post(c.path, body, origin), params: c.params })
 
@@ -106,6 +121,11 @@ beforeEach(() => {
   mocks.hubungkanDariAlamat.mockResolvedValue({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' })
   mocks.putuskanAkun.mockResolvedValue({ id: AKUN_ID, email: 'admin@example.test', jumlah_tautan_aktif: 2 })
   mocks.resetFailedDeletionJobs.mockResolvedValue(3)
+  mocks.muatAkunAktif.mockResolvedValue({ id: AKUN_ID, email: 'admin@example.test', refreshTokenEnc: 'v1:x', perluHubungUlangSejak: null })
+  mocks.muatArsipAdmin.mockResolvedValue({ arsip: null, dokumen_perlu_hapus: [] })
+  mocks.mintaPemeriksaan.mockResolvedValue(undefined)
+  mocks.cobaLagiArsip.mockResolvedValue(4)
+  mocks.setujuiBuatUlang.mockResolvedValue(true)
   mocks.revokeToken.mockResolvedValue(undefined)
   mocks.createGoogleDriveClient.mockReturnValue({ revokeToken: mocks.revokeToken })
 })
@@ -119,7 +139,7 @@ describe('GET /api/admin/google-drive', () => {
     const res = await handler(IndexRoute, 'GET')({ request: getReq() })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
-    expect(await res.json()).toEqual({ dikonfigurasi: true, akun_aktif: akunSummary, akun_lain: [], perlu_hapus_manual: [] })
+    expect(await res.json()).toEqual({ dikonfigurasi: true, akun_aktif: akunSummary, akun_lain: [], perlu_hapus_manual: [], arsip: null, dokumen_perlu_hapus: [] })
   })
 
   it('env tidak lengkap -> tetap 200 dengan dikonfigurasi false', async () => {
@@ -309,6 +329,43 @@ describe('POST coba-lagi-penghapusan', () => {
     const res = await callPost(POSTS[3])
     expect(res.status).toBe(500)
     expect(console.error).toHaveBeenCalledWith('[admin/google-drive] coba-lagi-penghapusan gagal', { kategori: 'TAK_TERDUGA' })
+  })
+})
+
+describe('POST arsip', () => {
+  const c = POSTS[4]
+  const masukan = { akunId: AKUN_ID, now: expect.any(Date) }
+
+  it.each([
+    ['PERIKSA_SEKARANG', 'mintaPemeriksaan', { success: true }],
+    ['COBA_LAGI', 'cobaLagiArsip', { success: true, jumlah: 4 }],
+    ['BUAT_ULANG', 'setujuiBuatUlang', { success: true }],
+  ] as const)('%s hanya mengantrekan untuk akun AKTIF lalu memicu runner', async (aksi, fungsi, respons) => {
+    const res = await callPost(c, ORIGIN, { aksi })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual(respons)
+    expect(mocks[fungsi]).toHaveBeenCalledWith(masukan)
+    for (const lain of ['mintaPemeriksaan', 'cobaLagiArsip', 'setujuiBuatUlang'] as const) {
+      if (lain !== fungsi) expect(mocks[lain]).not.toHaveBeenCalled()
+    }
+    expect(mocks.triggerDriveRunner).toHaveBeenCalledTimes(1)
+    expect(mocks.createGoogleDriveClient).not.toHaveBeenCalled()
+  })
+
+  it.each([[{ aksi: 'HAPUS' }], [{}], [{ aksi: 'COBA_LAGI', akun_id: AKUN_ID }]])('body %j -> 400', async (body) => {
+    expect((await callPost(c, ORIGIN, body)).status).toBe(400)
+    expect(mocks.muatAkunAktif).not.toHaveBeenCalled()
+  })
+
+  it('belum ada akun, perlu dihubungkan ulang, atau rem tidak aktif -> 409 tanpa memicu runner', async () => {
+    mocks.muatAkunAktif.mockResolvedValueOnce(null)
+    expect(await (await callPost(c)).json()).toMatchObject({ kode: 'BELUM_ADA_AKUN' })
+    mocks.muatAkunAktif.mockResolvedValueOnce({ id: AKUN_ID, perluHubungUlangSejak: new Date() })
+    expect(await (await callPost(c)).json()).toMatchObject({ kode: 'PERLU_HUBUNG_ULANG' })
+    mocks.setujuiBuatUlang.mockResolvedValueOnce(false)
+    const res = await callPost(c, ORIGIN, { aksi: 'BUAT_ULANG' })
+    expect(res.status).toBe(409)
+    expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
   })
 })
 

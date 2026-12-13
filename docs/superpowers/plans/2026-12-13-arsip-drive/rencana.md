@@ -9,8 +9,8 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 |---|---|---|---|
 | A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai (`6574876`) |
 | A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai (`e260a0b`); `0027` sudah dijalankan di basis data pengembangan |
-| A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai, menunggu commit |
-| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | belum |
+| A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai (`50616d9`) |
+| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai, menunggu commit |
 | A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | belum |
 | A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | belum |
 | A7 | Halaman ADMIN Tautan Dibagikan | A6 | belum |
@@ -62,7 +62,7 @@ Tidak ada keputusan spec yang bertentangan dengan kode. Yang perlu penyesuaian l
 | C8 | Job lama milik akun `DIPUTUS` bisa terbaca lagi bila akun itu dihubungkan ulang | `0027` membatalkan job lama yang masih `MENUNGGU`/`PROSES` milik akun `DIPUTUS`, sesudah penjaganya lolos | A2 |
 | C9 | `activateLocalUser`, `updateManualArsipRecord`, PATCH master fungsi/kegiatan belum transaksional | Dijadikan transaksional supaya pemicunya ikut commit atau batal | A3, A5 |
 
-`src/routeTree.gen.ts` **bersih** saat rencana ini ditulis (bukan berstatus berubah). Bagian yang menambah rute: A5, A6, A7. Hanya di
+`src/routeTree.gen.ts` **bersih** saat rencana ini ditulis (bukan berstatus berubah). Bagian yang menambah rute: A4, A5, A6, A7. Hanya di
 bagian itu file tersebut masuk daftar commit, sebagai hasil buatan `pnpm dev`/`pnpm build`.
 
 ## 1. A1 — Nama, susunan ZIP, dan pembagian ZIP
@@ -184,10 +184,25 @@ Hasil dan catatan pelaksanaan:
 - Tes: tiap baris tabel "Ditemukan" §7, satu halaman gagal → tanpa kesimpulan, rem aktif lalu dibuka, pengisian dokumen lama, ADMIN
   saja (401/403), respons tanpa nama dokumen.
 
+Hasil dan catatan pelaksanaan:
+- **Plugin Nitro terbukti jalan** (§12) di `pnpm dev` dan hasil `pnpm build`: pemeriksaan pertama mulai tanpa satu pun permintaan HTTP.
+  Diuji dengan basis data sementara dan token rusak, jadi Google tidak dihubungi.
+- **Satu loop per proses.** Plugin dan rute dibundel terpisah, sehingga `runner.ts` termuat dua kali. Statusnya disimpan di `globalThis`.
+- **Server menyala sebelum PostgreSQL:** putaran yang gagal total diulang setelah 1 menit.
+- **Item yang tidak ada di daftar diperiksa lagi satu per satu** sebelum dianggap hilang, karena daftar Drive bisa terlambat.
+- **Perubahan selama akun terputus** dikejar lewat `updated_at` dokumen yang lebih baru dari catatan arsipnya.
+- **Folder bersama yang hilang** kini dibuat ulang dari atas ke bawah, setelah lolos rem pengaman (di A3 job-nya masih gagal).
+- **Persetujuan "Buat ulang"** disimpan sebagai jumlah yang disetujui. Bila yang hilang bertambah sesudahnya, rem aktif lagi.
+- **Jadwal "besok pukul 19.00" ditulis persis seperti §7.** Bila server kantor mati tiap pukul 19.00, pemeriksaan yang terlambat berjalan
+  paginya, lalu yang berikutnya baru besok malam, sehingga pemeriksaan jadi dua hari sekali. Menunggu keputusan pemilik repo.
+- **Dipindah ke A5:** langkah 4 §7 (izin yang tidak dikenal → `SINKRON_IZIN`) dan mengantrekan ulang job izin yang gagal, karena
+  handlernya baru ada di sana. **Dipindah ke A6:** mengantrekan ulang job tautan yang gagal.
+
 ## 5. A5 — Email pegawai dan akses
 
 - `email-akses.ts`: normalisasi dan penolakan email §8, `emailSeharusnya(folder)` untuk `AKAR`.
 - `sinkron-izin.ts`: menyamakan Pelihat satu folder; mencabut yang tidak tercatat, termasuk "siapa saja yang punya link".
+- `periksa-arsip.ts`: izin yang tidak tercatat di DMS → `SINKRON_IZIN` (langkah 4 §7), dan job izin yang gagal diantrekan ulang.
 - Pencabutan diantrekan di transaksi pengguna: `updateLocalUserWithRoles`, `activateLocalUser`, `deactivateLocalUser`.
 - Rute baru §8: `GET /api/google-drive/arsip`, `PUT .../email`, `POST .../bisa-dibuka`. ADMIN 403. Audit `EMAIL_DRIVE_DIUBAH`.
 - `profile.tsx`: bagian email dengan konfirmasi dan cek buka. `src/components/dashboard/KartuArsipDrive.tsx` di lima beranda.

@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **156 file** unit (di luar `tests/integration/`, per 13 Des 2026). Tabel di bawah mencatat 143 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **160 file** unit (di luar `tests/integration/`, per 13 Des 2026). Tabel di bawah mencatat 147 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -26,6 +26,7 @@ Catatan umum:
 | File | Jenis Test | White/Black-box | Deskripsi Singkat |
 |---|---|---|---|
 | tests/unit/admin/google-drive-settings-source.test.ts | Unit test (static source guard) | White-box | Menjaga bagian "Google Drive" di Admin → Pengaturan (SPEC 10.3): `admin.settings.tsx` merender `GoogleDriveSettings` di luar dialog tema, delapan teks kunci, endpoint lewat `GOOGLE_DRIVE_API` (tanpa path ajaib), langkah 1 membuka tab baru `noopener`, mode HUBUNGKAN/GANTI/HUBUNGKAN_ULANG, putuskan dengan `konfirmasi: true` + jumlah tautan aktif, kartu tanpa konfigurasi hanya menyebut nama env, tidak memanggil logout/settings, tidak merender nama file/ID Drive/token, dan `jumlah_file: null` sebagai seluruh folder. |
+| tests/unit/admin/arsip-drive-card.test.ts | Component test (render statis) | Black-box | Menguji kartu "Arsip dokumen" ADMIN: angka, hasil pemeriksaan, Coba lagi hanya bila ada yang gagal, Buat ulang hanya saat rem pengaman aktif, dan tombol nonaktif bila akun perlu dihubungkan ulang. |
 
 ## arsiparis
 
@@ -253,10 +254,13 @@ Catatan umum:
 | tests/unit/google-drive/availability.test.ts | Unit test (dependency di-mock) | White-box | Menguji `getDriveAvailability` (SEDANG_DIPERBARUI selama tautan Drive ditutup, BELUM_DIKONFIGURASI, BELUM_ADA_AKUN, PERLU_HUBUNG_ULANG, tersedia) dan `toStatusResponse` yang membuang `akunId`. |
 | tests/unit/google-drive/akun-connect.test.ts | Unit test (FakeDrive + repo/OAuth palsu) | White-box | Menguji orkestrasi `hubungkanDariAlamat`: folder akar dibuat/dipakai ulang/dibuat ulang saat 404, token disimpan terenkripsi, HUBUNGKAN_ULANG menolak email berbeda sebelum menyentuh Drive, `error=access_denied`, state sesi lain, dan galat Drive tanpa menyimpan akun. |
 | tests/unit/google-drive/status-route.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji `GET /api/google-drive/status`: 200 `{ tersedia, alasan }` tanpa email/id akun + `no-store`, 401 tanpa sesi, dan 500 pesan umum tanpa mencetak objek galat. |
-| tests/unit/google-drive/admin-routes.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji lima rute ADMIN Google Drive: 401/403 (PEGAWAI, KEPALA_SUB_BAGIAN_UMUM), 403 beda origin sebelum sesi dibaca, 409 env tidak lengkap, 400 body tidak valid, 404 `$id` bukan uuid, pemetaan OAuthFlowError/AkunDriveError/DriveApiError ke 400/409/502, 500 pesan umum, revoke token saat putus, `{ jumlah }` coba lagi penghapusan, dan pemicu runner (GET ringkasan, hubungkan sukses, coba lagi penghapusan; tidak untuk 401/403/beda origin/galat). |
+| tests/unit/google-drive/admin-routes.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji enam rute ADMIN Google Drive (termasuk aksi arsip): 401/403 (PEGAWAI, KEPALA_SUB_BAGIAN_UMUM), 403 beda origin sebelum sesi dibaca, 409 env tidak lengkap, 400 body tidak valid, 404 `$id` bukan uuid, pemetaan OAuthFlowError/AkunDriveError/DriveApiError ke 400/409/502, 500 pesan umum, revoke token saat putus, `{ jumlah }` coba lagi penghapusan, dan pemicu runner (GET ringkasan, hubungkan sukses, coba lagi penghapusan; tidak untuk 401/403/beda origin/galat). |
 | tests/unit/google-drive/runner.test.ts | Unit test (fake timers + antrean in-memory) | White-box | Menguji `runDriveRunnerOnce` (no-op tanpa env, dispatch, KUOTA_PENUH -> GAGAL, TOKEN_TIDAK_VALID -> dijeda + akun ditandai, nasib 'MENUNGGU' termasuk job kembar tidak menandai tautan GAGAL, galat non-Drive -> PERMANEN tanpa melempar, jenis tanpa handler -> DIBATALKAN, anggaran waktu) dan `triggerDriveRunner` (single-flight, timer ke jadwal terdekat maks 1 jam, putaran lanjut saat anggaran habis, tidak pernah melempar); hasil `DITUNDA` tidak di-complete/tidak gagal, GAGAL job HAPUS_* tidak menandai tautan, GAGAL `SINKRON_DOKUMEN` menandai dokumen arsipnya, dan deps bawaan punya handler dokumen dan folder. |
 | tests/unit/google-drive/keadaan-arsip.test.ts | Unit test | White-box | Menguji `putuskanKeadaanArsip`: status final berisi, status lain kosong, dan empat alasan folder dihapus beserta urutannya. |
 | tests/unit/google-drive/baca-lampiran.test.ts | Unit test (folder sementara) | White-box | Menguji `bacaLampiran`: tepat 5 MB terbaca; file hilang, folder, lebih dari 5 MB, dan path di luar penyimpanan menjadi null. |
+| tests/unit/google-drive/jadwal-pemeriksaan.test.ts | Unit test | White-box | Menguji jadwal "besok pukul 19.00 WIB", termasuk lewat tengah malam dan akhir tahun. |
+| tests/unit/google-drive/rem-pengaman.test.ts | Unit test | White-box | Menguji `remAktif`: batas lebih dari 20 item dan lebih dari 10%, serta jumlah yang sudah disetujui ADMIN. |
+| tests/unit/google-drive/plugin-startup-source.test.ts | Unit test (static source guard) | White-box | Memastikan plugin Nitro penyala runner Drive ada dan terdaftar di `vite.config.ts`. |
 
 ## Integrasi (`pnpm test:integration`, PostgreSQL asli)
 
@@ -278,6 +282,7 @@ Dijalankan terpisah dengan `vitest.integration.config.ts` (tidak termasuk `pnpm 
 | tests/integration/google-drive-tautan.test.ts | Integration test | White-box | Menguji `loadDriveRingkasanByTautanIds` + `toTautanListItem` (progres, galat, tanpa ID Drive), runner dengan antrean asli (dijeda TOKEN_TIDAK_VALID, gagal permanen menandai tautan, job lama DIBATALKAN), dan `cobaLagiTautanDrive` (reset job GAGAL, BUKAN_GAGAL, bukan pembuat/dicabut/bukan DRIVE, job kembar MENUNGGU, enqueue baru). |
 | tests/integration/arsip-drive-sinkron.test.ts | Integration test (FakeDrive) | White-box | Menguji `tandaiDokumenBerubah`, `tandaiFolderBergantiNama`, dan handler `SINKRON_DOKUMEN`/`SINKRON_FOLDER` dengan antrean asli: susunan folder, nama kembar, ganti isi, pindah triwulan dengan link tetap, respons hilang tanpa objek ganda, folder hilang, irisan 60 detik, setiap alasan penghapusan beserta auditnya, akun NONAKTIF/DIPUTUS, dan pemusnahan berkas. |
 | tests/integration/arsip-drive-pemicu.test.ts | Integration test (rute asli, sesi tiruan) | Black-box | Menguji 15 aksi yang mengubah arsip Drive lewat rute API aslinya: antrean lahir di transaksi yang sama dengan prioritas yang benar, hilang bila transaksinya batal tepat sebelum commit, dan aksi tetap berhasil tanpa akun Drive. |
+| tests/integration/arsip-drive-periksa.test.ts | Integration test (FakeDrive) | White-box | Menguji `PERIKSA_ARSIP` dan aksi ADMIN: pengisian dokumen lama, tiap perbedaan di Drive (nama, lokasi, Sampah, isi, hilang), daftar yang gagal sebagian tidak menghasilkan kesimpulan, rem pengaman dan persetujuannya, jadwal, akun NONAKTIF, serta ringkasan tanpa nama dokumen. |
 
 ## E2E alur PJ Kegiatan (`npx tsx tests/e2e/jalankan-terisolasi.ts`)
 

@@ -219,7 +219,7 @@ describe('DriveClient', () => {
     mocks.filesList
       .mockResolvedValueOnce({ data: {
         files: [{
-          id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true,
+          id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true, explicitlyTrashed: true,
           md5Checksum: 'abc', permissionIds: ['p1'], appProperties: { dmsKunci: 'K1' },
         }],
         nextPageToken: 'h2',
@@ -230,11 +230,11 @@ describe('DriveClient', () => {
 
     await expect(client().listAll()).resolves.toEqual([
       {
-        id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true,
+        id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true, explicitlyTrashed: true,
         md5: 'abc', targetId: null, permissionIds: ['p1'], appProperties: { dmsKunci: 'K1' },
       },
       {
-        id: 's1', name: 'SPJ', mimeType: DRIVE_SHORTCUT_MIME_TYPE, parents: [], trashed: false,
+        id: 's1', name: 'SPJ', mimeType: DRIVE_SHORTCUT_MIME_TYPE, parents: [], trashed: false, explicitlyTrashed: false,
         md5: null, targetId: 'd1', permissionIds: [], appProperties: {},
       },
     ])
