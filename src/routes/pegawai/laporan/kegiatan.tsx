@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { ManualArsipDetailDialog } from '#/components/arsip/ManualArsipDetailDialog'
 import { DokumenDetailDialog } from '#/components/dokumen/DokumenDetailDialog'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import { PegawaiPanel } from '#/components/pegawai/PegawaiPagePrimitives'
 import { SummaryCard } from '#/components/kinerja/MonitoringRealisasiView'
@@ -47,6 +48,7 @@ import {
 import { TAUTAN_SUMBER } from '#/lib/laporan/tautan-shared'
 import type { DokumenLaporanRow } from '#/lib/dokumen-helpers'
 import { BERKAS_DIMUSNAHKAN_NOMINAL_NOTE, countedNominalRealisasi } from '#/lib/laporan/kegiatan-scope'
+import { keteranganPorsiKetuaTim } from '#/lib/laporan/porsi-ketua-tim'
 import {
   LAPORAN_STATUS_FILTER_OPTIONS,
   laporanStatusLabel,
@@ -1128,7 +1130,7 @@ function KegiatanDetailCards({
       <SummaryCard
         label="Total Nominal Realisasi"
         value={formatRupiah(kegiatan.totalNominal)}
-        detail="Belanja Material, tanpa berkas dimusnahkan"
+        detail={['Belanja Material, tanpa berkas dimusnahkan', keteranganPorsiKetuaTim(kegiatan.dokumen)].filter(Boolean).join(' · ')}
         icon={<Banknote size={16} />}
         tone="money"
       />
@@ -1195,6 +1197,7 @@ function DocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReportStatusBadge status={dok.status} />
+                    <LabelKetuaTim jalur={dok.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={dok.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={dok.lampiran_dibersihkan_alasan}
@@ -1233,6 +1236,7 @@ function DocumentTable({
               <div className="min-w-0">
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">Dokumen #{idx + 1}</p>
                 <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
+                <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 <ReportStatusBadge status={dok.status} />

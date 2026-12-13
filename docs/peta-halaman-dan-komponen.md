@@ -182,6 +182,8 @@ Setiap halaman adalah berkas terpisah, dengan sumber data (`/ppk/inbox`, `/ppk/t
 
 Mode "per pegawai" (`groupBy=pegawai`) tersedia di ketiga route, karena ketiganya meneruskan `onSelectPegawai`/`onSelectGroupBy` dari `createMonitoringRealisasiHandlers`. Kode komponen ini tidak memuat tombol Ekspor ZIP.
 
+Dokumen tambahan Ketua Tim diberi label "Ditambahkan Ketua Tim" (`dokumen/LabelKetuaTim.tsx`), dan setiap total menyebut porsinya, misalnya "termasuk Rp8.000.000 ditambahkan Ketua Tim" (`lib/laporan/porsi-ketua-tim.ts`).
+
 ### E. Laporan halaman Pegawai/Ketua Tim (mirip, kode terpisah)
 
 **Komponen bersama:** `components/laporan/ExportZipDialog.tsx`, `components/laporan/FilterToolbar.tsx`, `components/laporan/PeriodeSelector.tsx`, `components/dokumen/DokumenDetailDialog.tsx`, `components/dokumen/LampiranDibersihkanBadge.tsx`, `PegawaiPanel`, dan `SummaryCard` (diimpor dari `kinerja/MonitoringRealisasiView.tsx`).
@@ -198,6 +200,8 @@ Mode "per pegawai" (`groupBy=pegawai`) tersedia di ketiga route, karena ketigany
 | Kartu ringkasan | — | 4 `SummaryCard` (mis. Total Nominal Realisasi, Dokumen Material/Non-Material) | 4 `SummaryCard` posisi (Validasi PPK, Persetujuan PPSPM, Perlu Revisi, Selesai) |
 | Pop-up detail | `DokumenDetailDialog` | `DokumenDetailDialog` + `ManualArsipDetailDialog` (dokumen tambahan KSBU) | `DokumenDetailDialog` |
 | Periode di URL | tidak dibaca (tanpa `validateSearch`) | tidak dibaca (`validateSearch` hanya `kegiatanId`) | — |
+
+Ketiganya memakai label "Ditambahkan Ketua Tim" (`dokumen/LabelKetuaTim.tsx`); Laporan Kegiatan juga menyebut porsi nominalnya di kartu Total Nominal Realisasi.
 
 **Tampak mirip, kode terpisah:**
 - **Laporan Kegiatan vs Laporan Kinerja.** Keduanya punya catatan cakupan yang hampir sama, tetapi Laporan Kegiatan ditulis di berkas sendiri. Laporan Kegiatan tidak memakai `MonitoringRealisasiView`; ia hanya mengimpor `SummaryCard` dari sana.

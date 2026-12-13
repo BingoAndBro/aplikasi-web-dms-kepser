@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { DokumenDetailDialog } from '#/components/dokumen/DokumenDetailDialog'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import { PegawaiPanel } from '#/components/pegawai/PegawaiPagePrimitives'
 import {
@@ -459,6 +460,7 @@ function ReportDocumentList({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReportStatusBadge status={dok.status} />
+                    <LabelKetuaTim jalur={dok.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={dok.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={dok.lampiran_dibersihkan_alasan}
@@ -492,6 +494,7 @@ function ReportDocumentList({
                   Dokumen #{idx + 1}
                 </p>
                 <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950 transition-colors group-hover:text-brand-text">{dok.judul}</h2>
+                <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 <ReportStatusBadge status={dok.status} />

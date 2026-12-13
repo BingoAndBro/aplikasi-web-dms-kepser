@@ -1,9 +1,13 @@
+import type { DokumenJalur } from '#/lib/constants/document-status'
+
 export type LaporanKinerjaRow = {
   id: string
   judul: string
   status: 'COMPLETED' | 'TERSIMPAN'
   /** T-5/D-26: dokumen alur biasa vs dokumen manual KSBU (Penambahan Dokumen). */
   sumber: 'WORKFLOW' | 'MANUAL'
+  /** `KETUA_TIM` untuk dokumen tambahan Ketua Tim; `null` untuk dokumen manual. */
+  jalur: DokumenJalur | null
   fungsi_nama: string | null
   kegiatan_nama: string | null
   komponen_id: string | null

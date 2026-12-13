@@ -14,6 +14,7 @@ import {
 } from '#/db/schema/master'
 import { getLocalServerSession } from '#/lib/auth/local-server-auth'
 import { parseLampiranUrls } from '#/lib/dokumen'
+import { namaLeafDokumen } from '#/lib/dokumen/nama-leaf'
 import {
   LAPORAN_KEGIATAN_SCOPE_STATUSES,
   parseLaporanKegiatanScope,
@@ -100,6 +101,7 @@ export const Route = createFileRoute('/api/laporan/kegiatan')({
               fungsi_id: dokumenTransaksi.fungsiId,
               kegiatan_jenis_id: dokumenTransaksi.kegiatanJenisId,
               is_ketua_tim: dokumenTransaksi.isKetuaTim,
+              jalur: dokumenTransaksi.jalur,
               status: dokumenTransaksi.status,
               current_step: dokumenTransaksi.currentStep,
               revision_target: dokumenTransaksi.revisionTarget,
@@ -167,6 +169,7 @@ export const Route = createFileRoute('/api/laporan/kegiatan')({
               fungsi_id: row.fungsi_id,
               kegiatan_jenis_id: row.kegiatan_jenis_id,
               is_ketua_tim: row.is_ketua_tim,
+              jalur: row.jalur,
               status: row.status,
               current_step: row.current_step,
               revision_target: row.revision_target,
@@ -193,14 +196,7 @@ export const Route = createFileRoute('/api/laporan/kegiatan')({
               jenis_permintaan_nama: row.jenis_permintaan_nama ?? undefined,
               kategori_permintaan_nama: row.kategori_permintaan_nama ?? undefined,
               detail_permintaan_nama: row.detail_permintaan_nama ?? undefined,
-              leaf_node_nama: row.is_non_material
-                ? (row.nama_dokumen ?? '')
-                : (row.detail_permintaan_nama
-                  ?? row.kategori_permintaan_nama
-                  ?? row.jenis_permintaan_nama
-                  ?? row.komponen_nama
-                  ?? row.kegiatan_nama
-                  ?? ''),
+              leaf_node_nama: namaLeafDokumen(row) ?? '',
               pengaju_id: row.created_by,
               pengaju_nama: displayUserName({
                 displayName: row.pengaju_display_name,

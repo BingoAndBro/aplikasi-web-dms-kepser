@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { StatusBadge } from '#/components/ui/StatusBadge'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
 import { AttachmentViewer, type ViewerApiType } from '#/components/dokumen/AttachmentViewer'
 import type { DokumenRow } from '#/lib/dokumen-helpers'
@@ -120,7 +121,12 @@ export function DokumenDetailDialog({
                 />
                 <ModalMetadataField label="Fungsi" value={dokumen.fungsi_nama ?? '-'} />
                 <ModalMetadataField label="Kegiatan" value={dokumen.kegiatan_nama ?? '-'} />
-                <ModalMetadataField label="Status" value={<StatusBadge status={dokumen.status} />} />
+                <ModalMetadataField label="Status" value={(
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={dokumen.status} />
+                    <LabelKetuaTim jalur={dokumen.jalur} />
+                  </span>
+                )} />
                 <ModalMetadataField label="Tanggal Dokumen" value={dokumen.tanggal ? formatDate(dokumen.tanggal) : '-'} />
                 <ModalMetadataField label="Pengaju / Pembuat" value={getPengajuLabel(dokumen)} />
                 {!dokumen.is_non_material && dokumen.nominal_realisasi !== null && (

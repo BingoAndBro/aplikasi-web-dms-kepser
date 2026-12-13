@@ -101,6 +101,18 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: 'Buka menu "Revisi Dokumen", periksa catatan revisi dari PPK/PPSPM pada dokumen terkait, perbaiki berkas atau data yang diminta, lalu kirim ulang dokumen tersebut.',
   },
   {
+    id: 'pegawai-batalkan',
+    category: 'PEGAWAI',
+    question: 'Saya salah mengajukan dokumen, apakah bisa dibatalkan?',
+    answer: 'Bisa, setelah dokumen dikembalikan kepada Anda. Buka dokumennya di menu "Revisi Dokumen", pilih "Batalkan Dokumen", lalu isi alasannya. Pembatalan bersifat final; dokumen tetap terlihat di "Dokumen Diajukan" dengan status Dibatalkan. Selama dokumen masih di PPK atau PPSPM, pembatalan belum tersedia.',
+  },
+  {
+    id: 'pegawai-penambahan-ketua-tim',
+    category: 'PEGAWAI',
+    question: 'Saya Ketua Tim, bagaimana menambahkan dokumen tanpa alur persetujuan?',
+    answer: 'Buka menu "Penambahan Dokumen", isi data dan nominalnya, lalu unggah 1 sampai 5 lampiran. Dokumen langsung berstatus Selesai dan nominalnya masuk realisasi. Jika ada yang keliru, PPK, PPSPM, atau Kepala Sub Bagian Umum dapat mengembalikannya ke menu "Revisi Dokumen". Setelah dikirim ulang, dokumen langsung Selesai lagi.',
+  },
+  {
     id: 'pegawai-laporan',
     category: 'PEGAWAI',
     question: 'Di mana saya bisa melihat rekap dokumen dan realisasi saya?',
@@ -125,6 +137,12 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: 'Gunakan menu "Nominal Realisasi" untuk memantau akumulasi nilai dokumen yang telah divalidasi dan disetujui.',
   },
   {
+    id: 'ppk-dokumen-ketua-tim',
+    category: 'PPK',
+    question: 'Apa isi menu "Dokumen dari Ketua Tim"?',
+    answer: 'Dokumen yang ditambahkan Ketua Tim tanpa alur persetujuan, jadi tidak perlu divalidasi. Jika ada yang tidak sesuai, buka dokumennya dan pilih "Kembalikan Dokumen" beserta alasannya. Nominalnya keluar dari realisasi sampai dokumen dikirim ulang. Dokumen yang sudah diklasifikasikan tidak bisa dikembalikan.',
+  },
+  {
     id: 'ppspm-persetujuan',
     category: 'PPSPM',
     question: 'Bagaimana proses persetujuan akhir dokumen?',
@@ -137,10 +155,16 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: 'Dokumen yang telah disetujui akan tercatat pada menu "Dokumen Selesai" dan siap masuk ke tahap pemberkasan oleh Kepala Sub Bagian Umum.',
   },
   {
+    id: 'ppspm-dokumen-ketua-tim',
+    category: 'PPSPM',
+    question: 'Apa isi menu "Dokumen dari Ketua Tim"?',
+    answer: 'Dokumen yang ditambahkan Ketua Tim tanpa alur persetujuan, jadi tidak perlu disetujui. Jika ada yang tidak sesuai, buka dokumennya dan pilih "Kembalikan Dokumen" beserta alasannya. Nominalnya keluar dari realisasi sampai dokumen dikirim ulang. Dokumen yang sudah diklasifikasikan tidak bisa dikembalikan.',
+  },
+  {
     id: 'kasubag-klasifikasi',
     category: 'KEPALA_SUB_BAGIAN_UMUM',
     question: 'Bagaimana cara mengklasifikasikan dokumen yang sudah selesai?',
-    answer: 'Buka menu "Pengklasifikasian Dokumen" untuk menetapkan Cara Pembayaran pada dokumen yang telah disetujui PPSPM, mengacu pada struktur di "Master Klasifikasi Dokumen".',
+    answer: 'Buka menu "Pengklasifikasian Dokumen" untuk menetapkan Cara Pembayaran pada dokumen yang telah disetujui PPSPM atau ditambahkan Ketua Tim, mengacu pada struktur di "Master Klasifikasi Dokumen". Dokumen berlabel "Ditambahkan Ketua Tim" yang keliru dapat dikembalikan sebelum diklasifikasikan.',
   },
   {
     id: 'kasubag-berkas',

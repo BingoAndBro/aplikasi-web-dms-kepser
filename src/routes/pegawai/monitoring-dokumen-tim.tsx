@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { DokumenDetailDialog } from '#/components/dokumen/DokumenDetailDialog'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import {
   ACTION_BUTTON_ICON_CLASS,
@@ -585,6 +586,7 @@ function MonitoringDocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <PosisiBadge dok={dok} />
+                    <LabelKetuaTim jalur={dok.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={dok.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={dok.lampiran_dibersihkan_alasan}
@@ -632,7 +634,10 @@ function MonitoringDocumentTable({
             aria-label={`Detail Dokumen ${dok.judul}`}
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="line-clamp-2 min-w-0 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
+              <div className="min-w-0">
+                <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{dok.judul}</h2>
+                <LabelKetuaTim jalur={dok.jalur} className="mt-2" />
+              </div>
               <PosisiBadge dok={dok} />
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-600">

@@ -60,6 +60,9 @@ Aturan:
 - **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan Ketua Tim tanpa persetujuan,
   langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
+  Nominalnya masuk realisasi seperti dokumen lain; Nominal Realisasi, Laporan Kinerja, dan Laporan Kegiatan menyebut porsinya
+  (`src/lib/laporan/porsi-ketua-tim.ts`). Nama filenya memakai nama dokumen karena jenis permintaannya kosong
+  (`src/lib/dokumen/nama-leaf.ts`, satu aturan untuk unduhan, ZIP, dan Drive).
   Penambahannya lewat `POST /api/pegawai/penambahan-dokumen` (`src/lib/dokumen/penambahan-ketua-tim.ts`); penugasan diperiksa
   ulang di dalam transaksi, dan file kembali ke area tertunda bila penyimpanan gagal.
   Pengembaliannya lewat `POST /api/{ppk,ppspm,kasubag}/dokumen/$id/kembalikan-ketua-tim` (satu layanan,
@@ -228,6 +231,8 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 
 - Mulai dari tes terkecil yang relevan; sebutkan bila tes tidak dijalankan.
 - FSM: `pnpm test tests/fsm.test.ts`. Unit: `pnpm test`. Integrasi (butuh DB): `pnpm test:integration`. E2E: `npx playwright test`. Tipe: `pnpm typecheck`.
+- E2E alur Ketua Tim: `npx tsx tests/e2e/jalankan-terisolasi.ts`. Skrip ini membuat basis data, folder penyimpanan, dan server
+  (port 3100) sementara lalu menghapusnya lagi; basis data pengembangan tidak disentuh. Spec E2E lain sudah usang (login email).
 - Detail pola tes: skill `webapp-testing` dan `tests/TEST-CLASSIFICATION.md`.
 
 ---
@@ -259,4 +264,4 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
   - `tokens.scope` pada consent granular baru terverifikasi dari sumber/dokumentasi, belum dengan login nyata
     (checklist uji terima manual).
   - Mengganti `DMS_DRIVE_TOKEN_KEY` membuat semua akun perlu dihubungkan ulang.
-- Saran pengembangan dari skripsi: penambahan dokumen tanpa alur persetujuan oleh Ketua Tim (F-1), integrasi BackOffice BPS dan SINERGI, pengaitan dokumen dengan indikator kinerja dan rencana tindak lanjut, peluncur (batch/shortcut) untuk menyalakan DB dan aplikasi.
+- Saran pengembangan dari skripsi: integrasi BackOffice BPS dan SINERGI, pengaitan dokumen dengan indikator kinerja dan rencana tindak lanjut, peluncur (batch/shortcut) untuk menyalakan DB dan aplikasi.

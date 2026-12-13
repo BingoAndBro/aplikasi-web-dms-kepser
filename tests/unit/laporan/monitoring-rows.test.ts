@@ -15,6 +15,7 @@ function row(overrides: Partial<LaporanKinerjaRow> = {}): LaporanKinerjaRow {
     judul: 'Dokumen',
     status: 'COMPLETED',
     sumber: 'WORKFLOW',
+    jalur: 'PENGAJUAN',
     fungsi_nama: 'Fungsi A',
     kegiatan_nama: 'Kegiatan A',
     komponen_id: 'komponen-1',

@@ -1,24 +1,9 @@
 import type { DokumenRow, LampiranUrl } from './dokumen-helpers'
-import { sanitizeFilename, extractExtension } from './utils/file'
+import { buildDokumenFilename } from './dokumen/storage'
 
+/** Nama file resmi untuk ZIP, tautan laporan, dan Google Drive; sama dengan nama unduhan satuan. */
 export function buildFormalFilename(dok: DokumenRow, lamp: LampiranUrl): string {
-  const kelengkapanNama = lamp.nama || 'Dokumen'
-  const kegiatanNama = dok.kegiatan_nama || 'TanpaKegiatan'
-  const tanggal = dok.tanggal || ''
-
-  let leafNode: string
-  if (dok.is_non_material) {
-    leafNode = (dok as any).nama_dokumen || 'Dokumen'
-  } else {
-    leafNode = (dok as any).detail_permintaan_nama
-      || (dok as any).kategori_permintaan_nama
-      || (dok as any).jenis_permintaan_nama
-      || (dok as any).komponen_nama
-      || kegiatanNama
-  }
-
-  const ext = extractExtension(lamp.url)
-  return `${sanitizeFilename(kelengkapanNama)}_${sanitizeFilename(leafNode)}_${sanitizeFilename(kegiatanNama)}_${tanggal}.${ext}`
+  return buildDokumenFilename(dok, lamp)
 }
 
 /**

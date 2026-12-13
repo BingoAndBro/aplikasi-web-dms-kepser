@@ -104,6 +104,7 @@ function dokumen(id: string, overrides: Record<string, unknown>) {
     fungsiId: FUNGSI,
     kegiatanJenisId: K1,
     isKetuaTim: false,
+    jalur: 'PENGAJUAN',
     status: 'COMPLETED',
     currentStep: null,
     revisionTarget: null,
@@ -292,6 +293,26 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
 
     expect(rows.some((row) => row.sumber === 'MANUAL')).toBe(false)
     expect(rows.map((row) => row.id)).toContain('D5-belum-final')
+  })
+
+  it('menandai dokumen tambahan Ketua Tim lewat jalur, dan tetap menghitungnya', async () => {
+    seed({
+      dokumen: [dokumen('D9-ketua-tim', { jalur: 'KETUA_TIM', namaDokumen: 'Honor Petugas', nominalRealisasi: '800000.00' })],
+    })
+    const rows = await fetchLaporanKegiatan() as Array<KegiatanRow & { jalur?: string; leaf_node_nama?: string }>
+
+    expect(rows.find((row) => row.id === 'D9-ketua-tim')).toMatchObject({
+      jalur: 'KETUA_TIM',
+      leaf_node_nama: 'Honor Petugas',
+      nominal_realisasi: 800000,
+    })
+    expect(rows.find((row) => row.id === 'D1')?.jalur).toBe('PENGAJUAN')
+
+    mocks.getLocalServerSession.mockResolvedValue(session(PPK_USER, ['PPK']))
+    const response = await kinerjaGet({ request: new Request('http://localhost/api/laporan/kinerja') })
+    const nominalRows: Array<{ id: string; jalur: string | null }> = (await response.json()).dokumen
+    expect(nominalRows.find((row) => row.id === 'D9-ketua-tim')?.jalur).toBe('KETUA_TIM')
+    expect(nominalRows.find((row) => row.id === 'M1')?.jalur).toBeNull()
   })
 
   it('(5) total satu kegiatan dalam satu periode sama dengan Nominal Realisasi', async () => {

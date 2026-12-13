@@ -624,6 +624,7 @@ function createRow(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: '22222222-2222-4222-8222-222222222222',
     judul: 'Dokumen final',
+    jalur: 'PENGAJUAN',
     status: 'COMPLETED',
     fungsi_nama: 'Fungsi',
     kegiatan_nama: 'Kegiatan',

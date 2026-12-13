@@ -32,6 +32,7 @@ import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import {
   Table,
@@ -65,6 +66,7 @@ import {
   type SortMode,
 } from '#/lib/laporan/monitoring-rows'
 import { BERKAS_DIMUSNAHKAN_NOMINAL_NOTE } from '#/lib/laporan/kegiatan-scope'
+import { keteranganPorsiKetuaTim } from '#/lib/laporan/porsi-ketua-tim'
 import { LAPORAN_STATUS_FILTER_OPTIONS, laporanStatusLabel } from '#/lib/laporan/status-laporan'
 import { TAUTAN_SUMBER } from '#/lib/laporan/tautan-shared'
 
@@ -245,6 +247,7 @@ export function MonitoringRealisasiView({
   const satkerSummary = useMemo(
     () => ({
       totalRealisasi: totalNominal(dokumen),
+      porsiKetuaTim: keteranganPorsiKetuaTim(dokumen),
       dokumenCount: dokumen.length,
       fungsiCount: fungsiRows.length,
       pegawaiCount: pegawaiRows.length,
@@ -479,6 +482,7 @@ export function MonitoringRealisasiView({
                 )}
                 <SatkerSummaryBand
                   totalRealisasi={satkerSummary.totalRealisasi}
+                  porsiKetuaTim={satkerSummary.porsiKetuaTim}
                   dokumenCount={satkerSummary.dokumenCount}
                   primaryCountLabel={activeGroupBy === 'pegawai' ? 'Pegawai' : 'Fungsi'}
                   primaryCountValue={activeGroupBy === 'pegawai' ? satkerSummary.pegawaiCount : satkerSummary.fungsiCount}
@@ -687,12 +691,14 @@ function GroupByToggle({
 
 function SatkerSummaryBand({
   totalRealisasi,
+  porsiKetuaTim,
   dokumenCount,
   primaryCountLabel,
   primaryCountValue,
   periode,
 }: {
   totalRealisasi: number
+  porsiKetuaTim: string | null
   dokumenCount: number
   primaryCountLabel: 'Fungsi' | 'Pegawai'
   primaryCountValue: number
@@ -711,6 +717,9 @@ function SatkerSummaryBand({
           <span className="font-mono text-[19px] font-extrabold leading-tight tracking-tight text-money-value sm:text-[21px]">
             {formatCurrency(totalRealisasi)}
           </span>
+          {porsiKetuaTim && (
+            <span className="text-[11px] font-semibold text-money-text">{porsiKetuaTim}</span>
+          )}
         </div>
       </div>
       <span className="hidden h-9 w-px shrink-0 bg-money-border/70 sm:block" />
@@ -936,7 +945,7 @@ function PegawaiDetailCards({ pegawai }: { pegawai: PegawaiRow }) {
       <SummaryCard
         label="Total Nominal Realisasi"
         value={formatCurrency(pegawai.totalNominal)}
-        detail="Akumulasi Seluruh Dokumen"
+        detail={detailTotalNominal(pegawai.dokumen)}
         icon={<Banknote size={16} />}
         tone="money"
       />
@@ -1111,7 +1120,7 @@ function FungsiDetailCards({ fungsi }: { fungsi: FungsiRow }) {
       <SummaryCard
         label="Total Nominal Realisasi"
         value={formatCurrency(fungsi.totalNominal)}
-        detail="Akumulasi Seluruh Dokumen"
+        detail={detailTotalNominal(fungsi.dokumen)}
         icon={<Banknote size={16} />}
         tone="money"
       />
@@ -1508,7 +1517,7 @@ function KegiatanDetailCards({ kegiatan }: { kegiatan: KegiatanRow }) {
       <SummaryCard
         label="Total Nominal Realisasi"
         value={formatCurrency(kegiatan.totalNominal)}
-        detail="Akumulasi Seluruh Dokumen"
+        detail={detailTotalNominal(kegiatan.dokumen)}
         icon={<Banknote size={16} />}
         tone="money"
       />
@@ -1559,7 +1568,7 @@ function DocumentGroupCards({
       <SummaryCard
         label="Total Nominal Realisasi"
         value={formatCurrency(totalNominal)}
-        detail="Akumulasi Seluruh Dokumen"
+        detail={detailTotalNominal(dokumen)}
         icon={<Banknote size={16} />}
         tone="money"
       />
@@ -1675,6 +1684,7 @@ function DocumentTable({
                 <TableCell className="px-6 py-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ReportStatusBadge status={row.status} />
+                    <LabelKetuaTim jalur={row.jalur} />
                     <LampiranDibersihkanBadge
                       lampiranDibersihkanAt={row.lampiran_dibersihkan_at}
                       lampiranDibersihkanAlasan={row.lampiran_dibersihkan_alasan}
@@ -1716,6 +1726,7 @@ function DocumentTable({
               <div className="min-w-0">
                 <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">Dokumen #{idx + 1}</p>
                 <h2 className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-950">{row.judul}</h2>
+                <LabelKetuaTim jalur={row.jalur} className="mt-2" />
               </div>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                 <ReportStatusBadge status={row.status} />
@@ -1967,6 +1978,10 @@ function formatDate(value: string) {
     month: 'short',
     year: 'numeric',
   })
+}
+
+function detailTotalNominal(rows: LaporanKinerjaRow[]) {
+  return ['Akumulasi Seluruh Dokumen', keteranganPorsiKetuaTim(rows)].filter(Boolean).join(' · ')
 }
 
 function formatNullableCurrency(value: number | null) {

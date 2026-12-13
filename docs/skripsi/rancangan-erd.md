@@ -861,3 +861,26 @@ erDiagram
 | `laporan_tautan_drive_file` | UNIQUE (`tautan_id`, `kunci_lampiran`) (`laporan_tautan_drive_file_kunci_unique`); CHECK `sumber` ∈ {DOKUMEN, MANUAL_ARSIP}; CHECK `status` ∈ {MENUNGGU, TERUNGGAH, MENGHAPUS, DIHAPUS, DILEWATI}; CHECK `keterangan_hapus` NULL atau ∈ {DICABUT, DIMUSNAHKAN, DIBERSIHKAN, DIHAPUS_PEMILIK}; CHECK kolom referensi sesuai `sumber` | Satu baris per lampiran per tautan (idempoten saat sinkron diulang) |
 | `drive_job` | CHECK `jenis` ∈ {SINKRON_TAUTAN, HAPUS_TAUTAN, HAPUS_FILE}; CHECK `status` ∈ {MENUNGGU, PROSES, SELESAI, GAGAL, DIBATALKAN}; CHECK `galat_kategori` NULL atau ∈ {SEMENTARA, TOKEN_TIDAK_VALID, KUOTA_PENUH, TIDAK_DITEMUKAN, PERMANEN, AKUN_DIPUTUS}; UNIQUE parsial (`tautan_id`, `jenis`) WHERE `status = 'MENUNGGU'` (`drive_job_satu_menunggu`) | Paling banyak satu job menunggu per (tautan, jenis); enqueue kedua memajukan jadwal |
 | `audit_log` | CHECK `entity_type` ∈ {DOKUMEN, GOOGLE_DRIVE_AKUN, LAPORAN_TAUTAN}; CHECK `aksi` (sembilan nilai, lihat §10.1) | Menggantikan baris `audit_log` di §6 untuk skema terkini |
+
+## 11. Tambahan 12 Des 2026 — Penambahan Dokumen Ketua Tim dan Batalkan Dokumen (pengembangan pasca-skripsi)
+
+Bagian 0–9 tetap untuk naskah skripsi. Migrasi `0025` (ditulis tangan) tidak menambah tabel maupun relasi; jumlah tabel
+tetap 26. Sumber kebenaran: `src/db/schema/dokumen/dokumen-transaksi.ts` dan `drizzle/0025_dokumen_jalur_ketua_tim.sql`.
+
+### 11.1 Kolom dan nilai
+
+| Tabel | Kolom | Perubahan |
+|---|---|---|
+| `dokumen_transaksi` | `jalur` text NOT NULL default `PENGAJUAN` | Kolom baru. `PENGAJUAN`: alur PPK → PPSPM. `KETUA_TIM`: ditambahkan Ketua Tim, langsung `COMPLETED`. Berbeda dari `is_ketua_tim`, yang hanya menandai peran pengaju |
+| `dokumen_transaksi` | `status` (tanpa CHECK) | Nilai kanonik bertambah `DIBATALKAN` (final; dibatalkan pembuatnya saat dokumen dikembalikan kepadanya) |
+| `dokumen_transaksi` | `nama_dokumen`, `keterangan_detail` | Kini juga terisi pada dokumen material jalur `KETUA_TIM`; ketiga kolom `*_permintaan_id`-nya kosong |
+| `log_aktivitas` | `aksi` (tanpa CHECK) | Nilai bertambah untuk penambahan, pengembalian (per peran), kirim ulang, dan pembatalan; daftarnya di `src/lib/constants/document-status.ts` dan `aksi-labels.ts` |
+
+### 11.2 Constraint dan indeks
+
+| Entitas | Nama di basis data | Aturan bisnis yang dijaga |
+|---|---|---|
+| `dokumen_transaksi` | CHECK `dokumen_transaksi_jalur_check` | `jalur` ∈ {PENGAJUAN, KETUA_TIM} |
+| `dokumen_transaksi` | CHECK `dokumen_transaksi_jalur_ketua_tim_material_check` | Jalur `KETUA_TIM` selalu material (`is_non_material` FALSE) dan berkomponen |
+| `dokumen_transaksi` | INDEX `idx_dokumen_transaksi_jalur_status` (`jalur`, `status`) | Daftar "Dokumen dari Ketua Tim" |
+| `laporan_tautan_drive_file` | CHECK `laporan_tautan_drive_file_keterangan_hapus_check` | Menggantikan §10.3: nilai bertambah `DIKEMBALIKAN` |

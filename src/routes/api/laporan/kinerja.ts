@@ -17,7 +17,7 @@ import {
   hasLocalRole,
 } from '#/lib/auth/local-server-auth'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
-import { DOC_STATUS } from '#/lib/constants/document-status'
+import { DOC_STATUS, DOKUMEN_JALUR_VALUES, type DokumenJalur } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
 import {
   isManualArsipDestroyed,
@@ -57,6 +57,8 @@ const laporanKinerjaRowSchema = z.object({
   judul: z.string(),
   status: z.enum(ALL_LAPORAN_KINERJA_STATUSES),
   sumber: z.enum(LAPORAN_KINERJA_SUMBER),
+  /** Asal dokumen alur (pengajuan pegawai atau tambahan Ketua Tim); `null` untuk dokumen manual. */
+  jalur: z.enum(DOKUMEN_JALUR_VALUES).nullable(),
   fungsi_nama: z.string().nullable(),
   kegiatan_nama: z.string().nullable(),
   komponen_id: z.string().nullable(),
@@ -214,6 +216,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
               id: dokumenTransaksi.id,
               judul: dokumenTransaksi.judul,
               status: dokumenTransaksi.status,
+              jalur: dokumenTransaksi.jalur,
               fungsi_nama: masterFungsi.nama,
               kegiatan_nama: masterKegiatan.nama,
               komponen_id: dokumenTransaksi.komponenId,
@@ -273,6 +276,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             judul: string
             status: 'COMPLETED' | 'TERSIMPAN'
             sumber: 'WORKFLOW' | 'MANUAL'
+            jalur: DokumenJalur | null
             fungsi_nama: string | null
             kegiatan_nama: string | null
             komponen_id: string | null
@@ -295,6 +299,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             judul: row.judul,
             status: row.status as 'COMPLETED' | 'TERSIMPAN',
             sumber: 'WORKFLOW',
+            jalur: row.jalur as DokumenJalur,
             fungsi_nama: row.fungsi_nama,
             kegiatan_nama: row.kegiatan_nama,
             komponen_id: row.komponen_id,
@@ -321,6 +326,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             judul: row.judul,
             status: DOC_STATUS.COMPLETED,
             sumber: 'MANUAL',
+            jalur: null,
             fungsi_nama: row.fungsi_nama,
             kegiatan_nama: row.kegiatan_nama,
             komponen_id: row.komponen_id,

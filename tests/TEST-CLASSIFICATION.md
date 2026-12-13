@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **154 file** unit (di luar `tests/integration/`, per 12 Des 2026). Tabel di bawah mencatat 141 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **156 file** unit (di luar `tests/integration/`, per 13 Des 2026). Tabel di bawah mencatat 143 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -114,6 +114,7 @@ Catatan umum:
 | tests/unit/dokumen/local-submit-write-bridge.test.ts | Unit test | White-box | Menguji fondasi helper write-bridge submit dokumen lokal. |
 | tests/unit/dokumen/aksi-labels.test.ts | Unit test | White-box | Menguji label dan peran pelaku untuk aksi dokumen Ketua Tim dan pembatalan di log aktivitas. |
 | tests/unit/dokumen/batalkan-route.test.ts | Unit test | White-box | Menguji rute batalkan dokumen: 401/403/404/400/409, validasi alasan, update bersyarat, dan log. |
+| tests/unit/dokumen/nama-file-ketua-tim.test.ts | Unit test | White-box | Menguji nama file dokumen Ketua Tim memakai nama dokumen, sama di unduhan, ZIP, dan berkas arsip, serta nama file dokumen pengajuan dan non-material yang tidak berubah. |
 | tests/unit/dokumen/penambahan-ketua-tim-route.test.ts | Unit test | White-box | Menguji rute penambahan dokumen Ketua Tim: 401/403 tiap peran, beda origin, validasi isian dan batas lampiran, pemetaan galat layanan, serta menunya. |
 | tests/unit/dokumen/kembalikan-ketua-tim-route.test.ts | Unit test | White-box | Menguji tiga rute pengembalian dan dua rute daftar dokumen Ketua Tim: 401/403 tiap peran, beda origin, validasi catatan, konflik 409, dan pemicu runner Drive. |
 | tests/unit/dokumen/kirim-ulang-ketua-tim-route.test.ts | Unit test | White-box | Menguji kirim ulang dokumen Ketua Tim: 401/403 tiap peran dan bukan pembuat, beda origin, validasi isian, kegiatan yang terkunci, konflik 409, dan label pengembali. |
@@ -156,6 +157,7 @@ Catatan umum:
 | tests/unit/laporan/kinerja-visual-parity-source.test.ts | Unit test (static source guard) | White-box | Memverifikasi paritas visual halaman Laporan Kinerja via source guard. |
 | tests/unit/laporan/manual-arsip-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route read-only detail & lampiran dokumen manual KSBU untuk Laporan Kinerja/Monitoring Nominal (matriks peran, id tidak valid, dokumen dimusnahkan). |
 | tests/unit/laporan/monitoring-rows.test.ts | Unit test | White-box | Menguji pembangunan baris data monitoring (komponen/kegiatan/fungsi) dan total nominal. |
+| tests/unit/laporan/porsi-ketua-tim.test.ts | Unit test + static source guard (gabungan) | White-box | Menguji porsi nominal dokumen Ketua Tim dan keterangannya, serta label "Ditambahkan Ketua Tim" di empat halaman laporan. |
 | tests/unit/laporan/tautan-route.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji rute `POST/GET /api/laporan/tautan`, cabut, dan detail tautan: 403 beda origin, 401, 400 Zod, akses bawaan LOGIN, DRIVE 201 tanpa path + `drive_status` + pemicu runner, 409 ketersediaan Drive dengan `kode`, riwayat memuat ringkasan Drive hanya untuk baris DRIVE + memicu runner, cabut memicu runner hanya bila `revoked`, 500 tanpa membocorkan galat/token. |
 | tests/unit/laporan/tautan-service.test.ts | Unit test (repository di-mock) | White-box | Menguji layanan Tautan Laporan: penyaringan snapshot per sumber, batas 500, token, detail, file, ZIP anonim, tautan per lampiran, dan akses DRIVE (409 per alasan, 413 sebelum Drive, rencana file dari helper ZIP, `toTautanListItem` field Drive tanpa ID Drive/token, `drive_tertunda_akun`, pembuka DMS + `/lampiran` 404 identik). |
 | tests/unit/laporan/tautan-drive-route.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji `POST /api/laporan/tautan/$id/coba-lagi` (403 beda origin, 401, 404 id bukan uuid / bukan pembuat untuk semua peran, 409 bukan GAGAL, 200 + pemicu runner, 500 tanpa bocor) dan semua pembuka DMS (`/api/tautan/<token>`, preview/download dokumen & manual, export-zip, `/lampiran/...`) yang menjawab 404 identik untuk tautan DRIVE di setiap status, dengan/tanpa sesi. |
@@ -275,3 +277,12 @@ Dijalankan terpisah dengan `vitest.integration.config.ts` (tidak termasuk `pnpm 
 | tests/integration/google-drive-tautan.test.ts | Integration test (PostgreSQL asli + FakeDrive) | White-box | Menguji `insertTautanDrive` (tautan + baris file + job SINKRON_TAUTAN dalam satu transaksi; galat baris file tidak menyisakan tautan/job), `loadDriveRingkasanByTautanIds` + `toTautanListItem` (progres, galat, tanpa ID Drive), penanda `drive_tertunda_akun` untuk job yang dijeda TOKEN_TIDAK_VALID (drive_status tetap MENGUNGGAH), dan `cobaLagiTautanDrive` (reset job GAGAL, BUKAN_GAGAL, bukan pembuat/dicabut/bukan DRIVE, job kembar MENUNGGU, enqueue baru) sampai runner menandai SIAP. |
 | tests/integration/google-drive-penghapusan.test.ts | Integration test (PostgreSQL asli + FakeDrive) | White-box | Menguji empat pemicu penghapusan salinan Drive: cabut (satu transaksi revoked_at + MENGHAPUS + job dibatalkan + HAPUS_TAUTAN; LOGIN tanpa job; rollback; ujung ke ujung folder benar-benar terhapus di FakeDrive + audit; akun DIPUTUS -> daftar hapus manual), pemusnahan berkas (TERUNGGAH/MENUNGGU -> MENGHAPUS/DILEWATI, tautan dicabut tidak disentuh, runner + DAFTAR_ISI, rollback, update bersyarat gagal tanpa job, usul/batal tanpa job), Pembersihan Dokumen, hapus permanen (baris file tetap ada setelah dokumen terhapus), dan D13. |
 | tests/integration/google-drive-sinkron.test.ts | Integration test (PostgreSQL asli + FakeDrive) | White-box | Menguji runner + handler SINKRON_TAUTAN dengan repository DB dan antrean asli: SIAP + audit actor null + job SELESAI dalam satu transaksi, KUOTA_PENUH -> GAGAL, job kembar (SEMENTARA/TOKEN_TIDAK_VALID) DIBATALKAN tetapi tautan tidak GAGAL, serta update bersyarat repository (tautan dicabut, baris bukan MENUNGGU, unggahan terbang + HAPUS_FILE, data daftar isi). |
+
+## E2E alur Ketua Tim (`npx tsx tests/e2e/jalankan-terisolasi.ts`)
+
+Skrip itu membuat basis data, folder penyimpanan, dan server (port 3100) sementara, menjalankan spec, lalu menghapus semuanya.
+Tanpa skrip itu, spec ini dilewati supaya tidak menulis ke basis data pengembangan.
+
+| File | Jenis Test | White/Black-box | Deskripsi Singkat |
+|---|---|---|---|
+| tests/e2e/ketua-tim-flow.spec.ts | E2E (Playwright) | Black-box | Ketua Tim menambah → PPK mengembalikan → diperbaiki dan dikirim ulang → Kasubag mengklasifikasikan (lalu tidak bisa dikembalikan), dan pegawai membatalkan dokumen yang ditolak PPK. Memeriksa label, porsi nominal, nama file unduhan, dan status di basis data. |
