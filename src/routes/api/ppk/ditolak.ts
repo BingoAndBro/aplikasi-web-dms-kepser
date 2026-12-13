@@ -4,6 +4,7 @@ import { db } from '#/db/client'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 
 // ---------------------------------------------------------------------------
 // GET /api/ppk/ditolak - list dokumen NEED_REVISION where revision_target='USER'
@@ -38,6 +39,8 @@ export const Route = createFileRoute('/api/ppk/ditolak')({
             .where(and(
               eq(dokumenTransaksi.status, 'NEED_REVISION'),
               eq(dokumenTransaksi.revisionTarget, 'USER'),
+              // Dokumen dari Ketua Tim yang dikembalikan punya daftar sendiri.
+              eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
             ))
             .orderBy(desc(dokumenTransaksi.updatedAt))
 

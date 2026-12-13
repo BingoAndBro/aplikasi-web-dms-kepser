@@ -8,9 +8,12 @@ import {
   masterJenisPermintaan,
   masterKategoriPermintaan,
   masterKegiatan,
+  masterKomponen,
 } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { parseLampiranUrls } from '#/lib/dokumen'
+import { ambilDetailKetuaTim } from '#/lib/dokumen/daftar-ketua-tim'
 import { bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 
 function isUuid(value: string): boolean {
@@ -63,6 +66,11 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
               lampiran_dibersihkan_at: dokumenTransaksi.lampiranDibersihkanAt,
               lampiran_dibersihkan_alasan: dokumenTransaksi.lampiranDibersihkanAlasan,
               nominal_realisasi: dokumenTransaksi.nominalRealisasi,
+              is_non_material: dokumenTransaksi.isNonMaterial,
+              nama_dokumen: dokumenTransaksi.namaDokumen,
+              keterangan_detail: dokumenTransaksi.keteranganDetail,
+              komponen_id: dokumenTransaksi.komponenId,
+              komponen_nama: masterKomponen.nama,
               jenis_permintaan_id: dokumenTransaksi.jenisPermintaanId,
               kategori_permintaan_id: dokumenTransaksi.kategoriPermintaanId,
               detail_permintaan_id: dokumenTransaksi.detailPermintaanId,
@@ -73,6 +81,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
             .from(dokumenTransaksi)
             .leftJoin(masterFungsi, eq(dokumenTransaksi.fungsiId, masterFungsi.id))
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
+            .leftJoin(masterKomponen, eq(dokumenTransaksi.komponenId, masterKomponen.id))
             .leftJoin(masterJenisPermintaan, eq(dokumenTransaksi.jenisPermintaanId, masterJenisPermintaan.id))
             .leftJoin(masterKategoriPermintaan, eq(dokumenTransaksi.kategoriPermintaanId, masterKategoriPermintaan.id))
             .leftJoin(masterDetailPermintaan, eq(dokumenTransaksi.detailPermintaanId, masterDetailPermintaan.id))
@@ -135,12 +144,18 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id')({
               lampiran_dibersihkan_alasan: dok.lampiran_dibersihkan_alasan,
               revision_notes: dok.revision_notes,
               nominal_realisasi: normalizeNumericValue(dok.nominal_realisasi),
+              is_non_material: dok.is_non_material,
+              nama_dokumen: dok.nama_dokumen,
+              keterangan_detail: dok.keterangan_detail,
+              komponen_id: dok.komponen_id,
+              komponen_nama: dok.komponen_nama ?? undefined,
               jenis_permintaan_id: dok.jenis_permintaan_id,
               kategori_permintaan_id: dok.kategori_permintaan_id,
               detail_permintaan_id: dok.detail_permintaan_id,
               jenis_permintaan_nama: dok.jenis_permintaan_nama ?? undefined,
               kategori_permintaan_nama: dok.kategori_permintaan_nama ?? undefined,
               detail_permintaan_nama: dok.detail_permintaan_nama ?? undefined,
+              ...(dok.jalur === DOKUMEN_JALUR.KETUA_TIM ? await ambilDetailKetuaTim(dok.id) : {}),
             },
             ppkValidation: ppkValidation
               ? { user_id: ppkValidation.user_id, timestamp: ppkValidation.timestamp }

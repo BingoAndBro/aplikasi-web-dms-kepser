@@ -6,6 +6,8 @@ import { ConfirmDialog } from '#/components/ui/ConfirmDialog'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { StatusBadge } from '#/components/ui/StatusBadge'
+import { KembalikanKetuaTimButton } from '#/components/dokumen/KembalikanKetuaTimButton'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import { useAppToast } from '#/components/ui/AppToast'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
@@ -22,7 +24,10 @@ import {
   Loader2,
   X,
 } from 'lucide-react'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
+import { labelPengembali } from '#/lib/dokumen/pengembalian'
+import { deskripsiStatusKetuaTim, LANGKAH_KETUA_TIM, type DetailKetuaTimInfo } from '#/lib/dokumen/tampilan-ketua-tim'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
@@ -32,7 +37,7 @@ export const Route = createFileRoute('/ppk/dokumen/$id/')({
   component: PpkDokumenDetailIndexPage,
 })
 
-type DokumenDetail = {
+type DokumenDetail = DetailKetuaTimInfo & {
   id: string
   judul: string
   fungsi_id: string
@@ -273,7 +278,10 @@ function PpkDokumenDetailIndexPage() {
   }
 
   const isNonMaterial = isDokumenNonMaterial(dokumen)
-  const workflowSteps = isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS
+  const dariKetuaTim = dokumen.jalur === DOKUMEN_JALUR.KETUA_TIM
+  const workflowSteps = dariKetuaTim
+    ? LANGKAH_KETUA_TIM
+    : isNonMaterial ? WORKFLOW_STEPS_NON_MATERIAL : WORKFLOW_STEPS
   const workflowIdx = isNonMaterial
     ? getWorkflowIndexNonMaterial(dokumen.status)
     : getWorkflowIndex(dokumen.status)
@@ -326,7 +334,8 @@ function PpkDokumenDetailIndexPage() {
               <FileText size={13} className="text-zinc-500" />
               <span className="font-medium text-zinc-800">PPK</span>
               <ChevronRight size={12} className="text-zinc-300" />
-              <span>Validasi Dokumen</span>
+              <span>{dariKetuaTim ? 'Dokumen dari Ketua Tim' : 'Validasi Dokumen'}</span>
+              <LabelKetuaTim jalur={dokumen.jalur} />
             </div>
           </div>
           <div className="hidden shrink-0 items-center gap-2 sm:flex">
@@ -380,7 +389,7 @@ function PpkDokumenDetailIndexPage() {
                   </h2>
                   <p className="mt-0.5 max-w-2xl text-[10px] font-medium leading-relaxed text-white/90 sm:text-xs">
                     {activeTab === 'metadata'
-                      ? 'Tinjau alur, status, dan metadata sebelum validasi PPK.'
+                      ? dariKetuaTim ? 'Data utama dan status dokumen.' : 'Tinjau alur, status, dan metadata sebelum validasi PPK.'
                       : activeTab === 'lampiran'
                         ? 'Kelengkapan dokumen dengan aksi pratinjau dan unduh.'
                         : 'Riwayat aktivitas dokumen.'}
@@ -411,11 +420,16 @@ function PpkDokumenDetailIndexPage() {
               workflowIdx={workflowIdx}
               workflowSteps={workflowSteps}
               isNonMaterial={isNonMaterial}
+              dariKetuaTim={dariKetuaTim}
             />
 
             {dokumen.status === 'NEED_REVISION' && dokumen.revision_notes && (
               <RevisionNoteCard
-                title={`Catatan Revisi dari ${dokumen.revision_target === 'USER' ? 'PPK' : 'PPSPM'}`}
+                title={`Catatan Revisi dari ${
+                  dokumen.pengembalian
+                    ? labelPengembali(dokumen.pengembalian)
+                    : dokumen.revision_target === 'USER' ? 'PPK' : 'PPSPM'
+                }`}
                 revisionNotes={dokumen.revision_notes}
               />
             )}
@@ -433,6 +447,21 @@ function PpkDokumenDetailIndexPage() {
                   </Button>
                 </>
               )}
+              {dariKetuaTim && dokumen.status === 'COMPLETED' && (
+                dokumen.sudah_diklasifikasikan ? (
+                  <p className="rounded-xl border border-brand-border bg-bg-surface p-2.5 text-[11px] font-medium leading-relaxed text-zinc-700">
+                    Sudah diklasifikasikan Kepala Sub Bagian Umum, jadi tidak bisa dikembalikan.
+                  </p>
+                ) : (
+                  <KembalikanKetuaTimButton
+                    peran="ppk"
+                    dokumenId={dokumen.id}
+                    judul={dokumen.judul}
+                    onDikembalikan={fetchData}
+                    onKonflik={fetchData}
+                  />
+                )
+              )}
               <Button variant="outline" size="lg" className="h-9 w-full gap-1.5 rounded-xl border-brand-border bg-bg-surface text-xs font-bold" onClick={handleBack}>
                 <ChevronLeft size={13} />
                 Kembali
@@ -446,8 +475,11 @@ function PpkDokumenDetailIndexPage() {
 }
 
 function MetadataDetailCard({ dokumen, isNonMaterial }: { dokumen: DokumenDetail; isNonMaterial: boolean }) {
-  const jenisLabel = isNonMaterial ? 'Nama Dokumen' : 'Jenis Permintaan'
-  const jenisValue = isNonMaterial ? dokumen.nama_dokumen : dokumen.jenis_permintaan_nama
+  const dariKetuaTim = dokumen.jalur === DOKUMEN_JALUR.KETUA_TIM
+  // Dokumen dari Ketua Tim tidak punya jenis, kategori, dan detail permintaan.
+  const tanpaJenis = isNonMaterial || dariKetuaTim
+  const jenisLabel = tanpaJenis ? 'Nama Dokumen' : 'Jenis Permintaan'
+  const jenisValue = tanpaJenis ? dokumen.nama_dokumen : dokumen.jenis_permintaan_nama
 
   const metadataItems = [
     { label: 'Judul Dokumen', value: dokumen.judul },
@@ -467,7 +499,8 @@ function MetadataDetailCard({ dokumen, isNonMaterial }: { dokumen: DokumenDetail
         </span>
       ),
     },
-    ...(!isNonMaterial
+    ...(dariKetuaTim ? [{ label: 'Keterangan', value: dokumen.keterangan_detail ?? '-' }] : []),
+    ...(!tanpaJenis
       ? [
           { label: 'Kategori Permintaan', value: dokumen.kategori_permintaan_nama ?? '-' },
           { label: 'Detail Bidang / Permintaan', value: dokumen.detail_permintaan_nama ?? '-' },
@@ -484,15 +517,15 @@ function MetadataDetailCard({ dokumen, isNonMaterial }: { dokumen: DokumenDetail
       label: 'Tahun / Tanggal',
       value: `${dokumen.tahun}${dokumen.tanggal ? ` - ${formatDate(dokumen.tanggal)}` : ''}`,
     },
-    { label: 'Peran Pengaju', value: dokumen.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
+    { label: dariKetuaTim ? 'Peran Penambah' : 'Peran Pengaju', value: dokumen.is_ketua_tim ? 'Ketua Tim' : 'Anggota' },
     {
-      label: 'Diajukan Oleh',
+      label: dariKetuaTim ? 'Ditambahkan Oleh' : 'Diajukan Oleh',
       value: (
         <span>
-          <span>{getDisplaySubmitter(dokumen.created_by)}</span>
+          <span>{dokumen.ditambahkan_oleh ?? getDisplaySubmitter(dokumen.created_by)}</span>
           {dokumen.created_at && (
             <span className="mt-1 block text-[11px] font-medium text-zinc-500">
-              Disubmit pada {formatDate(dokumen.created_at)}
+              {dariKetuaTim ? 'Ditambahkan' : 'Disubmit'} pada {formatDate(dokumen.created_at)}
             </span>
           )}
         </span>
@@ -560,18 +593,20 @@ function getRevisionStepKey(revisionTarget: string | null): string {
 
 function RoleStatusPanel({
   isNonMaterial,
+  dariKetuaTim,
   status,
   revisionTarget,
   workflowIdx,
   workflowSteps,
 }: {
   isNonMaterial: boolean
+  dariKetuaTim: boolean
   status: string
   revisionTarget: string | null
   workflowIdx: number
   workflowSteps: { key: string; label: string }[]
 }) {
-  const revisionStepKey = getRevisionStepKey(revisionTarget)
+  const revisionStepKey = dariKetuaTim ? 'DRAFT' : getRevisionStepKey(revisionTarget)
   const isRevisionStatus = status === 'NEED_REVISION'
   const revisionStepIdx = workflowSteps.findIndex(step => step.key === revisionStepKey)
   const isTerminalSuccess = status === 'COMPLETED' || status === 'TERSIMPAN'
@@ -594,7 +629,7 @@ function RoleStatusPanel({
 
         <div className="rounded-xl border border-brand-border bg-bg-surface p-2.5 shadow-sm shadow-zinc-950/5">
           <p className="text-[11px] font-medium leading-relaxed text-zinc-700">
-            {getStatusDescription(status, isNonMaterial)}
+            {dariKetuaTim ? deskripsiStatusKetuaTim(status) : getStatusDescription(status, isNonMaterial)}
           </p>
         </div>
 

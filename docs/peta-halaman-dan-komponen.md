@@ -43,6 +43,7 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | PPK | Dokumen Tidak Valid | `/ppk/ditolak` | `routes/ppk/ditolak.tsx` | `PpkPpspmPagePrimitives` | `ppk/11-dokumen-tidak-valid.png` |
 | PPK | Revisi dari PPSPM | `/ppk/revisi` | `routes/ppk/revisi.tsx` | `PpkPpspmPagePrimitives` | `ppk/12-revisi-dari-ppspm.png` |
 | PPK | Nominal Realisasi | `/ppk/monitoring-realisasi` | `routes/ppk/monitoring-realisasi.tsx` | `kinerja/MonitoringRealisasiView` | `ppk/13-…` s.d. `18-…` |
+| PPK | Dokumen dari Ketua Tim | `/ppk/dokumen-ketua-tim` | `routes/ppk/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
 | PPK | Log Aktivitas | `/ppk/activity-log` | `routes/ppk/activity-log.tsx` | `ActivityLogView` (`self`) | `ppk/19-log-aktivitas.png` |
 | PPSPM | Dashboard PPSPM | `/ppspm` | `routes/ppspm/index.tsx` | `RoleDashboardPrimitives` | `ppspm/01-dashboard.png` |
 | PPSPM | Persetujuan Dokumen | `/ppspm/inbox` | `routes/ppspm/inbox.tsx` | `PpkPpspmPagePrimitives` | `ppspm/02-persetujuan-dokumen.png` |
@@ -50,6 +51,7 @@ Ketua Tim tidak punya prefiks route sendiri. Halamannya berada di bawah `/pegawa
 | PPSPM | Dokumen Ditolak | `/ppspm/ditolak` | `routes/ppspm/ditolak.tsx` | `PpkPpspmPagePrimitives` | `ppspm/10-dokumen-ditolak.png` |
 | PPSPM | Dokumen Selesai | `/ppspm/selesai` | `routes/ppspm/selesai.tsx` | `PpkPpspmPagePrimitives` | `ppspm/11-dokumen-selesai.png` |
 | PPSPM | Nominal Realisasi | `/ppspm/monitoring-realisasi` | `routes/ppspm/monitoring-realisasi.tsx` | `MonitoringRealisasiView` | `ppspm/12-…` s.d. `17-…` |
+| PPSPM | Dokumen dari Ketua Tim | `/ppspm/dokumen-ketua-tim` | `routes/ppspm/dokumen-ketua-tim.tsx` | `workflow/DaftarDokumenKetuaTim` (tab Selesai dan Dikembalikan) | tidak dipotret |
 | PPSPM | Log Aktivitas | `/ppspm/activity-log` | `routes/ppspm/activity-log.tsx` | `ActivityLogView` (`self`) | `ppspm/18-log-aktivitas.png` |
 | KSBU | Dashboard Kepala Sub Bagian Umum | `/kasubag` | `routes/kasubag/index.tsx` | `RoleDashboardPrimitives` | `kepala-sub-bagian-umum/01-dashboard.png` |
 | KSBU | Pengklasifikasian Dokumen (daftar) | `/kasubag/inbox` | `routes/kasubag/inbox.tsx` | `Workflow*` + `ArchiveTableShell`/`ArchiveMobileList` | `kepala-sub-bagian-umum/02-…` |
@@ -116,6 +118,8 @@ Kolom terakhir menjawab pertanyaan apakah anggota kelompok benar-benar merender 
 - `routes/kasubag/dokumen/$id/index.tsx`: KSBU
 
 **Yang sama, tetapi disalin per berkas.** Keempat berkas mendefinisikan sendiri `DETAIL_TABS` dengan isi identik: Metadata Dokumen, Lampiran, Riwayat. Masing-masing juga punya `MetadataDetailCard` lokal, kecuali KSBU. Panel status di sisi kanan juga lokal per berkas: di Pegawai bernama fungsi `WorkflowPanel` (bukan impor dari `PpkPpspmPagePrimitives`), di PPK/PPSPM bernama `RoleStatusPanel`. Fungsi `RevisionNoteCard`, `getStatusTone`, dan `getStatusDescription` juga disalin. Jadi tampilannya sama, tetapi **kodenya terpisah**.
+
+Untuk dokumen jalur `KETUA_TIM`, keempatnya memakai bagian yang sama: `LabelKetuaTim`, langkah Ditambahkan → Selesai dari `lib/dokumen/tampilan-ketua-tim.ts`, dan `KembalikanKetuaTimButton` (PPK, PPSPM, KSBU).
 
 **Yang berbeda antaranggota:**
 

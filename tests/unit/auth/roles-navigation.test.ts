@@ -65,6 +65,17 @@ describe('PENANGGUNG_JAWAB_KINERJA role foundation', () => {
     }
   })
 
+  it('menampilkan Dokumen dari Ketua Tim hanya untuk PPK dan PPSPM', () => {
+    const tujuan = Object.entries(NAV_CONFIG).flatMap(([role, groups]) => groups
+      .flatMap((group) => group.items)
+      .filter((item) => item.id === 'dokumen_ketua_tim')
+      .map((item) => [role, item.label, item.to]))
+    expect(tujuan).toEqual([
+      [ROLES.PPK, 'Dokumen dari Ketua Tim', '/ppk/dokumen-ketua-tim'],
+      [ROLES.PPSPM, 'Dokumen dari Ketua Tim', '/ppspm/dokumen-ketua-tim'],
+    ])
+  })
+
   it('shows Settings only for ADMIN, labelled Pengaturan Aplikasi', () => {
     for (const [role, groups] of Object.entries(NAV_CONFIG)) {
       const settings = groups.flatMap((group) => group.items).find((item) => item.id === 'settings')

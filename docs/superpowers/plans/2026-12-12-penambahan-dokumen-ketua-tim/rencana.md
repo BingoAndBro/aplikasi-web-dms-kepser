@@ -13,8 +13,8 @@ dimulai setelah bagian sebelumnya di-commit, supaya perubahan tidak bercampur.
 | 3 | Batalkan Dokumen: rute, dialog, filter | 1, 2 | selesai (`3cf22ba`) |
 | 4 | Penambahan Dokumen Ketua Tim: skema, layanan, rute, form, menu | 1 | selesai (`09b6d60`) |
 | 5 | Kembalikan: layanan, tiga rute, penguncian klasifikasi, salinan Drive | 1, 4 | selesai (`4ece147`) |
-| 6 | Revisi dan kirim ulang jalur `KETUA_TIM` | 4, 5 | selesai, menunggu commit |
-| 7 | Halaman PPK, PPSPM, Kasubag | 5 | belum |
+| 6 | Revisi dan kirim ulang jalur `KETUA_TIM` | 4, 5 | selesai (`97b8194`) |
+| 7 | Halaman PPK, PPSPM, Kasubag | 5 | selesai, menunggu commit |
 | 8 | Laporan, nama file, E2E, dokumentasi | semua | belum |
 
 ## 1. Fondasi

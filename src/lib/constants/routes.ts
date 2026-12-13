@@ -25,6 +25,7 @@ export const ROUTES = {
     TERVALIDASI: '/ppk/tervalidasi',
     DITOLAK: '/ppk/ditolak',
     REVISI: '/ppk/revisi',
+    DOKUMEN_KETUA_TIM: '/ppk/dokumen-ketua-tim',
     MONITORING_REALISASI: '/ppk/monitoring-realisasi',
     ACTIVITY_LOG: '/ppk/activity-log',
   },
@@ -33,6 +34,7 @@ export const ROUTES = {
     INBOX: '/ppspm/inbox',
     DITOLAK: '/ppspm/ditolak',
     SELESAI: '/ppspm/selesai',
+    DOKUMEN_KETUA_TIM: '/ppspm/dokumen-ketua-tim',
     MONITORING_REALISASI: '/ppspm/monitoring-realisasi',
     ACTIVITY_LOG: '/ppspm/activity-log',
   },
@@ -77,10 +79,15 @@ export const GOOGLE_DRIVE_API = {
   COBA_LAGI_PENGHAPUSAN: '/api/admin/google-drive/coba-lagi-penghapusan',
 } as const
 
+/** Segmen rute peran yang boleh mengembalikan dokumen dari Ketua Tim. */
+export type PengembaliKetuaTim = 'ppk' | 'ppspm' | 'kasubag'
+
 export const DOKUMEN_API = {
   penambahanKetuaTim: '/api/pegawai/penambahan-dokumen',
   batalkan: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/batalkan`,
   kirimUlang: (id: string) => `/api/dokumen/${encodeURIComponent(id)}/submit`,
+  kembalikanKetuaTim: (peran: PengembaliKetuaTim, id: string) =>
+    `/api/${peran}/dokumen/${encodeURIComponent(id)}/kembalikan-ketua-tim`,
 } as const
 
 export const TAUTAN_API = {

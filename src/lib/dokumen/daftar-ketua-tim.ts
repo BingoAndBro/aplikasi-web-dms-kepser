@@ -15,6 +15,9 @@ import type { RoleName } from '#/lib/constants/roles'
 import { resolveAksiRole } from '#/lib/dokumen/aksi-labels'
 import { AKSI_KEMBALIKAN_KETUA_TIM, type PeranPengembali } from '#/lib/dokumen/kembalikan-ketua-tim'
 
+/** Dokumen jalur ini selesai saat ditambahkan atau dikirim ulang, bukan saat PPSPM menyetujui. */
+export const AKSI_SELESAI_KETUA_TIM = ['TAMBAH_KETUA_TIM', 'RESUBMIT_KETUA_TIM']
+
 const tabSchema = z.enum(['selesai', 'dikembalikan'])
 export type TabDokumenKetuaTim = z.infer<typeof tabSchema>
 
@@ -67,6 +70,36 @@ export async function ambilPengembalianTerakhir(
     })
   }
   return hasil
+}
+
+/** Isian tambahan halaman detail PPK, PPSPM, dan Kepala Sub Bagian Umum untuk jalur KETUA_TIM. */
+export async function ambilDetailKetuaTim(dokumenId: string, database: Database = db) {
+  const [dok] = await database
+    .select({
+      item_berkas_id: berkasArsipItem.id,
+      displayName: users.displayName,
+      namaLengkap: users.namaLengkap,
+      username: users.username,
+    })
+    .from(dokumenTransaksi)
+    .innerJoin(users, eq(users.id, dokumenTransaksi.createdBy))
+    .leftJoin(berkasArsipItem, eq(berkasArsipItem.dokumenId, dokumenTransaksi.id))
+    .where(eq(dokumenTransaksi.id, dokumenId))
+    .limit(1)
+  const [selesai] = await database
+    .select({ waktu: logAktivitas.timestamp })
+    .from(logAktivitas)
+    .where(and(eq(logAktivitas.dokumenId, dokumenId), inArray(logAktivitas.aksi, AKSI_SELESAI_KETUA_TIM)))
+    .orderBy(desc(logAktivitas.timestamp))
+    .limit(1)
+  const pengembalian = await ambilPengembalianTerakhir([dokumenId], database)
+
+  return {
+    ditambahkan_oleh: dok?.displayName ?? dok?.namaLengkap ?? dok?.username,
+    sudah_diklasifikasikan: Boolean(dok?.item_berkas_id),
+    selesai_at: selesai?.waktu ?? null,
+    pengembalian: pengembalian.get(dokumenId) ?? null,
+  }
 }
 
 export async function daftarDokumenKetuaTim(tab: TabDokumenKetuaTim, database: Database = db) {

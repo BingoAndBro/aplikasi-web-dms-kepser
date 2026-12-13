@@ -65,6 +65,9 @@ Aturan:
   Pengembaliannya lewat `POST /api/{ppk,ppspm,kasubag}/dokumen/$id/kembalikan-ketua-tim` (satu layanan,
   `src/lib/dokumen/kembalikan-ketua-tim.ts`; catatan ≥ 10 karakter). Dokumen yang sudah diklasifikasikan tidak bisa
   dikembalikan (409). Pengembalian dan klasifikasi (`archive`) mengunci baris dokumen yang sama, jadi hanya satu yang berhasil.
+  PPK dan PPSPM melihatnya di menu "Dokumen dari Ketua Tim" (`GET /api/{ppk,ppspm}/dokumen-ketua-tim`); Dokumen Tervalidasi,
+  Dokumen Tidak Valid, dan Dokumen Selesai hanya memuat jalur `PENGAJUAN`. Di antrean klasifikasi, tanggal selesainya diambil dari
+  log `TAMBAH_KETUA_TIM`/`RESUBMIT_KETUA_TIM` terakhir.
   Perbaikannya dikirim lewat `POST /api/dokumen/$id/submit` dengan seluruh isian di body (`src/lib/dokumen/kirim-ulang-ketua-tim.ts`):
   disimpan dan langsung `COMPLETED` dalam satu transaksi. Fungsi dan kegiatan terkunci, penugasan tidak diperiksa ulang (D-12),
   dan `PATCH /api/dokumen/$id` menolak jalur ini.

@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 
 export const Route = createFileRoute('/api/ppspm/selesai')({
   server: {
@@ -28,7 +29,11 @@ export const Route = createFileRoute('/api/ppspm/selesai')({
             .from(dokumenTransaksi)
             .leftJoin(masterFungsi, eq(dokumenTransaksi.fungsiId, masterFungsi.id))
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
-            .where(eq(dokumenTransaksi.status, 'COMPLETED'))
+            .where(and(
+              eq(dokumenTransaksi.status, 'COMPLETED'),
+              // Dokumen dari Ketua Tim tidak pernah disetujui PPSPM; daftarnya terpisah.
+              eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
+            ))
             .orderBy(desc(dokumenTransaksi.updatedAt))
 
           return Response.json({

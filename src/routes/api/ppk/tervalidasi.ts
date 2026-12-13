@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 
 // ---------------------------------------------------------------------------
 // GET /api/ppk/tervalidasi - list dokumen IN_PPSPM_APPROVAL, COMPLETED
@@ -34,7 +35,11 @@ export const Route = createFileRoute('/api/ppk/tervalidasi')({
             .from(dokumenTransaksi)
             .leftJoin(masterFungsi, eq(dokumenTransaksi.fungsiId, masterFungsi.id))
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
-            .where(inArray(dokumenTransaksi.status, ['IN_PPSPM_APPROVAL', 'COMPLETED']))
+            .where(and(
+              inArray(dokumenTransaksi.status, ['IN_PPSPM_APPROVAL', 'COMPLETED']),
+              // Dokumen dari Ketua Tim tidak pernah divalidasi PPK; daftarnya terpisah.
+              eq(dokumenTransaksi.jalur, DOKUMEN_JALUR.PENGAJUAN),
+            ))
             .orderBy(desc(dokumenTransaksi.createdAt))
 
           return Response.json({

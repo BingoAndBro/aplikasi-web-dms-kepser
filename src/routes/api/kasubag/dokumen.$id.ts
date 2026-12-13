@@ -13,7 +13,9 @@ import {
 } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { parseLampiranUrls } from '#/lib/dokumen'
+import { ambilDetailKetuaTim } from '#/lib/dokumen/daftar-ketua-tim'
 
 function normalizeNumericValue(value: string | number | null): number | null {
   if (value === null) return null
@@ -65,6 +67,8 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id')({
               kegiatan_jenis_id: dokumenTransaksi.kegiatanJenisId,
               kegiatan_nama: masterKegiatan.nama,
               is_ketua_tim: dokumenTransaksi.isKetuaTim,
+              jalur: dokumenTransaksi.jalur,
+              keterangan_detail: dokumenTransaksi.keteranganDetail,
               status: dokumenTransaksi.status,
               lampiran_urls: dokumenTransaksi.lampiranUrls,
               tahun: dokumenTransaksi.tahun,
@@ -96,7 +100,11 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id')({
           if (!dok) return Response.json({ error: 'Dokumen tidak ditemukan' }, { status: 404 })
 
           if (dok.status !== 'COMPLETED') {
-            return Response.json({ error: 'Dokumen belum menyelesaikan approval' }, { status: 400 })
+            return Response.json({
+              error: dok.jalur === DOKUMEN_JALUR.KETUA_TIM
+                ? 'Dokumen sudah dikembalikan ke Ketua Tim'
+                : 'Dokumen belum menyelesaikan approval',
+            }, { status: 400 })
           }
 
           const ppspmLogs = await db
@@ -156,6 +164,9 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id')({
               created_by: { id: dok.created_by, nama: 'Pegawai' },
               status: dok.status,
               is_archived: isClassified,
+              jalur: dok.jalur,
+              keterangan_detail: dok.keterangan_detail,
+              ...(dok.jalur === DOKUMEN_JALUR.KETUA_TIM ? await ambilDetailKetuaTim(dok.id) : {}),
             },
             ppspm_approve: ppspmLog
               ? { nama: 'PPSPM', tanggal: ppspmLog.timestamp }

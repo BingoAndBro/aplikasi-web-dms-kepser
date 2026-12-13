@@ -1,11 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { berkasArsipItem } from '#/db/schema/arsip'
 import { dokumenTransaksi, logAktivitas } from '#/db/schema/dokumen'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
+import { AKSI_SELESAI_KETUA_TIM } from '#/lib/dokumen/daftar-ketua-tim'
 
 // ---------------------------------------------------------------------------
 // GET /api/kasubag/inbox - list dokumen COMPLETED yang belum masuk berkas
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/api/kasubag/inbox')({
               tahun: dokumenTransaksi.tahun,
               tanggal: dokumenTransaksi.tanggal,
               nominal_realisasi: dokumenTransaksi.nominalRealisasi,
+              jalur: dokumenTransaksi.jalur,
               created_at: dokumenTransaksi.createdAt,
             })
             .from(dokumenTransaksi)
@@ -70,12 +72,14 @@ export const Route = createFileRoute('/api/kasubag/inbox')({
             .from(logAktivitas)
             .where(and(
               inArray(logAktivitas.dokumenId, docs.map((d) => d.id)),
-              eq(logAktivitas.aksi, 'PPSPM_APPROVE'),
+              inArray(logAktivitas.aksi, ['PPSPM_APPROVE', ...AKSI_SELESAI_KETUA_TIM]),
             ))
+            .orderBy(asc(logAktivitas.timestamp))
 
-          const ppspmLogMap: Record<string, Date> = {}
+          // Urut menaik: kirim ulang terakhir menimpa waktu penambahannya.
+          const selesaiAt: Record<string, Date> = {}
           for (const log of logs) {
-            ppspmLogMap[log.dokumen_id] = log.timestamp
+            selesaiAt[log.dokumen_id] = log.timestamp
           }
 
           return Response.json({
@@ -93,7 +97,8 @@ export const Route = createFileRoute('/api/kasubag/inbox')({
               nominal_realisasi: d.nominal_realisasi,
               source_type: ARCHIVE_SOURCE_TYPE.WORKFLOW,
               created_at: d.created_at,
-              ppspm_approve_at: ppspmLogMap[d.id] ?? null,
+              jalur: d.jalur,
+              selesai_at: selesaiAt[d.id] ?? null,
             })),
           })
         } catch (err) {

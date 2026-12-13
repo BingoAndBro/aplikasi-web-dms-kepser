@@ -41,6 +41,7 @@ let arsip: typeof import('#/db/schema/arsip')
 let kembalikan: Record<Peran, Handler>
 let daftar: Record<'ppk' | 'ppspm', Handler>
 let klasifikasikan: Handler
+let halaman: Record<'tervalidasi' | 'ditolak' | 'selesaiPpspm' | 'inboxKasubag' | 'detailPpk' | 'detailPpspm' | 'detailKasubag', Handler>
 let base: { fungsiId: string; kegiatanId: string; komponenId: string }
 
 function handler(route: unknown, method: string) {
@@ -59,6 +60,15 @@ beforeAll(async () => {
   daftar = {
     ppk: handler((await import('#/routes/api/ppk/dokumen-ketua-tim')).Route, 'GET'),
     ppspm: handler((await import('#/routes/api/ppspm/dokumen-ketua-tim')).Route, 'GET'),
+  }
+  halaman = {
+    tervalidasi: handler((await import('#/routes/api/ppk/tervalidasi')).Route, 'GET'),
+    ditolak: handler((await import('#/routes/api/ppk/ditolak')).Route, 'GET'),
+    selesaiPpspm: handler((await import('#/routes/api/ppspm/selesai')).Route, 'GET'),
+    inboxKasubag: handler((await import('#/routes/api/kasubag/inbox')).Route, 'GET'),
+    detailPpk: handler((await import('#/routes/api/ppk/dokumen/$id')).Route, 'GET'),
+    detailPpspm: handler((await import('#/routes/api/ppspm/dokumen/$id')).Route, 'GET'),
+    detailKasubag: handler((await import('#/routes/api/kasubag/dokumen.$id')).Route, 'GET'),
   }
   klasifikasikan = handler((await import('#/routes/api/kasubag/dokumen.$id.archive')).Route, 'POST')
 
@@ -233,6 +243,99 @@ describe('kembalikan dokumen Ketua Tim di PostgreSQL', () => {
       expect((await barisDokumen(tx, id)).status).toBe('COMPLETED')
       expect(await logDokumen(tx, id)).toHaveLength(0)
       expect(await ambilDaftar('ppspm', 'selesai', id)).toMatchObject({ sudah_diklasifikasikan: true })
+    })
+  })
+})
+
+describe('halaman PPK, PPSPM, dan Kasubag untuk dokumen Ketua Tim', () => {
+  type Baris = Record<string, unknown> & { id: string }
+  async function ambil(aksi: Handler, id = '') {
+    const response = await aksi({ request: new Request('http://localhost/api/uji'), params: { id } })
+    return { status: response.status, body: await response.json() as Record<string, unknown> }
+  }
+  async function cari(aksi: Handler, id: string) {
+    const { body } = await ambil(aksi)
+    return ((body.dokumen ?? body.inbox) as Baris[]).find((item) => item.id === id)
+  }
+
+  it('daftar "pernah diproses" hanya memuat dokumen alur pengajuan', async () => {
+    await inRollback(async (tx) => {
+      const revisi = { status: 'NEED_REVISION', revisionTarget: 'USER' }
+      const ketuaSelesai = await tambahDokumen(tx)
+      const ketuaRevisi = await tambahDokumen(tx, revisi)
+      const biasaSelesai = await tambahDokumen(tx, { jalur: 'PENGAJUAN' })
+      const biasaRevisi = await tambahDokumen(tx, { jalur: 'PENGAJUAN', ...revisi })
+
+      expect(await cari(halaman.tervalidasi, ketuaSelesai)).toBeUndefined()
+      expect(await cari(halaman.selesaiPpspm, ketuaSelesai)).toBeUndefined()
+      expect(await cari(halaman.ditolak, ketuaRevisi)).toBeUndefined()
+      expect(await cari(halaman.tervalidasi, biasaSelesai)).toBeDefined()
+      expect(await cari(halaman.selesaiPpspm, biasaSelesai)).toBeDefined()
+      expect(await cari(halaman.ditolak, biasaRevisi)).toBeDefined()
+    })
+  })
+
+  it('antrean klasifikasi: tanggal selesai dari kirim ulang terakhir, hilang selama dikembalikan', async () => {
+    await inRollback(async (tx) => {
+      const id = await tambahDokumen(tx)
+      const biasa = await tambahDokumen(tx, { jalur: 'PENGAJUAN' })
+      const log = (dokumenId: string, aksi: string, hari: string) => ({
+        dokumenId, userId: holder.userId, aksi, timestamp: new Date(`2026-12-${hari}T00:00:00Z`),
+      })
+      await tx.insert(dokumen.logAktivitas).values([
+        log(id, 'RESUBMIT_KETUA_TIM', '08'),
+        log(id, 'TAMBAH_KETUA_TIM', '01'),
+        log(biasa, 'PPSPM_APPROVE', '03'),
+      ])
+      expect(await cari(halaman.inboxKasubag, id)).toMatchObject({
+        jalur: 'KETUA_TIM', selesai_at: '2026-12-08T00:00:00.000Z',
+      })
+      expect(await cari(halaman.inboxKasubag, biasa)).toMatchObject({
+        jalur: 'PENGAJUAN', selesai_at: '2026-12-03T00:00:00.000Z',
+      })
+      expect((await ambil(halaman.detailKasubag, id)).body).toMatchObject({
+        dokumen: {
+          jalur: 'KETUA_TIM',
+          keterangan_detail: 'Dibayar langsung di lapangan.',
+          ditambahkan_oleh: expect.any(String),
+          selesai_at: '2026-12-08T00:00:00.000Z',
+          is_archived: false,
+        },
+        ppspm_approve: null,
+      })
+
+      expect((await kirim(kembalikan.ppk, id, CATATAN)).status).toBe(200)
+      expect(await cari(halaman.inboxKasubag, id)).toBeUndefined()
+      expect(await ambil(halaman.detailKasubag, id)).toEqual({
+        status: 400, body: { error: 'Dokumen sudah dikembalikan ke Ketua Tim' },
+      })
+    })
+  })
+
+  it('detail PPK dan PPSPM: material, penambah, komponen, klasifikasi, dan pengembali', async () => {
+    await inRollback(async (tx) => {
+      const id = await tambahDokumen(tx)
+      const dikembalikan = await tambahDokumen(tx)
+      const biasa = await tambahDokumen(tx, { jalur: 'PENGAJUAN' })
+      expect((await kirim(klasifikasikan, id, klasifikasiBody(await tambahKlasifikasi(tx)))).status).toBe(200)
+      expect((await kirim(kembalikan.kasubag, dikembalikan, CATATAN)).status).toBe(200)
+
+      for (const detail of [halaman.detailPpk, halaman.detailPpspm]) {
+        expect((await ambil(detail, id)).body.dokumen).toMatchObject({
+          is_non_material: false,
+          nama_dokumen: 'Uji kembalikan Ketua Tim',
+          komponen_nama: expect.any(String),
+          ditambahkan_oleh: expect.any(String),
+          sudah_diklasifikasikan: true,
+          pengembalian: null,
+        })
+        expect((await ambil(detail, dikembalikan)).body.dokumen).toMatchObject({
+          status: 'NEED_REVISION',
+          sudah_diklasifikasikan: false,
+          pengembalian: { peran: 'KEPALA_SUB_BAGIAN_UMUM', catatan: CATATAN.catatan },
+        })
+        expect((await ambil(detail, biasa)).body.dokumen).not.toHaveProperty('sudah_diklasifikasikan')
+      }
     })
   })
 })

@@ -29,12 +29,14 @@ import { Route as TautanTokenRouteImport } from './routes/tautan.$token'
 import { Route as PpspmSelesaiRouteImport } from './routes/ppspm/selesai'
 import { Route as PpspmMonitoringRealisasiRouteImport } from './routes/ppspm/monitoring-realisasi'
 import { Route as PpspmInboxRouteImport } from './routes/ppspm/inbox'
+import { Route as PpspmDokumenKetuaTimRouteImport } from './routes/ppspm/dokumen-ketua-tim'
 import { Route as PpspmDitolakRouteImport } from './routes/ppspm/ditolak'
 import { Route as PpspmActivityLogRouteImport } from './routes/ppspm/activity-log'
 import { Route as PpkTervalidasiRouteImport } from './routes/ppk/tervalidasi'
 import { Route as PpkRevisiRouteImport } from './routes/ppk/revisi'
 import { Route as PpkMonitoringRealisasiRouteImport } from './routes/ppk/monitoring-realisasi'
 import { Route as PpkInboxRouteImport } from './routes/ppk/inbox'
+import { Route as PpkDokumenKetuaTimRouteImport } from './routes/ppk/dokumen-ketua-tim'
 import { Route as PpkDitolakRouteImport } from './routes/ppk/ditolak'
 import { Route as PpkActivityLogRouteImport } from './routes/ppk/activity-log'
 import { Route as PenanggungJawabKinerjaLaporanKinerjaRouteImport } from './routes/penanggung-jawab-kinerja/laporan-kinerja'
@@ -300,6 +302,11 @@ const PpspmInboxRoute = PpspmInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => PpspmRoute,
 } as any)
+const PpspmDokumenKetuaTimRoute = PpspmDokumenKetuaTimRouteImport.update({
+  id: '/dokumen-ketua-tim',
+  path: '/dokumen-ketua-tim',
+  getParentRoute: () => PpspmRoute,
+} as any)
 const PpspmDitolakRoute = PpspmDitolakRouteImport.update({
   id: '/ditolak',
   path: '/ditolak',
@@ -328,6 +335,11 @@ const PpkMonitoringRealisasiRoute = PpkMonitoringRealisasiRouteImport.update({
 const PpkInboxRoute = PpkInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => PpkRoute,
+} as any)
+const PpkDokumenKetuaTimRoute = PpkDokumenKetuaTimRouteImport.update({
+  id: '/dokumen-ketua-tim',
+  path: '/dokumen-ketua-tim',
   getParentRoute: () => PpkRoute,
 } as any)
 const PpkDitolakRoute = PpkDitolakRouteImport.update({
@@ -1229,12 +1241,14 @@ export interface FileRoutesByFullPath {
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
   '/ppk/activity-log': typeof PpkActivityLogRoute
   '/ppk/ditolak': typeof PpkDitolakRoute
+  '/ppk/dokumen-ketua-tim': typeof PpkDokumenKetuaTimRoute
   '/ppk/inbox': typeof PpkInboxRoute
   '/ppk/monitoring-realisasi': typeof PpkMonitoringRealisasiRoute
   '/ppk/revisi': typeof PpkRevisiRoute
   '/ppk/tervalidasi': typeof PpkTervalidasiRoute
   '/ppspm/activity-log': typeof PpspmActivityLogRoute
   '/ppspm/ditolak': typeof PpspmDitolakRoute
+  '/ppspm/dokumen-ketua-tim': typeof PpspmDokumenKetuaTimRoute
   '/ppspm/inbox': typeof PpspmInboxRoute
   '/ppspm/monitoring-realisasi': typeof PpspmMonitoringRealisasiRoute
   '/ppspm/selesai': typeof PpspmSelesaiRoute
@@ -1413,12 +1427,14 @@ export interface FileRoutesByTo {
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
   '/ppk/activity-log': typeof PpkActivityLogRoute
   '/ppk/ditolak': typeof PpkDitolakRoute
+  '/ppk/dokumen-ketua-tim': typeof PpkDokumenKetuaTimRoute
   '/ppk/inbox': typeof PpkInboxRoute
   '/ppk/monitoring-realisasi': typeof PpkMonitoringRealisasiRoute
   '/ppk/revisi': typeof PpkRevisiRoute
   '/ppk/tervalidasi': typeof PpkTervalidasiRoute
   '/ppspm/activity-log': typeof PpspmActivityLogRoute
   '/ppspm/ditolak': typeof PpspmDitolakRoute
+  '/ppspm/dokumen-ketua-tim': typeof PpspmDokumenKetuaTimRoute
   '/ppspm/inbox': typeof PpspmInboxRoute
   '/ppspm/monitoring-realisasi': typeof PpspmMonitoringRealisasiRoute
   '/ppspm/selesai': typeof PpspmSelesaiRoute
@@ -1602,12 +1618,14 @@ export interface FileRoutesById {
   '/penanggung-jawab-kinerja/laporan-kinerja': typeof PenanggungJawabKinerjaLaporanKinerjaRoute
   '/ppk/activity-log': typeof PpkActivityLogRoute
   '/ppk/ditolak': typeof PpkDitolakRoute
+  '/ppk/dokumen-ketua-tim': typeof PpkDokumenKetuaTimRoute
   '/ppk/inbox': typeof PpkInboxRoute
   '/ppk/monitoring-realisasi': typeof PpkMonitoringRealisasiRoute
   '/ppk/revisi': typeof PpkRevisiRoute
   '/ppk/tervalidasi': typeof PpkTervalidasiRoute
   '/ppspm/activity-log': typeof PpspmActivityLogRoute
   '/ppspm/ditolak': typeof PpspmDitolakRoute
+  '/ppspm/dokumen-ketua-tim': typeof PpspmDokumenKetuaTimRoute
   '/ppspm/inbox': typeof PpspmInboxRoute
   '/ppspm/monitoring-realisasi': typeof PpspmMonitoringRealisasiRoute
   '/ppspm/selesai': typeof PpspmSelesaiRoute
@@ -1794,12 +1812,14 @@ export interface FileRouteTypes {
     | '/penanggung-jawab-kinerja/laporan-kinerja'
     | '/ppk/activity-log'
     | '/ppk/ditolak'
+    | '/ppk/dokumen-ketua-tim'
     | '/ppk/inbox'
     | '/ppk/monitoring-realisasi'
     | '/ppk/revisi'
     | '/ppk/tervalidasi'
     | '/ppspm/activity-log'
     | '/ppspm/ditolak'
+    | '/ppspm/dokumen-ketua-tim'
     | '/ppspm/inbox'
     | '/ppspm/monitoring-realisasi'
     | '/ppspm/selesai'
@@ -1978,12 +1998,14 @@ export interface FileRouteTypes {
     | '/penanggung-jawab-kinerja/laporan-kinerja'
     | '/ppk/activity-log'
     | '/ppk/ditolak'
+    | '/ppk/dokumen-ketua-tim'
     | '/ppk/inbox'
     | '/ppk/monitoring-realisasi'
     | '/ppk/revisi'
     | '/ppk/tervalidasi'
     | '/ppspm/activity-log'
     | '/ppspm/ditolak'
+    | '/ppspm/dokumen-ketua-tim'
     | '/ppspm/inbox'
     | '/ppspm/monitoring-realisasi'
     | '/ppspm/selesai'
@@ -2166,12 +2188,14 @@ export interface FileRouteTypes {
     | '/penanggung-jawab-kinerja/laporan-kinerja'
     | '/ppk/activity-log'
     | '/ppk/ditolak'
+    | '/ppk/dokumen-ketua-tim'
     | '/ppk/inbox'
     | '/ppk/monitoring-realisasi'
     | '/ppk/revisi'
     | '/ppk/tervalidasi'
     | '/ppspm/activity-log'
     | '/ppspm/ditolak'
+    | '/ppspm/dokumen-ketua-tim'
     | '/ppspm/inbox'
     | '/ppspm/monitoring-realisasi'
     | '/ppspm/selesai'
@@ -2545,6 +2569,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PpspmInboxRouteImport
       parentRoute: typeof PpspmRoute
     }
+    '/ppspm/dokumen-ketua-tim': {
+      id: '/ppspm/dokumen-ketua-tim'
+      path: '/dokumen-ketua-tim'
+      fullPath: '/ppspm/dokumen-ketua-tim'
+      preLoaderRoute: typeof PpspmDokumenKetuaTimRouteImport
+      parentRoute: typeof PpspmRoute
+    }
     '/ppspm/ditolak': {
       id: '/ppspm/ditolak'
       path: '/ditolak'
@@ -2585,6 +2616,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/ppk/inbox'
       preLoaderRoute: typeof PpkInboxRouteImport
+      parentRoute: typeof PpkRoute
+    }
+    '/ppk/dokumen-ketua-tim': {
+      id: '/ppk/dokumen-ketua-tim'
+      path: '/dokumen-ketua-tim'
+      fullPath: '/ppk/dokumen-ketua-tim'
+      preLoaderRoute: typeof PpkDokumenKetuaTimRouteImport
       parentRoute: typeof PpkRoute
     }
     '/ppk/ditolak': {
@@ -3878,6 +3916,7 @@ const PpkDokumenIdRouteWithChildren = PpkDokumenIdRoute._addFileChildren(
 interface PpkRouteChildren {
   PpkActivityLogRoute: typeof PpkActivityLogRoute
   PpkDitolakRoute: typeof PpkDitolakRoute
+  PpkDokumenKetuaTimRoute: typeof PpkDokumenKetuaTimRoute
   PpkInboxRoute: typeof PpkInboxRoute
   PpkMonitoringRealisasiRoute: typeof PpkMonitoringRealisasiRoute
   PpkRevisiRoute: typeof PpkRevisiRoute
@@ -3889,6 +3928,7 @@ interface PpkRouteChildren {
 const PpkRouteChildren: PpkRouteChildren = {
   PpkActivityLogRoute: PpkActivityLogRoute,
   PpkDitolakRoute: PpkDitolakRoute,
+  PpkDokumenKetuaTimRoute: PpkDokumenKetuaTimRoute,
   PpkInboxRoute: PpkInboxRoute,
   PpkMonitoringRealisasiRoute: PpkMonitoringRealisasiRoute,
   PpkRevisiRoute: PpkRevisiRoute,
@@ -3902,6 +3942,7 @@ const PpkRouteWithChildren = PpkRoute._addFileChildren(PpkRouteChildren)
 interface PpspmRouteChildren {
   PpspmActivityLogRoute: typeof PpspmActivityLogRoute
   PpspmDitolakRoute: typeof PpspmDitolakRoute
+  PpspmDokumenKetuaTimRoute: typeof PpspmDokumenKetuaTimRoute
   PpspmInboxRoute: typeof PpspmInboxRoute
   PpspmMonitoringRealisasiRoute: typeof PpspmMonitoringRealisasiRoute
   PpspmSelesaiRoute: typeof PpspmSelesaiRoute
@@ -3912,6 +3953,7 @@ interface PpspmRouteChildren {
 const PpspmRouteChildren: PpspmRouteChildren = {
   PpspmActivityLogRoute: PpspmActivityLogRoute,
   PpspmDitolakRoute: PpspmDitolakRoute,
+  PpspmDokumenKetuaTimRoute: PpspmDokumenKetuaTimRoute,
   PpspmInboxRoute: PpspmInboxRoute,
   PpspmMonitoringRealisasiRoute: PpspmMonitoringRealisasiRoute,
   PpspmSelesaiRoute: PpspmSelesaiRoute,

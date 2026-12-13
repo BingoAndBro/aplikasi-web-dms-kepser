@@ -24,6 +24,7 @@ import {
 import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import { labelPengembali, type PengembalianInfo } from '#/lib/dokumen/pengembalian'
+import { LANGKAH_KETUA_TIM } from '#/lib/dokumen/tampilan-ketua-tim'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
@@ -75,11 +76,6 @@ const WORKFLOW_STEPS_MATERIAL = [
 const WORKFLOW_STEPS_NON_MATERIAL = [
   { key: 'DRAFT', label: 'Draft' },
   { key: 'TERSIMPAN', label: 'Tersimpan' },
-]
-
-const WORKFLOW_STEPS_KETUA_TIM = [
-  { key: 'DRAFT', label: 'Ditambahkan' },
-  { key: 'COMPLETED', label: 'Selesai' },
 ]
 
 const DETAIL_TABS = [
@@ -179,7 +175,7 @@ function DokumenDetailPage() {
 
   const workflowSteps = isNonMaterial
     ? WORKFLOW_STEPS_NON_MATERIAL
-    : dariKetuaTim ? WORKFLOW_STEPS_KETUA_TIM : WORKFLOW_STEPS_MATERIAL
+    : dariKetuaTim ? LANGKAH_KETUA_TIM : WORKFLOW_STEPS_MATERIAL
   const workflowIdx = isNonMaterial
     ? getWorkflowIndexNonMaterial(dok.status)
     : getWorkflowIndexMaterial(dok.status)

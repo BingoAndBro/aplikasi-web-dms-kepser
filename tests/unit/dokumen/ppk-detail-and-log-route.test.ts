@@ -23,6 +23,10 @@ vi.mock('#/db/client', () => ({
   },
 }))
 
+vi.mock('#/lib/dokumen/daftar-ketua-tim', () => ({
+  ambilDetailKetuaTim: async () => ({ ditambahkan_oleh: 'Ketua Uji' }),
+}))
+
 import { Route as DokumenLogRoute } from '#/routes/api/dokumen.$id.log'
 import { Route as PpkDetailRoute } from '#/routes/api/ppk/dokumen/$id'
 import { Route as PpspmDetailRoute } from '#/routes/api/ppspm/dokumen/$id'
@@ -136,7 +140,9 @@ describe('PPK detail and document log route UUID parity', () => {
     })
 
     expect(response.status).toBe(expected)
-    if (expected === 200) expect((await response.json()).dokumen.jalur).toBe(jalur)
+    if (expected === 200) {
+      expect((await response.json()).dokumen).toMatchObject({ jalur, ditambahkan_oleh: 'Ketua Uji' })
+    }
   })
 
   it('loads a COMPLETED document for Kepala Sub Bagian Umum detail without folder membership', async () => {

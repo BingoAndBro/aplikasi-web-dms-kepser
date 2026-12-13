@@ -6,6 +6,7 @@ import { PageLayout } from '#/components/dashboard/PageLayout'
 import { Button } from '#/components/ui/button'
 import { ConfirmDialog } from '#/components/ui/ConfirmDialog'
 import { Badge } from '#/components/ui/badge'
+import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { StatusBadge } from '#/components/ui/StatusBadge'
@@ -17,10 +18,14 @@ import {
 } from 'lucide-react'
 import { ActivityLog } from '#/components/dokumen/ActivityLog'
 import { AttachmentViewer } from '#/components/dokumen/AttachmentViewer'
+import { KembalikanKetuaTimButton } from '#/components/dokumen/KembalikanKetuaTimButton'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { cn } from '#/lib/utils'
 import { formatDate } from '#/lib/utils/format'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import { apiMutation } from '#/lib/api-mutation'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import type { DetailKetuaTimInfo } from '#/lib/dokumen/tampilan-ketua-tim'
 import { getTahunOptions } from '#/lib/utils/tahun'
 
 export const Route = createFileRoute('/kasubag/dokumen/$id/')({
@@ -144,7 +149,7 @@ function findPathToNode(nodes: Klasifikasi[], targetId: string): Klasifikasi[] {
 }
 
 
-type DokumenDetail = {
+type DokumenDetail = DetailKetuaTimInfo & {
   id: string
   judul: string
   fungsi: { id: string; nama: string }
@@ -160,6 +165,7 @@ type DokumenDetail = {
   ppspm_approve: { nama: string; tanggal: string } | null
   arsip: { id: string; status_arsip: string; nomor_surat: string | null } | null
   is_archived: boolean
+  selesai_at?: string | null
   nominal_realisasi: number | null
   is_non_material?: boolean
   jenis_permintaan_id?: string | null
@@ -252,6 +258,7 @@ function ArsiparisDokumenDetailPage() {
   const [formSubmitError, setFormSubmitError] = useState<string | null>(null)
   const [classificationConfirmOpen, setClassificationConfirmOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<DetailTab>('metadata')
+  const [dikembalikan, setDikembalikan] = useState(false)
   const dropdownRef = useRef<HTMLDivElement | null>(null)
   const skipBeforeUnloadRef = useRef(false)
   const allKlasifikasiOptions = useMemo(() => {
@@ -272,7 +279,7 @@ function ArsiparisDokumenDetailPage() {
   const visibleNodes = searchQuery.trim() ? [] : currentNodes
   const breadcrumbPath = currentPath.map(node => node.nama).join(' / ')
   const isArchived = dokumen?.is_archived === true
-  const isDirty = !isArchived && !formLoading && Boolean(klasifikasi || catatan.trim())
+  const isDirty = !isArchived && !formLoading && !dikembalikan && Boolean(klasifikasi || catatan.trim())
   const leaveBlocker = useBlocker({
     shouldBlockFn: ({ current, next }) => isDirty && current.pathname !== next.pathname,
     enableBeforeUnload: false,
@@ -493,6 +500,19 @@ function ArsiparisDokumenDetailPage() {
     />
   )
 
+  if (dikembalikan) return (
+    <PageLayout className="px-4 py-6 sm:px-6 lg:px-7">
+      <EmptyState
+        title="Dokumen dikembalikan ke Ketua Tim"
+        description={`"${dokumen.judul}" akan muncul lagi di Pengklasifikasian Dokumen setelah diperbaiki dan dikirim ulang.`}
+        icon={<CheckCircle2 size={20} />}
+        action={<Link to="/kasubag/inbox"><Button size="sm">Kembali ke Pengklasifikasian</Button></Link>}
+      />
+    </PageLayout>
+  )
+
+  const dariKetuaTim = dokumen.jalur === DOKUMEN_JALUR.KETUA_TIM
+
   return (
     <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
@@ -513,6 +533,7 @@ function ArsiparisDokumenDetailPage() {
               <span className="font-medium text-zinc-800">Kepala Sub Bagian Umum</span>
               <ChevronRight size={12} className="text-zinc-300" />
               <span>Pengklasifikasian Dokumen</span>
+              <LabelKetuaTim jalur={dokumen.jalur} />
             </div>
           </div>
           <div className="hidden shrink-0 items-center gap-2 sm:flex">
@@ -597,7 +618,7 @@ function ArsiparisDokumenDetailPage() {
             {dokumen.komponen_id && (
               <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Komponen</p><p className="text-sm font-semibold text-on-surface">{dokumen.komponen_nama ?? '—'}</p></div>
             )}
-            {dokumen.is_non_material && (
+            {(dokumen.is_non_material || dariKetuaTim) && (
               <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Nama Dokumen</p><p className="text-sm font-semibold text-on-surface">{dokumen.nama_dokumen ?? '—'}</p></div>
             )}
             {dokumen.jenis_permintaan_id && (
@@ -618,7 +639,14 @@ function ArsiparisDokumenDetailPage() {
               </div>
             )}
             <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Peran</p><p className="text-sm font-semibold text-on-surface">{dokumen.is_ketua_tim ? 'Ketua Tim' : 'Anggota'}</p></div>
-            <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Disetujui PPSPM</p><p className="text-sm font-semibold text-on-surface">{dokumen.ppspm_approve ? `${dokumen.ppspm_approve.nama} — ${formatDate(dokumen.ppspm_approve.tanggal)}` : '—'}</p></div>
+            {dariKetuaTim ? (
+              <>
+                <div><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Keterangan</p><p className="text-sm font-semibold text-on-surface">{dokumen.keterangan_detail ?? '—'}</p></div>
+                <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Ditambahkan Ketua Tim</p><p className="text-sm font-semibold text-on-surface">{[dokumen.ditambahkan_oleh, dokumen.selesai_at && formatDate(dokumen.selesai_at)].filter(Boolean).join(' — ') || '—'}</p></div>
+              </>
+            ) : (
+              <div className="col-span-2"><p className="text-[10px] text-outline uppercase tracking-wider font-semibold mb-1">Disetujui PPSPM</p><p className="text-sm font-semibold text-on-surface">{dokumen.ppspm_approve ? `${dokumen.ppspm_approve.nama} — ${formatDate(dokumen.ppspm_approve.tanggal)}` : '—'}</p></div>
+            )}
           </div>
         </div>
         </section>
@@ -833,6 +861,21 @@ function ArsiparisDokumenDetailPage() {
                 <Link to="/kasubag/inbox" className="flex h-11 w-full items-center justify-center rounded-xl border border-brand-border bg-bg-surface text-sm font-extrabold text-zinc-950 transition hover:bg-brand-surface">
                   Kembali
                 </Link>
+                {dariKetuaTim && (
+                  <div className="space-y-2 border-t border-brand-border pt-4">
+                    <p className="text-xs leading-relaxed text-zinc-600">
+                      Ada yang keliru? Kembalikan ke Ketua Tim untuk diperbaiki.
+                    </p>
+                    <KembalikanKetuaTimButton
+                      peran="kasubag"
+                      dokumenId={id}
+                      judul={dokumen.judul}
+                      disabled={formLoading}
+                      onDikembalikan={() => setDikembalikan(true)}
+                      onKonflik={fetchData}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </ArchivePanel>

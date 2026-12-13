@@ -14,11 +14,13 @@ import {
   WORKFLOW_TABLE_HEAD_CLASS,
 } from '#/components/workflow/PpkPpspmPagePrimitives'
 import { PageLayout } from '#/components/dashboard/PageLayout'
+import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
 import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ApiError, apiFetch } from '#/lib/api-client'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 import {
   ChevronRight,
   ClipboardList,
@@ -41,7 +43,8 @@ type InboxItem = {
   nominal_realisasi: string | number | null
   source_type: 'WORKFLOW' | 'MANUAL'
   created_at: string
-  ppspm_approve_at: string | null
+  jalur: string
+  selesai_at: string | null
 }
 
 type ArsiparisInboxResponse = {
@@ -49,12 +52,13 @@ type ArsiparisInboxResponse = {
   error?: string
 }
 
-type SourceFilter = '' | 'WORKFLOW' | 'MANUAL'
+type SourceFilter = '' | 'WORKFLOW' | 'KETUA_TIM' | 'MANUAL'
 type SortOrder = 'newest' | 'oldest' | 'nominal_desc' | 'nominal_asc'
 
 const SOURCE_FILTER_OPTIONS = [
   { value: 'ALL', label: 'Semua Sumber' },
   { value: 'WORKFLOW', label: 'Persetujuan' },
+  { value: 'KETUA_TIM', label: 'Ditambahkan Ketua Tim' },
   { value: 'MANUAL', label: 'Manual' },
 ]
 
@@ -105,7 +109,7 @@ function ArsiparisInboxPage() {
         || item.judul.toLowerCase().includes(query)
         || (item.kegiatan_nama ?? '').toLowerCase().includes(query)
         || (item.fungsi_nama ?? '').toLowerCase().includes(query)
-      const matchesSource = !sourceFilter || item.source_type === sourceFilter
+      const matchesSource = !sourceFilter || asalDokumen(item) === sourceFilter
       return matchesSearch && matchesSource
     })
     .sort((left, right) => compareInboxItems(left, right, sortOrder))
@@ -123,7 +127,7 @@ function ArsiparisInboxPage() {
             <ClipboardList size={22} />
           }
           title="Pengklasifikasian Dokumen"
-          description={`${items.length} dokumen selesai PPSPM menunggu pemilihan Cara Pembayaran. Nomor SPM dan masa simpan diisi saat Tutup Berkas.`}
+          description={`${items.length} dokumen selesai menunggu pemilihan Cara Pembayaran. Nomor SPM dan masa simpan diisi saat Tutup Berkas.`}
         />
 
         <WorkflowSearchPanel
@@ -174,7 +178,7 @@ function ArsiparisInboxPage() {
         ) : displayedItems.length === 0 ? (
           <EmptyState
             title="Tidak ada dokumen"
-            description="Dokumen yang telah disetujui PPSPM dan belum diklasifikasikan akan muncul di sini."
+            description="Dokumen selesai yang belum diklasifikasikan akan muncul di sini."
             icon={<Clock size={22} />}
           />
         ) : (
@@ -212,8 +216,9 @@ function ArsiparisInboxPage() {
                           {dokumen.judul}
                         </p>
                         <p className="mt-1 line-clamp-1 text-xs font-medium text-zinc-500">
-                          Persetujuan - {dokumen.fungsi_nama ?? '-'}
+                          {subjudul(dokumen)}
                         </p>
+                        <LabelKetuaTim jalur={dokumen.jalur} className="mt-2" />
                       </td>
                       <td className="max-w-[320px] px-6 py-5">
                         <span className="block truncate text-sm font-normal text-zinc-900">{dokumen.kegiatan_nama ?? '-'}</span>
@@ -237,7 +242,8 @@ function ArsiparisInboxPage() {
                 <ArchiveMobileCard
                   key={dokumen.id}
                   title={dokumen.judul}
-                  subtitle={`Persetujuan - ${dokumen.fungsi_nama ?? '-'}`}
+                  subtitle={subjudul(dokumen)}
+                  status={<LabelKetuaTim jalur={dokumen.jalur} />}
                   meta={[
                     { label: 'No', value: index + 1 },
                     { label: 'Kegiatan', value: dokumen.kegiatan_nama ?? '-' },
@@ -260,6 +266,15 @@ function ArsiparisInboxPage() {
       </div>
     </PageLayout>
   )
+}
+
+function asalDokumen(item: InboxItem): SourceFilter {
+  return item.jalur === DOKUMEN_JALUR.KETUA_TIM ? 'KETUA_TIM' : item.source_type
+}
+
+function subjudul(item: InboxItem): string {
+  const fungsi = item.fungsi_nama ?? '-'
+  return item.jalur === DOKUMEN_JALUR.KETUA_TIM ? fungsi : `Persetujuan - ${fungsi}`
 }
 
 function NominalRealisasiText({ value }: { value: string | number | null }) {
@@ -289,7 +304,7 @@ function normalizeNominal(value: string | number | null): number | null {
 }
 
 function formatInboxFinishedDate(item: InboxItem): string {
-  return item.ppspm_approve_at ? formatDate(item.ppspm_approve_at) : formatDate(item.tanggal)
+  return item.selesai_at ? formatDate(item.selesai_at) : formatDate(item.tanggal)
 }
 
 function compareInboxItems(left: InboxItem, right: InboxItem, sortOrder: SortOrder): number {
@@ -299,7 +314,7 @@ function compareInboxItems(left: InboxItem, right: InboxItem, sortOrder: SortOrd
     return sortOrder === 'nominal_desc' ? rightNominal - leftNominal : leftNominal - rightNominal
   }
 
-  const leftDate = new Date(left.ppspm_approve_at ?? left.created_at ?? left.tanggal).getTime()
-  const rightDate = new Date(right.ppspm_approve_at ?? right.created_at ?? right.tanggal).getTime()
+  const leftDate = new Date(left.selesai_at ?? left.created_at ?? left.tanggal).getTime()
+  const rightDate = new Date(right.selesai_at ?? right.created_at ?? right.tanggal).getTime()
   return sortOrder === 'oldest' ? leftDate - rightDate : rightDate - leftDate
 }
