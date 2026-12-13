@@ -75,9 +75,9 @@ export const dokumenTransaksi = dokumenSchema.table(
       .references(() => masterKomponen.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     namaDokumen: text('nama_dokumen'),
     // Kondisi lampiran fisik -- TERPISAH dari `status` (posisi proses/FSM).
-    // Diisi lewat dua jalur: pembersihan non-material oleh PJ Kegiatan
-    // ('PEMBERSIHAN_NON_MATERIAL'), atau pemusnahan berkas oleh kasubag
-    // ('BERKAS_DIMUSNAHKAN'). Hanya untuk tampilan (badge "File Dibersihkan");
+    // Diisi lewat tiga jalur: pembersihan non-material oleh PJ Kegiatan
+    // ('PEMBERSIHAN_NON_MATERIAL'), pemusnahan berkas oleh kasubag
+    // ('BERKAS_DIMUSNAHKAN'), atau pembatalan oleh pembuat ('DOKUMEN_DIBATALKAN'). Hanya untuk tampilan (badge "File Dibersihkan");
     // otoritas pemblokiran akses arsip tetap join ke berkasArsip.statusArsip.
     lampiranDibersihkanAt: timestamp('lampiran_dibersihkan_at', { withTimezone: true }),
     lampiranDibersihkanBy: uuid('lampiran_dibersihkan_by')
@@ -114,7 +114,7 @@ export const dokumenTransaksi = dokumenSchema.table(
     ),
     check(
       'dokumen_lampiran_dibersihkan_alasan_check',
-      sql`${table.lampiranDibersihkanAlasan} is null or ${table.lampiranDibersihkanAlasan} in ('BERKAS_DIMUSNAHKAN', 'PEMBERSIHAN_NON_MATERIAL')`,
+      sql`${table.lampiranDibersihkanAlasan} is null or ${table.lampiranDibersihkanAlasan} in ('BERKAS_DIMUSNAHKAN', 'PEMBERSIHAN_NON_MATERIAL', 'DOKUMEN_DIBATALKAN')`,
     ),
   ],
 )

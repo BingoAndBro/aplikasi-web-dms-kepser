@@ -75,7 +75,7 @@ Aturan:
   Perbaikannya dikirim lewat `POST /api/dokumen/$id/submit` dengan seluruh isian di body (`src/lib/dokumen/kirim-ulang-ketua-tim.ts`):
   disimpan dan langsung `COMPLETED` dalam satu transaksi. Fungsi dan kegiatan terkunci, penugasan tidak diperiksa ulang (D-12),
   dan `PATCH /api/dokumen/$id` menolak jalur ini.
-- `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: dokumen, lampiran, dan riwayat tetap ada.
+- `BATALKAN` hanya oleh pembuat saat `NEED_REVISION` dengan `revision_target='USER'`, untuk kedua jalur, lewat `POST /api/dokumen/$id/batalkan` (alasan ≥ 10 karakter). `DIBATALKAN` bersifat final: metadata (termasuk nama lampiran) dan riwayat tetap ada, sedangkan semua file lampiran dihapus permanen di transaksi yang sama (`src/lib/dokumen/hapus-lampiran-batal.ts`, `lampiran_dibersihkan_alasan='DOKUMEN_DIBATALKAN'`). File yang gagal dihapus menggagalkan pembatalan.
 - Penentu material/non-material satu-satunya: `isDokumenNonMaterial()` (`src/lib/dokumen/non-material.ts`).
 - PPK menolak → `NEED_REVISION` dengan `revision_target='USER'`. PPSPM menolak → `NEED_REVISION` dengan `revision_target='PPK'`; PPK lalu mengajukan ulang (`RESUBMIT_PPK`) atau mengembalikan ke pegawai (`KEMBALIKAN`).
 - **Non-material** (tanpa nominal): langsung `TERSIMPAN` oleh handler submit, tanpa PPK/PPSPM.
@@ -127,6 +127,7 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
 3. **Pembersihan Dokumen** → `DIBERSIHKAN` + `HAPUS_FILE`.
 4. **Hapus permanen dokumen non-material `TERSIMPAN`** → `DIHAPUS_PEMILIK` + `HAPUS_FILE`.
 5. **Pengembalian dokumen PJ Kegiatan** → `DIKEMBALIKAN` + `HAPUS_FILE`.
+6. **Pembatalan dokumen** → `DIBERSIHKAN` + `HAPUS_FILE` (bila masih ada salinan).
 
 `HAPUS_FILE` juga menulis ulang `DAFTAR_ISI.txt`. Job hapus yang `GAGAL` tampil di ADMIN → Pengaturan → "Perlu dihapus manual
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
@@ -153,7 +154,7 @@ memaksa logout seperti simpan tema/identitas.
 6. **Rahasia hanya di env.** Jangan menulis atau mencetak isi `.env`, `DATABASE_URL`, hash kata sandi, token sesi, token file, token tautan, atau path fisik penyimpanan.
 7. **File tidak pernah dilayani statis.** Semua pratinjau/unduhan lewat rute API yang memeriksa ulang hak akses dan status terkini; cegah path traversal.
 8. **Perubahan skema lewat Drizzle.** Ubah `src/db/schema/**` → `pnpm db:local:generate` → baca SQL → `pnpm db:local:migrate`. Jangan `drizzle-kit push`, jangan mengedit migrasi lama.
-   Catatan: migrasi `0001`–`0025` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
+   Catatan: migrasi `0001`–`0026` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
    hanya sampai `0000`, sehingga `db:local:generate` belum bisa dipakai sampai snapshot diperbaiki. Migrasi baru ditulis
    tangan dengan pola idempoten yang sama (`IF NOT EXISTS`, blok `DO $$`).
 

@@ -6,6 +6,7 @@ const LABEL = ARCHIVE_STATUS_BADGE_CONFIG.DIMUSNAHKAN.label // "File Dibersihkan
 const ALASAN_MESSAGE: Record<string, string> = {
   BERKAS_DIMUSNAHKAN: 'File dibersihkan bersama pemusnahan berkas',
   PEMBERSIHAN_NON_MATERIAL: 'File dibersihkan oleh PJ Kegiatan',
+  DOKUMEN_DIBATALKAN: 'File dihapus karena dokumen dibatalkan',
 }
 
 /**

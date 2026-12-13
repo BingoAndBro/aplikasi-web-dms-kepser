@@ -628,7 +628,7 @@ function DokumenRevisiPage() {
                     Dikembalikan oleh: <span className="font-bold">PPK</span>
                   </p>
                   <div className="mt-1.5 rounded-lg bg-bg-surface p-2">
-                    <p className="line-clamp-3 text-[11px] font-medium italic leading-relaxed text-rose-950">
+                    <p className="max-h-48 overflow-y-auto break-words whitespace-pre-wrap text-[11px] font-medium italic leading-relaxed text-rose-950">
                       "{dok.revision_notes || 'Tidak ada catatan revisi tertulis.'}"
                     </p>
                   </div>

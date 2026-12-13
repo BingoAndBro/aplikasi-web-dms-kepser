@@ -104,7 +104,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'pegawai-batalkan',
     category: 'PEGAWAI',
     question: 'Saya salah mengajukan dokumen, apakah bisa dibatalkan?',
-    answer: 'Bisa, setelah dokumen dikembalikan kepada Anda. Buka dokumennya di menu "Revisi Dokumen", pilih "Batalkan Dokumen", lalu isi alasannya. Pembatalan bersifat final; dokumen tetap terlihat di "Dokumen Diajukan" dengan status Dibatalkan. Selama dokumen masih di PPK atau PPSPM, pembatalan belum tersedia.',
+    answer: 'Bisa, setelah dokumen dikembalikan kepada Anda. Buka dokumennya di menu "Revisi Dokumen", pilih "Batalkan Dokumen", lalu isi alasannya. Pembatalan bersifat final dan semua file lampirannya dihapus permanen; data dokumen tetap terlihat di "Dokumen Diajukan" dengan status Dibatalkan. Selama dokumen masih di PPK atau PPSPM, pembatalan belum tersedia.',
   },
   {
     id: 'pegawai-penambahan-ketua-tim',

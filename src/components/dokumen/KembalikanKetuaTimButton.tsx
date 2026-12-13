@@ -5,6 +5,7 @@ import { Button } from '#/components/ui/button'
 import { ConfirmDialog } from '#/components/ui/ConfirmDialog'
 import { ApiError, apiMutation } from '#/lib/api-mutation'
 import { DOKUMEN_API, type PengembaliKetuaTim } from '#/lib/constants/routes'
+import { ALASAN_KEMBALIKAN_PJ_KEGIATAN, PETUNJUK_ALASAN } from '#/lib/dokumen/alasan-cepat'
 
 const CATATAN_MIN = 10
 const CATATAN_MAX = 2000
@@ -90,14 +91,15 @@ export function KembalikanKetuaTimButton({
         pending={pending}
         withReason={{
           label: 'Alasan pengembalian',
-          placeholder: 'Contoh: nominal tidak sesuai kuitansi.',
+          placeholder: PETUNJUK_ALASAN,
+          suggestions: ALASAN_KEMBALIKAN_PJ_KEGIATAN,
           minLength: CATATAN_MIN,
           maxLength: CATATAN_MAX,
         }}
         onConfirm={(result) => kembalikan((result?.reason ?? '').trim())}
       >
         <ul className="list-disc space-y-1 rounded-xl bg-warning-surface py-3 pr-4 pl-8 text-xs font-medium leading-relaxed text-zinc-700">
-          <li>Nominalnya keluar dari realisasi sampai dokumen dikirim ulang.</li>
+          <li>Apa pun alasannya, nominal dokumen ini tidak dihitung di realisasi sampai dikirim ulang.</li>
           <li>Setelah dikirim ulang, dokumen langsung berstatus Selesai lagi.</li>
         </ul>
       </ConfirmDialog>

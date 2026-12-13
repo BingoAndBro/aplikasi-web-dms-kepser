@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   set: vi.fn(),
   where: vi.fn(),
   insertValues: vi.fn(),
+  hapusLampiran: vi.fn(),
   updatedRows: { value: [] as unknown[] },
 }))
 
@@ -22,7 +23,12 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 vi.mock('#/db/client', () => ({ db: { select: mocks.dbSelect, transaction: mocks.dbTransaction } }))
+vi.mock('#/lib/dokumen/hapus-lampiran-batal', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#/lib/dokumen/hapus-lampiran-batal')>(),
+  hapusLampiranDokumenBatal: mocks.hapusLampiran,
+}))
 
+import { HapusLampiranBatalError } from '#/lib/dokumen/hapus-lampiran-batal'
 import { DOC_STATUS_VALUES } from '#/lib/constants/document-status'
 import { DOKUMEN_API } from '#/lib/constants/routes'
 import { DOKUMEN_TRANSITION_CONFLICT_MESSAGE } from '#/lib/dokumen/transition-conflict'
@@ -109,6 +115,10 @@ describe('POST /api/dokumen/$id/batalkan', () => {
       aksi: 'BATALKAN',
       catatan: ALASAN,
     }))
+    expect(mocks.hapusLampiran).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      dokumen: { id: DOKUMEN_ID },
+      actorUserId: PEMBUAT,
+    }))
   })
 
   it('menjawab 409 tanpa log bila dokumen keburu berpindah status', async () => {
@@ -119,6 +129,7 @@ describe('POST /api/dokumen/$id/batalkan', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ error: DOKUMEN_TRANSITION_CONFLICT_MESSAGE })
     expect(mocks.insertValues).not.toHaveBeenCalled()
+    expect(mocks.hapusLampiran).not.toHaveBeenCalled()
   })
 
   it('menolak origin lain sebelum membaca sesi', async () => {
@@ -178,6 +189,13 @@ describe('POST /api/dokumen/$id/batalkan', () => {
     dokumen({ is_non_material: true })
     expect((await kirim()).status).toBe(400)
     expect(mocks.dbTransaction).not.toHaveBeenCalled()
+  })
+
+  it('memberi tahu bila file gagal dihapus dan dokumen belum dibatalkan', async () => {
+    mocks.hapusLampiran.mockRejectedValueOnce(new HapusLampiranBatalError())
+    const response = await kirim()
+    expect(response.status).toBe(500)
+    expect((await response.json()).error).toContain('belum dibatalkan')
   })
 
   it('menjawab 500 tanpa membocorkan galat basis data', async () => {

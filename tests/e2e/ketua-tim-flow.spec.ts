@@ -127,6 +127,11 @@ test('PJ Kegiatan menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengk
     expect((await unduhan).suggestedFilename()).toMatch(/^Kuitansi_E2E[_ ]Honor[_ ]Petugas_Dev[_ ]Kegiatan_/)
 
     await page.getByRole('button', { name: 'Kembalikan Dokumen' }).click()
+    // Alasan cepat bisa dipilih lebih dari satu, lalu dilengkapi.
+    await dialog.getByRole('button', { name: 'Lampiran tidak lengkap' }).click()
+    await page.keyboard.type('SPJ belum ada.')
+    await dialog.getByRole('button', { name: 'Nominal tidak sesuai' }).click()
+    await expect(dialog.getByRole('textbox')).toHaveValue('Lampiran tidak lengkap: SPJ belum ada.\nNominal tidak sesuai: ')
     await dialog.getByRole('textbox').fill('Nominal tidak sesuai kuitansi.')
     await dialog.getByRole('button', { name: 'Kembalikan Dokumen' }).click()
     await expect(page.getByText('Dokumen dikembalikan').first()).toBeVisible()
@@ -139,7 +144,13 @@ test('PJ Kegiatan menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengk
     await masuk(page, 'e2e.ketua')
     await page.goto('/pegawai/revisi')
     await page.getByRole('row', { name: new RegExp(JUDUL) }).click()
-    await expect(page.getByText('Nominal tidak sesuai kuitansi.').first()).toBeVisible()
+    await expect(page.getByText('"Nominal tidak sesuai kuitansi."')).toBeVisible()
+    await page.getByRole('button', { name: 'Metadata & Lampiran' }).click()
+    // Isian kosong tidak bisa dikirim: pesannya tampil di tab yang harus dilengkapi.
+    await page.getByLabel(/Nominal Realisasi/).fill('')
+    await page.getByRole('button', { name: 'Metadata & Ringkasan Revisi' }).click()
+    await page.getByRole('button', { name: 'Kirim Ulang', exact: true }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Lengkapi semua isian' })).toBeVisible()
     await page.getByLabel(/Nominal Realisasi/).fill('7500000')
     await page.getByRole('button', { name: 'Kirim Ulang', exact: true }).click()
     await dialog.getByRole('button', { name: 'Kirim Ulang' }).click()
@@ -183,7 +194,9 @@ test('Pegawai membatalkan dokumen yang ditolak PPK', async ({ page }) => {
   await masuk(page, 'e2e.ppk')
   await page.goto(`/ppk/dokumen/${id}`)
   await page.getByRole('button', { name: 'Tolak', exact: true }).click()
-  await dialog.getByRole('textbox').fill('Kegiatan yang dipilih tidak sesuai.')
+  await dialog.getByRole('button', { name: 'Kegiatan atau komponen salah' }).click()
+  await page.keyboard.type('seharusnya kegiatan lain.')
+  await expect(dialog.getByRole('textbox')).toHaveValue('Kegiatan atau komponen salah: seharusnya kegiatan lain.')
   await dialog.getByRole('button', { name: 'Tolak Dokumen' }).click()
   await expect.poll(async () => (await dokumenDiDatabase(judul)).status).toBe('NEED_REVISION')
 

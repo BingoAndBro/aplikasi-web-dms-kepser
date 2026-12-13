@@ -46,7 +46,7 @@ export function BatalkanDokumenButton({
     setOpen(false)
     showToast({
       title: 'Dokumen dibatalkan',
-      description: 'Dokumen tetap bisa dilihat di Dokumen Diajukan dengan status Dibatalkan.',
+      description: 'File lampirannya sudah dihapus. Data dokumen tetap bisa dilihat di Dokumen Diajukan.',
       variant: 'success',
     })
     onDibatalkan()
@@ -84,6 +84,7 @@ export function BatalkanDokumenButton({
         onConfirm={(result) => batalkan((result?.reason ?? '').trim())}
       >
         <ul className="list-disc space-y-1 rounded-xl bg-warning-surface py-3 pr-4 pl-8 text-xs font-medium leading-relaxed text-zinc-700">
+          <li>Semua file lampiran dihapus permanen. Yang tersisa hanya data dan riwayat dokumen.</li>
           <li>Pembatalan bersifat final dan tidak bisa diurungkan.</li>
           <li>Perubahan di halaman ini yang belum diajukan ulang tidak disimpan.</li>
           <li>Jika dokumen fisik sudah diserahkan, ambil kembali dari pejabat terkait.</li>

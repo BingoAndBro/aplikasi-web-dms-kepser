@@ -873,6 +873,7 @@ tetap 26. Sumber kebenaran: `src/db/schema/dokumen/dokumen-transaksi.ts` dan `dr
 |---|---|---|
 | `dokumen_transaksi` | `jalur` text NOT NULL default `PENGAJUAN` | Kolom baru. `PENGAJUAN`: alur PPK → PPSPM. `KETUA_TIM`: ditambahkan Ketua Tim, langsung `COMPLETED`. Berbeda dari `is_ketua_tim`, yang hanya menandai peran pengaju |
 | `dokumen_transaksi` | `status` (tanpa CHECK) | Nilai kanonik bertambah `DIBATALKAN` (final; dibatalkan pembuatnya saat dokumen dikembalikan kepadanya) |
+| `dokumen_transaksi` | CHECK `lampiran_dibersihkan_alasan` (migrasi `0026`) | Bertambah `DOKUMEN_DIBATALKAN`: file lampiran dihapus saat dokumen dibatalkan |
 | `dokumen_transaksi` | `nama_dokumen`, `keterangan_detail` | Kini juga terisi pada dokumen material jalur `KETUA_TIM`; ketiga kolom `*_permintaan_id`-nya kosong |
 | `log_aktivitas` | `aksi` (tanpa CHECK) | Nilai bertambah untuk penambahan, pengembalian (per peran), kirim ulang, dan pembatalan; daftarnya di `src/lib/constants/document-status.ts` dan `aksi-labels.ts` |
 

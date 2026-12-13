@@ -53,6 +53,8 @@ export type ConfirmReasonConfig = {
   minLength?: number
   maxLength?: number
   rows?: number
+  /** Pilihan cepat di atas kolom isian; klik menambahkannya sebagai baris baru untuk dilengkapi. */
+  suggestions?: readonly string[]
 }
 
 export type ConfirmDialogProps = {
@@ -133,6 +135,7 @@ const DEFAULT_REASON: Required<ConfirmReasonConfig> = {
   minLength: 10,
   maxLength: 2000,
   rows: 4,
+  suggestions: [],
 }
 
 export function ConfirmDialog({
@@ -173,6 +176,7 @@ export function ConfirmDialog({
   const [reasonValue, setReasonValue] = React.useState("")
   const [reasonTouched, setReasonTouched] = React.useState(false)
   const cancelRef = React.useRef<HTMLButtonElement>(null)
+  const reasonRef = React.useRef<HTMLTextAreaElement>(null)
 
   React.useEffect(() => {
     if (!open) {
@@ -209,6 +213,19 @@ export function ConfirmDialog({
     }
     onCancel?.()
     onOpenChange?.(false)
+  }
+
+  const addSuggestion = (suggestion: string) => {
+    const before = reasonValue.trimEnd()
+    setReasonValue(`${before ? `${before}\n` : ""}${suggestion}: `)
+    const textarea = reasonRef.current
+    if (!textarea) return
+    textarea.focus()
+    // Setelah nilainya dirender, kursor ditaruh di akhir supaya rinciannya bisa langsung diketik.
+    requestAnimationFrame(() => {
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+      textarea.scrollTop = textarea.scrollHeight
+    })
   }
 
   const handleConfirm = () => {
@@ -263,7 +280,27 @@ export function ConfirmDialog({
                     <span className="text-error"> *</span>
                   ) : null}
                 </label>
+                {reasonConfig.suggestions.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pb-1">
+                    {reasonConfig.suggestions.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        disabled={
+                          pending ||
+                          reasonValue.includes(`${suggestion}:`) ||
+                          reasonValue.length + suggestion.length + 3 > reasonConfig.maxLength
+                        }
+                        onClick={() => addSuggestion(suggestion)}
+                        className="rounded-full border border-zinc-200 bg-bg-surface px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-brand-border-strong hover:bg-brand-surface hover:text-brand-text disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <textarea
+                  ref={reasonRef}
                   id="confirm-dialog-reason"
                   value={reasonValue}
                   onChange={(event) => setReasonValue(event.currentTarget.value)}

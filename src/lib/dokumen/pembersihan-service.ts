@@ -306,33 +306,7 @@ const defaultPembersihanExecutionRepository: PembersihanExecutionRepository = {
   },
 
   async loadProtectedLogicalPaths(excludeDokumenIds) {
-    const database = await getDatabase()
-    const protectedPaths = new Set<string>()
-
-    const otherDocumentRowsQuery = database
-      .select({ lampiranUrls: dokumenTransaksi.lampiranUrls })
-      .from(dokumenTransaksi)
-
-    const [otherDocumentRows, manualAttachmentRows] = await Promise.all([
-      excludeDokumenIds.length > 0
-        ? otherDocumentRowsQuery.where(notInArray(dokumenTransaksi.id, excludeDokumenIds))
-        : otherDocumentRowsQuery,
-      database
-        .select({ logicalPath: manualArsipAttachment.logicalPath })
-        .from(manualArsipAttachment),
-    ])
-
-    for (const row of otherDocumentRows) {
-      for (const attachment of parseLampiranUrls(row.lampiranUrls)) {
-        addSafeLogicalPath(protectedPaths, attachment.url)
-      }
-    }
-
-    for (const row of manualAttachmentRows) {
-      addSafeLogicalPath(protectedPaths, row.logicalPath)
-    }
-
-    return protectedPaths
+    return muatPathLampiranTerlindungi(await getDatabase(), excludeDokumenIds)
   },
 
   async applyCleanup({ actorUserId, entries }) {
@@ -387,6 +361,39 @@ export async function applyCleanupInTransaction(
     keterangan: 'DIBERSIHKAN',
     now,
   })
+}
+
+/** Path file yang masih dirujuk dokumen lain atau lampiran arsip manual, jadi tidak boleh dihapus. */
+export async function muatPathLampiranTerlindungi(
+  database: PenghapusanExecutor,
+  excludeDokumenIds: string[],
+): Promise<Set<string>> {
+  const protectedPaths = new Set<string>()
+
+  const otherDocumentRowsQuery = database
+    .select({ lampiranUrls: dokumenTransaksi.lampiranUrls })
+    .from(dokumenTransaksi)
+
+  const [otherDocumentRows, manualAttachmentRows] = await Promise.all([
+    excludeDokumenIds.length > 0
+      ? otherDocumentRowsQuery.where(notInArray(dokumenTransaksi.id, excludeDokumenIds))
+      : otherDocumentRowsQuery,
+    database
+      .select({ logicalPath: manualArsipAttachment.logicalPath })
+      .from(manualArsipAttachment),
+  ])
+
+  for (const row of otherDocumentRows) {
+    for (const attachment of parseLampiranUrls(row.lampiranUrls)) {
+      addSafeLogicalPath(protectedPaths, attachment.url)
+    }
+  }
+
+  for (const row of manualAttachmentRows) {
+    addSafeLogicalPath(protectedPaths, row.logicalPath)
+  }
+
+  return protectedPaths
 }
 
 function addSafeLogicalPath(target: Set<string>, value: unknown): void {

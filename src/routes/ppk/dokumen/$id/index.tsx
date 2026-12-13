@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { Button } from '#/components/ui/button'
 import { ConfirmDialog } from '#/components/ui/ConfirmDialog'
+import { ALASAN_TOLAK_PENGAJUAN, PETUNJUK_ALASAN } from '#/lib/dokumen/alasan-cepat'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { StatusBadge } from '#/components/ui/StatusBadge'
@@ -304,18 +305,25 @@ function PpkDokumenDetailIndexPage() {
           open={rejectOpen}
           onOpenChange={next => { if (!next) setRejectOpen(false) }}
           tone="destructive"
+          size="md"
           title="Tolak Dokumen"
-          description="Dokumen akan dikembalikan ke pengaju untuk diperbaiki. Jelaskan alasan penolakan pada catatan di bawah."
+          description="Dokumen akan dikembalikan ke pengaju untuk diperbaiki."
           confirmLabel="Tolak Dokumen"
           pending={actionLoading === 'reject'}
           withReason={{
-            label: 'Catatan Revisi',
-            placeholder: 'Jelaskan mengapa dokumen ditolak dan apa yang perlu diperbaiki...',
+            label: 'Alasan penolakan',
+            placeholder: PETUNJUK_ALASAN,
+            suggestions: ALASAN_TOLAK_PENGAJUAN,
             minLength: 10,
             maxLength: 2000,
           }}
           onConfirm={result => handleReject(result?.reason ?? '')}
-        />
+        >
+          <ul className="list-disc space-y-1 rounded-xl bg-warning-surface py-3 pr-4 pl-8 text-xs font-medium leading-relaxed text-zinc-700">
+            <li>Pengaju bisa memperbaiki nominal dan lampiran, lalu mengajukan ulang.</li>
+            <li>Jika kegiatan, komponen, jenis permintaan, atau tanggalnya salah, pengaju perlu membatalkan dokumen ini dan mengajukan yang baru.</li>
+          </ul>
+        </ConfirmDialog>
 
         <div className="flex items-center gap-3">
           <button
@@ -577,7 +585,7 @@ function RevisionNoteCard({
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-rose-700">{title}</p>
           <div className="mt-1 rounded-lg bg-bg-surface p-1.5">
-            <p className="line-clamp-3 text-[10px] font-medium italic leading-relaxed text-rose-950">
+            <p className="max-h-48 overflow-y-auto break-words whitespace-pre-wrap text-[10px] font-medium italic leading-relaxed text-rose-950">
               "{revisionNotes || 'Tidak ada catatan revisi tertulis.'}"
             </p>
           </div>

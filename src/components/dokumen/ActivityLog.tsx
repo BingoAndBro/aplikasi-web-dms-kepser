@@ -133,7 +133,7 @@ export function ActivityLog({ dokumenId, className = '' }: ActivityLogProps) {
                     )}
                   </div>
                   {log.catatan && (
-                    <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">{log.catatan}</p>
+                    <p className="text-xs text-on-surface-variant mt-1 break-words whitespace-pre-wrap">{log.catatan}</p>
                   )}
                   <div className="flex items-center gap-2 mt-1.5">
                     <User size={10} className="text-outline" />

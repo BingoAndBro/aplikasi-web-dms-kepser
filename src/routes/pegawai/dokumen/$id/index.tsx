@@ -445,7 +445,7 @@ function RevisionNoteCard({
             Dikembalikan ke: <span className="font-bold">{targetLabel}</span>
           </p>
           <div className="mt-1 rounded-lg bg-bg-surface p-1.5">
-            <p className="line-clamp-2 text-[10px] font-medium italic leading-relaxed text-rose-950">
+            <p className="max-h-48 overflow-y-auto break-words whitespace-pre-wrap text-[10px] font-medium italic leading-relaxed text-rose-950">
               "{revisionNotes || 'Tidak ada catatan revisi tertulis.'}"
             </p>
           </div>

@@ -5,6 +5,7 @@ import { dokumenTransaksi, logAktivitas } from '#/db/schema/dokumen'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { DOC_STATUS, FSM_ACTIONS, REVISION_TARGETS } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
+import { HapusLampiranBatalError, hapusLampiranDokumenBatal } from '#/lib/dokumen/hapus-lampiran-batal'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
 import {
   DokumenTransitionConflictError,
@@ -22,7 +23,7 @@ function isUuid(value: string): boolean {
 // ---------------------------------------------------------------------------
 // POST /api/dokumen/[id]/batalkan — pembuat menarik dokumen material miliknya
 // saat dokumen itu kembali ke tangannya (NEED_REVISION, target USER). Final:
-// dokumen, lampiran, dan riwayat tetap tersimpan, statusnya DIBATALKAN.
+// data dan riwayatnya tetap tersimpan, file lampirannya dihapus permanen.
 // ---------------------------------------------------------------------------
 
 export const Route = createFileRoute('/api/dokumen/$id/batalkan')({
@@ -99,6 +100,7 @@ export const Route = createFileRoute('/api/dokumen/$id/batalkan')({
           }
 
           await db.transaction(async (tx) => {
+            const now = new Date()
             const updatedRows = await tx
               .update(dokumenTransaksi)
               .set({
@@ -106,16 +108,23 @@ export const Route = createFileRoute('/api/dokumen/$id/batalkan')({
                 currentStep: result.newCurrentStep,
                 revisionTarget: result.newRevisionTarget,
                 revisionNotes: null,
-                updatedAt: new Date(),
+                updatedAt: now,
               })
               .where(and(
                 eq(dokumenTransaksi.id, params.id),
                 eq(dokumenTransaksi.status, DOC_STATUS.NEED_REVISION),
                 eq(dokumenTransaksi.revisionTarget, REVISION_TARGETS.USER),
               ))
-              .returning({ id: dokumenTransaksi.id })
+              .returning({
+                id: dokumenTransaksi.id,
+                judul: dokumenTransaksi.judul,
+                namaDokumen: dokumenTransaksi.namaDokumen,
+                kegiatanJenisId: dokumenTransaksi.kegiatanJenisId,
+                lampiranUrls: dokumenTransaksi.lampiranUrls,
+              })
 
-            if (updatedRows.length === 0) throw new DokumenTransitionConflictError()
+            const dibatalkan = updatedRows[0]
+            if (!dibatalkan) throw new DokumenTransitionConflictError()
 
             await tx.insert(logAktivitas).values({
               dokumenId: params.id,
@@ -124,9 +133,17 @@ export const Route = createFileRoute('/api/dokumen/$id/batalkan')({
               catatan: parsed.data.alasan,
               stepUrutan: result.stepUrutan,
             })
+
+            await hapusLampiranDokumenBatal(tx, { dokumen: dibatalkan, actorUserId: session.user.id, now })
           })
         } catch (err) {
           if (err instanceof DokumenTransitionConflictError) return dokumenTransitionConflictResponse()
+          if (err instanceof HapusLampiranBatalError) {
+            console.error('[API/dokumen/:id/batalkan] sebagian file lampiran gagal dihapus')
+            return Response.json({
+              error: 'File lampiran gagal dihapus, jadi dokumen belum dibatalkan. Coba lagi.',
+            }, { status: 500 })
+          }
           console.error('[API/dokumen/:id/batalkan] error:', err)
           return Response.json({ error: 'Gagal membatalkan dokumen' }, { status: 500 })
         }
