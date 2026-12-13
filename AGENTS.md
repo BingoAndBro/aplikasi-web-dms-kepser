@@ -101,16 +101,24 @@ Aturan:
 
 ## 3A. Google Drive (Tautan Laporan berakses `DRIVE`)
 
-Modul `src/lib/google-drive/`. Spec: `docs/superpowers/specs/2026-10-22-tautan-google-drive-design.md`.
+Modul `src/lib/google-drive/`.
 
-**Tabel** (skema `app`, migrasi `0024`):
+> **Sedang dibangun ulang** menjadi arsip kantor (spec `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`, rencana
+> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A2: penyalinan lampiran per tautan dan semua
+> pemicu hapusnya **sudah dilepas**, tautan DRIVE baru ditolak (409 `SEDANG_DIPERBARUI`), antrean belum punya pemroses (job yang
+> diklaim menjadi `DIBATALKAN`), dan pengelolaan akun tetap berjalan. Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE
+> aktif. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
+> sampai A8 sebagai acuan.
+
+**Tabel** (skema `app`, migrasi `0024` dan `0027`):
 
 | Tabel | Isi | Status |
 |---|---|---|
 | `google_drive_akun` | Akun Google yang dihubungkan ADMIN; refresh token terenkripsi AES-256-GCM (`DMS_DRIVE_TOKEN_KEY`), `NULL` setelah diputus | `AKTIF` (paling banyak satu) / `NONAKTIF` / `DIPUTUS`; `perlu_hubung_ulang_sejak` bila token ditolak |
 | `laporan_tautan` (kolom `drive_*`) | Folder tautan di Drive, link folder, ID `DAFTAR_ISI.txt` | `drive_status`: `MENUNGGU` → `MENGUNGGAH` → `SIAP` / `GAGAL`; setelah dicabut `MENGHAPUS` → `DIHAPUS` |
-| `laporan_tautan_drive_file` | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`, `DIKEMBALIKAN`) |
-| `drive_job` | Antrean `SINKRON_TAUTAN` / `HAPUS_TAUTAN` / `HAPUS_FILE` | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (tautan, jenis) |
+| `laporan_tautan_drive_file` † | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`, `DIKEMBALIKAN`) |
+| `drive_job` | Antrean umum: `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `SINKRON_TAUTAN`, `HAPUS_TAUTAN`, `PERIKSA_ARSIP` (`HAPUS_FILE` hanya riwayat). `target_id` menunjuk dokumen arsip, folder, tautan, atau akun, tanpa FK | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (akun, jenis, target); satu target tidak pernah `PROSES` di dua job |
+| `drive_folder`, `drive_arsip_dokumen`, `drive_arsip_file`, `drive_izin`, `drive_akses_pegawai`, `laporan_tautan_item`, `laporan_tautan_email` | Arsip kantor dan tautan baru; baru tabelnya. `drive_folder` kunci `AKAR` sudah dipakai sebagai folder akar akun | lihat spec §5 |
 
 **Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
 `/lampiran/...` menjawab 404 identik untuk tautan DRIVE. Riwayat mengembalikan `path: null`; satu-satunya jalan buka adalah
@@ -119,7 +127,7 @@ pembuat yang bisa melihat riwayat, **Coba lagi** (`TAUTAN_API.cobaLagi`, 404 unt
 Respons API dan log tidak pernah memuat token, client secret, atau ID folder/file Drive; ADMIN tidak melihat nama file
 maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
 
-**Pemicu hapus Drive** — dibuat di transaksi yang sama dengan perubahan statusnya (`src/lib/google-drive/penghapusan.ts`):
+**Pemicu hapus Drive** † — dibuat di transaksi yang sama dengan perubahan statusnya (`src/lib/google-drive/penghapusan.ts`):
 1. **Cabut tautan** (`revokeTautanByCreator`) → `HAPUS_TAUTAN` (seluruh folder), job sinkron/hapus file yang menunggu dibatalkan.
 2. **Pemusnahan berkas** (`approve_destruction`) → file isi berkas `MENGHAPUS` (`DIMUSNAHKAN`) + `HAPUS_FILE`.
    `transitionBerkasArchiveStatus` kini **transaksional** (`runInRepositoryTransaction`): update status bersyarat + hook
@@ -133,7 +141,7 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
 
 **Runner.** Single-flight di proses server, dipicu oleh: buat tautan DRIVE, GET riwayat, coba lagi, cabut, pemusnahan,
-pembersihan, hapus permanen, hubungkan akun, plus timer ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
+pembersihan, hapus permanen (yang menyangkut tautan dan dokumen †), hubungkan akun, plus timer ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
 Saat server mati atau sebagai penjadwal: `pnpm drive:sync` (Windows Task Scheduler). Jeda coba ulang `SEMENTARA`:
 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j → `GAGAL`. `TOKEN_TIDAK_VALID` menjeda job sampai akun dihubungkan ulang.
 
@@ -154,7 +162,7 @@ memaksa logout seperti simpan tema/identitas.
 6. **Rahasia hanya di env.** Jangan menulis atau mencetak isi `.env`, `DATABASE_URL`, hash kata sandi, token sesi, token file, token tautan, atau path fisik penyimpanan.
 7. **File tidak pernah dilayani statis.** Semua pratinjau/unduhan lewat rute API yang memeriksa ulang hak akses dan status terkini; cegah path traversal.
 8. **Perubahan skema lewat Drizzle.** Ubah `src/db/schema/**` → `pnpm db:local:generate` → baca SQL → `pnpm db:local:migrate`. Jangan `drizzle-kit push`, jangan mengedit migrasi lama.
-   Catatan: migrasi `0001`–`0026` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
+   Catatan: migrasi `0001`–`0027` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
    hanya sampai `0000`, sehingga `db:local:generate` belum bisa dipakai sampai snapshot diperbaiki. Migrasi baru ditulis
    tangan dengan pola idempoten yang sama (`IF NOT EXISTS`, blok `DO $$`).
 
@@ -187,7 +195,7 @@ src/routes/api/...                rute API (pola: same-origin -> sesi -> peran -
 src/routes/tautan.$token.tsx      halaman tautan laporan (LOGIN/PUBLIK; DRIVE selalu 404)
 src/routes/api/laporan/tautan*.ts rute buat/riwayat/cabut/coba lagi tautan laporan
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
-src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner, sinkron, hapus
+src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner
 src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx  UI tautan dan pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
 src/lib/fsm.ts                    transisi status dokumen
@@ -219,7 +227,7 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - **Hak akses** → periksa rute API terkait dan `document-file-access.ts`, lalu tambah tes negatif (`401`/`403`).
 - **File/penyimpanan** → tetap lewat `src/lib/storage/*`, cek `DIMUSNAHKAN`, jangan bocorkan path/token.
 - **Menghapus/menyembunyikan file atau dokumen** (pemusnahan, pembersihan, hapus permanen, cabut tautan) → pastikan salinan
-  Google Drive ikut diantrekan untuk dihapus di transaksi yang sama (`src/lib/google-drive/penghapusan.ts`).
+  Google Drive ikut diantrekan untuk dihapus di transaksi yang sama (dilepas di A2, dipasang lagi di A3; lihat §3A).
 
 ---
 
@@ -235,7 +243,8 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 ## 9. Tes
 
 - Mulai dari tes terkecil yang relevan; sebutkan bila tes tidak dijalankan.
-- FSM: `pnpm test tests/fsm.test.ts`. Unit: `pnpm test`. Integrasi (butuh DB): `pnpm test:integration`. E2E: `npx playwright test`. Tipe: `pnpm typecheck`.
+- FSM: `pnpm test tests/fsm.test.ts`. Unit: `pnpm test`. Integrasi: `pnpm test:integration` (butuh PostgreSQL lokal; membuat basis data
+  sementara sendiri lalu menghapusnya, basis data pengembangan tidak disentuh). E2E: `npx playwright test`. Tipe: `pnpm typecheck`.
 - E2E alur PJ Kegiatan: `npx tsx tests/e2e/jalankan-terisolasi.ts`. Skrip ini membuat basis data, folder penyimpanan, dan server
   (port 3100) sementara lalu menghapusnya lagi; basis data pengembangan tidak disentuh. Spec E2E lain sudah usang (login email).
 - Detail pola tes: skill `webapp-testing` dan `tests/TEST-CLASSIFICATION.md`.

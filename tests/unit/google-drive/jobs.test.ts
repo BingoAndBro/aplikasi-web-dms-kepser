@@ -6,7 +6,6 @@ import {
   DRIVE_JOB_MAKS_PERCOBAAN_ULANG,
   DRIVE_JOB_PESAN_MAKS,
   DRIVE_JOB_PRIORITAS,
-  DRIVE_JOB_TUNDA_SINKRON_MS,
   computeRetrySchedule,
   truncateGalatPesan,
 } from '#/lib/google-drive/jobs'
@@ -16,15 +15,22 @@ const MENIT = 60_000
 const JAM = 60 * MENIT
 
 describe('konstanta antrean Drive', () => {
-  it('HAPUS_* diproses lebih dulu daripada SINKRON_TAUTAN', () => {
-    expect(DRIVE_JOB_PRIORITAS).toEqual({ HAPUS_TAUTAN: 0, HAPUS_FILE: 0, SINKRON_TAUTAN: 10 })
+  it('urutan bawaan: hapus, izin, dokumen, tautan, folder, lalu pemeriksaan arsip', () => {
+    expect(DRIVE_JOB_PRIORITAS).toEqual({
+      HAPUS_TAUTAN: 0,
+      HAPUS_FILE: 0,
+      SINKRON_IZIN: 5,
+      SINKRON_DOKUMEN: 10,
+      SINKRON_TAUTAN: 15,
+      SINKRON_FOLDER: 20,
+      PERIKSA_ARSIP: 30,
+    })
   })
 
-  it('jeda 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j; 8 percobaan ulang; kunci macet 15 m; tunda sinkron 30 dtk', () => {
+  it('jeda 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j; 8 percobaan ulang; kunci macet 15 m', () => {
     expect(DRIVE_JOB_JEDA_MS).toEqual([MENIT, 5 * MENIT, 15 * MENIT, JAM, 3 * JAM, 6 * JAM, 12 * JAM, 24 * JAM])
     expect(DRIVE_JOB_MAKS_PERCOBAAN_ULANG).toBe(8)
     expect(DRIVE_JOB_KUNCI_MACET_MS).toBe(15 * MENIT)
-    expect(DRIVE_JOB_TUNDA_SINKRON_MS).toBe(30_000)
     expect(DRIVE_JOB_PESAN_MAKS).toBe(200)
   })
 })

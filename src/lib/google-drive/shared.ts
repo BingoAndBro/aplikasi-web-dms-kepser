@@ -9,6 +9,7 @@ export const DRIVE_ALASAN_TIDAK_TERSEDIA = {
   BELUM_DIKONFIGURASI: 'Fitur Google Drive belum dikonfigurasi',
   BELUM_ADA_AKUN: 'Belum ada akun Google Drive terhubung — hubungi Admin',
   PERLU_HUBUNG_ULANG: 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin',
+  SEDANG_DIPERBARUI: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
 } as const
 
 export type DriveAlasan = keyof typeof DRIVE_ALASAN_TIDAK_TERSEDIA
@@ -24,6 +25,7 @@ export const DRIVE_PESAN_GALAT: Record<DriveGalatKategori, string> = {
   TOKEN_TIDAK_VALID: 'Akun Google Drive perlu dihubungkan ulang',
   KUOTA_PENUH: 'Kuota Google Drive penuh',
   TIDAK_DITEMUKAN: 'Folder di Drive tidak ditemukan — cabut lalu buat tautan baru',
+  EMAIL_DITOLAK: 'Google menolak email ini — pastikan emailnya akun Google',
   PERMANEN: 'Google Drive menolak permintaan',
   AKUN_DIPUTUS: 'Akun Google Drive diputus — hapus manual di Drive',
 }

@@ -22,6 +22,7 @@ export const GOOGLE_OAUTH_SCOPES = [GOOGLE_DRIVE_FILE_SCOPE, 'openid', 'email'] 
 
 export const DRIVE_ROOT_FOLDER_NAME = 'DMS Kepser'
 export const DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
+export const DRIVE_SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut'
 export const DRIVE_HTTP_TIMEOUT_MS = 60_000
 export const DRIVE_MAX_FILE_BYTES = DOCUMENT_UPLOAD_MAX_BYTES
 

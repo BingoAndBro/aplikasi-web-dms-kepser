@@ -7,38 +7,27 @@
 // Galat handler tidak pernah menghentikan loop dan tidak pernah dilempar ke
 // pemicu; log hanya berisi jenis job + kategori galat.
 import type { DriveGalatKategori, DriveJobJenis } from '#/db/schema/app/drive-job'
-import {
-  muatAkunUntukJob,
-  perbaruiRootFolder,
-  tandaiPerluHubungUlang,
-  type AkunUntukJob,
-} from '#/lib/google-drive/akun-repository'
+import { tandaiPerluHubungUlang, type AkunUntukJob } from '#/lib/google-drive/akun-repository'
 import { isDriveConfigured, readDriveConfig } from '#/lib/google-drive/config'
 import { createGoogleDriveClient, type DriveClient } from '#/lib/google-drive/drive-client'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
-import { bukaFileUntukUnggah } from '#/lib/google-drive/file-source'
-import { createHapusFileHandler, createHapusTautanHandler, type HapusDriveDeps } from '#/lib/google-drive/hapus'
 import {
   claimNextDriveJob,
   completeDriveJob,
-  deferDriveJob,
   failDriveJob,
-  findActiveSinkronJob,
   nextScheduledAt,
   type DriveJob,
 } from '#/lib/google-drive/jobs'
-import { createSinkronTautanHandler } from '#/lib/google-drive/sinkron-tautan'
-import { createTautanDriveRepository } from '#/lib/google-drive/tautan-drive-repository'
+import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
 import { decryptRefreshToken } from '#/lib/google-drive/token-crypto'
 
 export const DRIVE_RUNNER_ANGGARAN_MS = 5 * 60_000
 export const DRIVE_RUNNER_TIMER_MAKS_MS = 60 * 60_000
 export const DRIVE_RUNNER_PESAN_UMUM = 'Gagal memproses salinan Google Drive'
-export const DRIVE_RUNNER_PESAN_TANPA_HANDLER = 'Pemroses belum tersedia'
 
 /**
- * DITUNDA: handler sudah mengembalikan job ke antrean sendiri (deferDriveJob,
- * D13) -- runner tidak menandainya selesai dan tidak menghitungnya gagal.
+ * DITUNDA: handler sudah mengembalikan job ke antrean sendiri (lanjutkanDriveJob) --
+ * runner tidak menandainya selesai dan tidak menghitungnya gagal.
  */
 export type DriveJobHandler = (input: { job: DriveJob; now: () => Date }) => Promise<{ hasil: 'SELESAI' | 'DIBATALKAN' | 'DITUNDA' }>
 
@@ -50,7 +39,7 @@ export type DriveRunnerDeps = {
     fail(id: string, input: { kategori: DriveGalatKategori; pesan: string; now: Date }): Promise<'MENUNGGU' | 'GAGAL' | null>
     nextScheduledAt(): Promise<Date | null>
   }
-  /** Handler per jenis; jenis tanpa handler -> PERMANEN "Pemroses belum tersedia". */
+  /** Handler per jenis; jenis tanpa handler (mis. job peninggalan versi lama) -> DIBATALKAN. */
   handlers: Partial<Record<DriveJobJenis, DriveJobHandler>>
   tandaiPerluHubungUlang(akunId: string, now: Date): Promise<unknown>
   /** drive_status tautan -> GAGAL (bersyarat belum dicabut). */
@@ -82,16 +71,6 @@ export async function defaultDriveClientFor(akun: AkunUntukJob): Promise<DriveCl
 }
 
 export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
-  const repo = createTautanDriveRepository()
-  const hapusDeps: HapusDriveDeps = {
-    repo,
-    akun: { muatAkunUntukJob: (akunId) => muatAkunUntukJob(akunId) },
-    driveClientFor: defaultDriveClientFor,
-    jobs: {
-      findActiveSinkron: (tautanId, now) => findActiveSinkronJob(tautanId, { now }),
-      defer: (id, input) => deferDriveJob(id, input),
-    },
-  }
   return {
     isConfigured: () => isDriveConfigured(),
     jobs: {
@@ -100,21 +79,10 @@ export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
       fail: (id, input) => failDriveJob(id, input),
       nextScheduledAt: () => nextScheduledAt(),
     },
-    handlers: {
-      SINKRON_TAUTAN: createSinkronTautanHandler({
-        repo,
-        akun: {
-          muatAkunUntukJob: (akunId) => muatAkunUntukJob(akunId),
-          perbaruiRootFolder: (akunId, folderId) => perbaruiRootFolder(akunId, folderId),
-        },
-        driveClientFor: defaultDriveClientFor,
-        bukaFile: (baris) => bukaFileUntukUnggah(baris),
-      }),
-      HAPUS_TAUTAN: createHapusTautanHandler(hapusDeps),
-      HAPUS_FILE: createHapusFileHandler(hapusDeps),
-    },
+    // Handler arsip didaftarkan mulai A3 (docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md).
+    handlers: {},
     tandaiPerluHubungUlang: (akunId, now) => tandaiPerluHubungUlang(akunId, now),
-    tandaiTautanGagal: (tautanId) => repo.tandaiGagal(tautanId),
+    tandaiTautanGagal: (tautanId) => tandaiTautanGagal(tautanId),
   }
 }
 
@@ -148,8 +116,7 @@ export async function runDriveRunnerOnce({
 
     try {
       const handler = deps.handlers[job.jenis]
-      if (!handler) throw new DriveApiError('PERMANEN', DRIVE_RUNNER_PESAN_TANPA_HANDLER)
-      const { hasil } = await handler({ job, now })
+      const { hasil } = handler ? await handler({ job, now }) : { hasil: 'DIBATALKAN' as const }
       if (hasil === 'DITUNDA') {
         ringkasan.dijeda += 1
         continue
@@ -166,7 +133,7 @@ export async function runDriveRunnerOnce({
       if (nasib === 'MENUNGGU') ringkasan.dijeda += 1
       if (nasib === 'GAGAL') {
         ringkasan.gagal += 1
-        if (job.jenis === 'SINKRON_TAUTAN') await deps.tandaiTautanGagal(job.tautanId)
+        if (job.jenis === 'SINKRON_TAUTAN') await deps.tandaiTautanGagal(job.targetId)
       }
     }
   }

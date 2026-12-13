@@ -10,82 +10,41 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { request } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { chromium } from '@playwright/test'
 import { drizzle } from 'drizzle-orm/node-postgres'
-import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { Client, Pool } from 'pg'
+import { Pool } from 'pg'
+
+import { buatBasisDataSementara, isiDataDasar, jalankanMigrasi } from '../helpers/basis-data-sementara'
 
 const PORT = 3100
 const BASE_URL = `https://127.0.0.1:${PORT}`
 const SPEC = 'tests/e2e/ketua-tim-flow.spec.ts'
 const TUNGGU_SERVER_MS = 120_000
 
-function alamatDatabase(): URL {
-  process.loadEnvFile('.env.migration')
-  const url = new URL(process.env.DATABASE_URL ?? '')
-  if (!['localhost', '127.0.0.1'].includes(url.hostname)) {
-    throw new Error('E2E terisolasi hanya boleh memakai PostgreSQL lokal.')
-  }
-  return url
-}
-
-function alamatLain(asal: URL, namaDatabase: string): string {
-  const url = new URL(asal)
-  url.pathname = `/${namaDatabase}`
-  return url.toString()
-}
-
-async function jalankanSebagaiAdmin(asal: URL, perintah: string) {
-  const client = new Client({ connectionString: alamatLain(asal, 'postgres') })
-  await client.connect()
-  try {
-    await client.query(perintah)
-  } finally {
-    await client.end()
-  }
-}
-
 async function isiData(databaseUrl: string, kataSandi: string) {
   const { hashPassword } = await import('../../src/lib/auth/password')
-  const { seedRoles } = await import('../../src/db/seed/roles')
-  const { seedMasterData } = await import('../../src/db/seed/master-data')
   const { SEED_MASTER_IDS } = await import('../../src/db/seed/constants')
-  const { roles, userRoles, users } = await import('../../src/db/schema/auth')
   const { dokumenTransaksi } = await import('../../src/db/schema/dokumen')
   const { ketuaTimAssignments } = await import('../../src/db/schema/master')
 
   const pool = new Pool({ connectionString: databaseUrl })
   try {
     const db = drizzle(pool)
-    // Skema dibuat skrip awal Docker, bukan migrasi.
-    await pool.query(readFileSync('infra/docker/postgres/init/001-create-schemas.sql', 'utf8'))
-    await migrate(db, { migrationsFolder: './drizzle' })
-    await seedRoles(db as never)
-    const { kegiatanId, komponenId } = await seedMasterData(db as never)
-
-    const passwordHash = await hashPassword(kataSandi)
-    const daftarPeran = await db.select({ id: roles.id, nama: roles.nama }).from(roles)
-    const idPengguna: Record<string, string> = {}
-    for (const [username, peran] of [
-      ['e2e.ketua', 'PEGAWAI'],
-      ['e2e.pegawai', 'PEGAWAI'],
-      ['e2e.ppk', 'PPK'],
-      ['e2e.kasubag', 'KEPALA_SUB_BAGIAN_UMUM'],
-    ] as const) {
-      const [user] = await db.insert(users)
-        .values({ username, displayName: username, passwordHash })
-        .returning({ id: users.id })
-      idPengguna[username] = user.id
-      await db.insert(userRoles).values({
-        userId: user.id,
-        roleId: daftarPeran.find(row => row.nama === peran)!.id,
-      })
-    }
+    await jalankanMigrasi(pool)
+    const { kegiatanId, komponenId, idPengguna } = await isiDataDasar(db, {
+      passwordHash: await hashPassword(kataSandi),
+      pengguna: [
+        ['e2e.ketua', 'PEGAWAI'],
+        ['e2e.pegawai', 'PEGAWAI'],
+        ['e2e.ppk', 'PPK'],
+        ['e2e.kasubag', 'KEPALA_SUB_BAGIAN_UMUM'],
+      ],
+    })
 
     await db.insert(ketuaTimAssignments).values({
       userId: idPengguna['e2e.ketua'],
@@ -140,18 +99,14 @@ async function tungguServer(server: ChildProcess) {
 async function main(): Promise<number> {
   if (await serverMenjawab()) throw new Error(`Port ${PORT} sedang dipakai server lain.`)
 
-  const asal = alamatDatabase()
-  const namaDatabase = `dms_kepser_e2e_${Date.now()}`
-  const databaseUrl = alamatLain(asal, namaDatabase)
+  const basisData = await buatBasisDataSementara('e2e')
+  const databaseUrl = basisData.url
   const storageRoot = mkdtempSync(join(tmpdir(), 'dms-e2e-'))
   const kataSandi = `E2e-${randomBytes(12).toString('hex')}`
   let server: ChildProcess | undefined
-  let databaseDibuat = false
 
   try {
-    await jalankanSebagaiAdmin(asal, `CREATE DATABASE ${namaDatabase}`)
-    databaseDibuat = true
-    console.log(`Basis data sementara: ${namaDatabase}`)
+    console.log(`Basis data sementara: ${basisData.nama}`)
     await isiData(databaseUrl, kataSandi)
 
     const env: NodeJS.ProcessEnv = {
@@ -198,7 +153,7 @@ async function main(): Promise<number> {
       server.kill()
       await berhenti
     }
-    if (databaseDibuat) await jalankanSebagaiAdmin(asal, `DROP DATABASE ${namaDatabase} WITH (FORCE)`)
+    await basisData.hapus()
     rmSync(storageRoot, { recursive: true, force: true })
     console.log('Server, basis data, dan folder sementara sudah dihapus.')
   }

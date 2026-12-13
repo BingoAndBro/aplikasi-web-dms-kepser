@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DRIVE_FOLDER_MIME_TYPE,
   DRIVE_HTTP_TIMEOUT_MS,
+  DRIVE_SHORTCUT_MIME_TYPE,
   GOOGLE_OAUTH_REDIRECT_URI,
   type DriveConfig,
 } from '#/lib/google-drive/config'
@@ -26,6 +27,8 @@ const mocks = {
   filesUpdate: vi.fn(),
   filesDelete: vi.fn(),
   permissionsCreate: vi.fn(),
+  permissionsList: vi.fn(),
+  permissionsDelete: vi.fn(),
   setCredentials: vi.fn(),
   revokeToken: vi.fn(),
   driveFactory: vi.fn(),
@@ -61,7 +64,11 @@ beforeEach(() => {
       update: mocks.filesUpdate,
       delete: mocks.filesDelete,
     },
-    permissions: { create: mocks.permissionsCreate },
+    permissions: {
+      create: mocks.permissionsCreate,
+      list: mocks.permissionsList,
+      delete: mocks.permissionsDelete,
+    },
   })
 })
 
@@ -137,14 +144,114 @@ describe('DriveClient', () => {
     })
   })
 
-  it('shareAnyoneReader mengirim izin anyone/reader', async () => {
-    mocks.permissionsCreate.mockResolvedValue({ data: { id: 'perm' } })
-    await client().shareAnyoneReader('folder-1')
-    expect(mocks.permissionsCreate).toHaveBeenCalledWith({
-      fileId: 'folder-1',
-      requestBody: { type: 'anyone', role: 'reader' },
+  it('updateItem mengganti nama dan mengeluarkan dari Sampah tanpa menyentuh induk', async () => {
+    mocks.filesUpdate.mockResolvedValue({ data: {} })
+    await client().updateItem({ fileId: 'f1', name: 'Nama baru', trashed: false })
+    expect(mocks.filesUpdate).toHaveBeenCalledWith({
+      fileId: 'f1',
+      requestBody: { name: 'Nama baru', trashed: false },
       fields: 'id',
     })
+    expect(mocks.filesGet).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['pindah dari induk nyata di Drive', ['lama'], { addParents: 'baru', removeParents: 'lama' }],
+    ['sudah di induk yang benar', ['baru'], {}],
+    ['tanpa induk', undefined, { addParents: 'baru' }],
+  ])('updateItem dengan parentId: %s', async (_label, parents, pindah) => {
+    mocks.filesGet.mockResolvedValue({ data: { parents } })
+    mocks.filesUpdate.mockResolvedValue({ data: {} })
+    await client().updateItem({ fileId: 'f1', parentId: 'baru' })
+    expect(mocks.filesGet).toHaveBeenCalledWith({ fileId: 'f1', fields: 'parents' })
+    expect(mocks.filesUpdate).toHaveBeenCalledWith({ fileId: 'f1', requestBody: {}, ...pindah, fields: 'id' })
+  })
+
+  it('createShortcut mengirim tujuan shortcut dan appProperties', async () => {
+    mocks.filesCreate.mockResolvedValue({ data: { id: 'pintasan-1' } })
+    await expect(client().createShortcut({
+      name: 'SPJ', parentId: 'folder-1', targetId: 'dokumen-1', appProperties: { dmsKunci: 'ITEM:i1' },
+    })).resolves.toEqual({ id: 'pintasan-1' })
+    expect(mocks.filesCreate).toHaveBeenCalledWith({
+      requestBody: {
+        name: 'SPJ',
+        mimeType: DRIVE_SHORTCUT_MIME_TYPE,
+        parents: ['folder-1'],
+        shortcutDetails: { targetId: 'dokumen-1' },
+        appProperties: { dmsKunci: 'ITEM:i1' },
+      },
+      fields: 'id',
+    })
+  })
+
+  it('createPermission memberi Pelihat untuk satu email tanpa email pemberitahuan', async () => {
+    mocks.permissionsCreate.mockResolvedValue({ data: { id: 'izin-1' } })
+    await expect(client().createPermission({ fileId: 'folder-1', email: 'pegawai@example.test' })).resolves.toEqual({ id: 'izin-1' })
+    expect(mocks.permissionsCreate).toHaveBeenCalledWith({
+      fileId: 'folder-1',
+      requestBody: { type: 'user', role: 'reader', emailAddress: 'pegawai@example.test' },
+      sendNotificationEmail: false,
+      fields: 'id',
+    })
+  })
+
+  it('listPermissions menggabungkan semua halaman; email dibakukan huruf kecil', async () => {
+    mocks.permissionsList
+      .mockResolvedValueOnce({ data: { permissions: [{ id: 'p1', type: 'user', role: 'owner', emailAddress: 'Arsip@Example.test' }], nextPageToken: 'h2' } })
+      .mockResolvedValueOnce({ data: { permissions: [{ id: 'anyoneWithLink', type: 'anyone', role: 'reader' }] } })
+    await expect(client().listPermissions('folder-1')).resolves.toEqual([
+      { id: 'p1', type: 'user', role: 'owner', email: 'arsip@example.test' },
+      { id: 'anyoneWithLink', type: 'anyone', role: 'reader', email: null },
+    ])
+    expect(mocks.permissionsList.mock.calls.map(([arg]) => [arg.fileId, arg.pageToken])).toEqual([['folder-1', undefined], ['folder-1', 'h2']])
+  })
+
+  it('deletePermission memanggil permissions.delete; 404 dilempar sebagai TIDAK_DITEMUKAN', async () => {
+    mocks.permissionsDelete.mockResolvedValueOnce({ data: '' })
+    await client().deletePermission({ fileId: 'f1', permissionId: 'p1' })
+    expect(mocks.permissionsDelete).toHaveBeenCalledWith({ fileId: 'f1', permissionId: 'p1' })
+
+    mocks.permissionsDelete.mockRejectedValueOnce(gaxiosError(404))
+    expect((await rejection(client().deletePermission({ fileId: 'f1', permissionId: 'p1' }))).kategori).toBe('TIDAK_DITEMUKAN')
+  })
+
+  it('listAll membaca semua halaman 1.000 item, termasuk isi Sampah', async () => {
+    mocks.filesList
+      .mockResolvedValueOnce({ data: {
+        files: [{
+          id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true,
+          md5Checksum: 'abc', permissionIds: ['p1'], appProperties: { dmsKunci: 'K1' },
+        }],
+        nextPageToken: 'h2',
+      } })
+      .mockResolvedValueOnce({ data: {
+        files: [{ id: 's1', name: 'SPJ', mimeType: DRIVE_SHORTCUT_MIME_TYPE, shortcutDetails: { targetId: 'd1' } }],
+      } })
+
+    await expect(client().listAll()).resolves.toEqual([
+      {
+        id: 'f1', name: 'a.pdf', mimeType: 'application/pdf', parents: ['d1'], trashed: true,
+        md5: 'abc', targetId: null, permissionIds: ['p1'], appProperties: { dmsKunci: 'K1' },
+      },
+      {
+        id: 's1', name: 'SPJ', mimeType: DRIVE_SHORTCUT_MIME_TYPE, parents: [], trashed: false,
+        md5: null, targetId: 'd1', permissionIds: [], appProperties: {},
+      },
+    ])
+    expect(mocks.filesList.mock.calls.map(([arg]) => [arg.pageSize, arg.pageToken, arg.q])).toEqual([
+      [1000, undefined, undefined],
+      [1000, 'h2', undefined],
+    ])
+  })
+
+  it('listAll gagal seluruhnya bila satu halaman gagal atau daftarnya tidak lengkap', async () => {
+    mocks.filesList
+      .mockResolvedValueOnce({ data: { files: [{ id: 'f1' }], nextPageToken: 'h2' } })
+      .mockRejectedValueOnce(gaxiosError(503))
+    expect((await rejection(client().listAll())).kategori).toBe('SEMENTARA')
+
+    mocks.filesList.mockResolvedValueOnce({ data: { files: [{ id: 'f1' }], incompleteSearch: true } })
+    expect((await rejection(client().listAll())).kategori).toBe('SEMENTARA')
   })
 
   it('getWebViewLink mengembalikan link; kosong -> PERMANEN', async () => {

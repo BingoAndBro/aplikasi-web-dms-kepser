@@ -1,6 +1,5 @@
-// Integration test (section 01 tautan Google Drive): migrasi 0024 membentuk
-// tabel google_drive_akun, laporan_tautan_drive_file, drive_job, dan kolom
-// drive_* pada laporan_tautan, dengan constraint yang menjadi jaring pengaman
+// Integration test: migrasi 0024 dan 0027 membentuk tabel Google Drive di skema
+// app (akun, antrean, tautan, dan arsip), dengan constraint yang menjadi jaring pengaman
 // balapan. Menyambung ke PostgreSQL ASLI karena yang diuji adalah partial
 // unique index dan CHECK di database, hal yang tidak bisa dibuktikan oleh tes
 // unit dengan `db` tiruan.
@@ -110,27 +109,40 @@ function fileValues(tautanId: string, kunci = `DOKUMEN:${randomUUID()}:0`) {
   }
 }
 
-describe('struktur migrasi 0024', () => {
+describe('struktur migrasi 0024 dan 0027', () => {
   it.each([
     ['google_drive_akun', () => app.googleDriveAkun],
     ['laporan_tautan_drive_file', () => app.laporanTautanDriveFile],
     ['drive_job', () => app.driveJob],
     ['laporan_tautan', () => app.laporanTautan],
-  ] as const)('kolom app.%s sama persis dengan skema Drizzle', async (tableName, table) => {
-    const result = await client.pool.query<{ column_name: string }>(
-      `select column_name from information_schema.columns
-        where table_schema = 'app' and table_name = $1`,
+    ['drive_folder', () => app.driveFolder],
+    ['drive_arsip_dokumen', () => app.driveArsipDokumen],
+    ['drive_arsip_file', () => app.driveArsipFile],
+    ['drive_izin', () => app.driveIzin],
+    ['drive_akses_pegawai', () => app.driveAksesPegawai],
+    ['laporan_tautan_item', () => app.laporanTautanItem],
+    ['laporan_tautan_email', () => app.laporanTautanEmail],
+  ] as const)('kolom app.%s sama persis dengan skema Drizzle (nama, wajib isi, punya bawaan)', async (tableName, table) => {
+    const result = await client.pool.query<{ nama: string; wajib: boolean; bawaan: boolean }>(
+      `select column_name as nama, is_nullable = 'NO' as wajib, column_default is not null as bawaan
+         from information_schema.columns
+        where table_schema = 'app' and table_name = $1
+        order by column_name`,
       [tableName],
     )
-    const actual = result.rows.map((r) => r.column_name).sort()
-    const expected = getTableConfig(table() as PgTable).columns.map((c) => c.name).sort()
-    expect(actual).toEqual(expected)
+    const expected = getTableConfig(table() as PgTable).columns
+      .map((c) => ({ nama: c.name, wajib: c.notNull, bawaan: c.hasDefault }))
+      .sort((a, b) => (a.nama < b.nama ? -1 : 1))
+    expect(result.rows).toEqual(expected)
   })
 
   it('semua index, unique, FK, dan CHECK Drizzle ada di database', async () => {
     const expectedConstraints: string[] = []
     const expectedIndexes: string[] = []
-    for (const table of [app.googleDriveAkun, app.laporanTautanDriveFile, app.driveJob, app.laporanTautan]) {
+    for (const table of [
+      app.googleDriveAkun, app.laporanTautanDriveFile, app.driveJob, app.laporanTautan, app.driveFolder, app.driveArsipDokumen,
+      app.driveArsipFile, app.driveIzin, app.driveAksesPegawai, app.laporanTautanItem, app.laporanTautanEmail,
+    ]) {
       const config = getTableConfig(table as PgTable)
       expectedIndexes.push(...config.indexes.map((i) => i.config.name!))
       expectedConstraints.push(
@@ -154,7 +166,9 @@ describe('struktur migrasi 0024', () => {
     const def = (name: string) => indexes.rows.find((r) => r.indexname === name)?.indexdef ?? ''
     expect(def('google_drive_akun_satu_aktif')).toMatch(/UNIQUE INDEX .*WHERE \(status = 'AKTIF'::text\)/)
     expect(def('google_drive_akun_email_belum_diputus')).toMatch(/UNIQUE INDEX .*WHERE \(status <> 'DIPUTUS'::text\)/)
-    expect(def('drive_job_satu_menunggu')).toMatch(/UNIQUE INDEX .*\(tautan_id, jenis\) WHERE \(status = 'MENUNGGU'::text\)/)
+    expect(def('laporan_tautan_email_satu_aktif')).toMatch(/UNIQUE INDEX .*\(tautan_id, email\) WHERE \(dicabut_pada IS NULL\)/)
+    expect(def('drive_akses_pegawai_email_unique')).toMatch(/UNIQUE INDEX .*\(lower\(email\)\)/)
+    expect(def('drive_job_satu_menunggu')).toMatch(/UNIQUE INDEX .*\(akun_id, jenis, target_id\) WHERE \(status = 'MENUNGGU'::text\)/)
   })
 })
 
@@ -319,37 +333,38 @@ describe('app.laporan_tautan_drive_file', () => {
 describe('app.drive_job', () => {
   async function insertJob(
     tx: Tx,
-    values: { akunId: string; tautanId: string; status: 'MENUNGGU' | 'SELESAI'; jenis?: 'SINKRON_TAUTAN' },
+    values: { akunId: string; targetId: string; status: 'MENUNGGU' | 'SELESAI'; jenis?: 'SINKRON_TAUTAN' },
   ) {
     await tx.insert(app.driveJob).values({
       jenis: values.jenis ?? 'SINKRON_TAUTAN',
       akunId: values.akunId,
-      tautanId: values.tautanId,
+      targetId: values.targetId,
       prioritas: 10,
       status: values.status,
     })
   }
 
-  it('satu MENUNGGU + satu SELESAI untuk (tautan, jenis) yang sama diterima', async () => {
+  it('satu MENUNGGU + satu SELESAI untuk (akun, jenis, target) yang sama diterima', async () => {
     await inRollback(async (tx) => {
       const akunId = await insertAkun(tx, { status: 'NONAKTIF' })
-      const tautanId = await insertDriveTautan(tx, akunId)
-      await insertJob(tx, { akunId, tautanId, status: 'SELESAI' })
-      await insertJob(tx, { akunId, tautanId, status: 'MENUNGGU' })
-      await tx.insert(app.driveJob).values({ jenis: 'HAPUS_TAUTAN', akunId, tautanId, prioritas: 0, status: 'MENUNGGU' })
+      const targetId = randomUUID()
+      await insertJob(tx, { akunId, targetId, status: 'SELESAI' })
+      await insertJob(tx, { akunId, targetId, status: 'MENUNGGU' })
+      await insertJob(tx, { akunId: await insertAkun(tx, { status: 'NONAKTIF' }), targetId, status: 'MENUNGGU' })
+      await tx.insert(app.driveJob).values({ jenis: 'HAPUS_TAUTAN', akunId, targetId, prioritas: 0, status: 'MENUNGGU' })
     })
   })
 
-  it('menolak dua job MENUNGGU dengan (tautan, jenis) sama (23505)', async () => {
+  it('menolak dua job MENUNGGU dengan (akun, jenis, target) sama (23505)', async () => {
     await inRollback(async (tx) => {
       const akunId = await insertAkun(tx, { status: 'NONAKTIF' })
-      const tautanId = await insertDriveTautan(tx, akunId)
-      await insertJob(tx, { akunId, tautanId, status: 'MENUNGGU' })
+      const targetId = randomUUID()
+      await insertJob(tx, { akunId, targetId, status: 'MENUNGGU' })
       await expectPgError(
         tx,
         '23505',
         'drive_job_satu_menunggu',
-        (sp) => insertJob(sp, { akunId, tautanId, status: 'MENUNGGU' }),
+        (sp) => insertJob(sp, { akunId, targetId, status: 'MENUNGGU' }),
       )
     })
   })
@@ -357,8 +372,8 @@ describe('app.drive_job', () => {
   it('menolak jenis, status, dan galat_kategori di luar daftar (23514)', async () => {
     await inRollback(async (tx) => {
       const akunId = await insertAkun(tx, { status: 'NONAKTIF' })
-      const tautanId = await insertDriveTautan(tx, akunId)
-      const base = { akunId, tautanId, prioritas: 10 }
+      const targetId = randomUUID()
+      const base = { akunId, targetId, prioritas: 10 }
       await expectPgError(tx, '23514', 'drive_job_jenis_check', (sp) => sp.insert(app.driveJob)
         .values({ ...base, jenis: 'LAINNYA' as never, status: 'MENUNGGU' }))
       await expectPgError(tx, '23514', 'drive_job_status_check', (sp) => sp.insert(app.driveJob)
@@ -369,13 +384,89 @@ describe('app.drive_job', () => {
   })
 })
 
+describe('arsip di Google Drive (0027)', () => {
+  async function insertFolder(tx: Tx, akunId: string, kunci: string, indukId: string | null = null) {
+    const [row] = await tx.insert(app.driveFolder).values({ akunId, kunci, indukId, nama: 'Uji' }).returning()
+    return row
+  }
+  async function insertArsip(tx: Tx, akunId: string, folderId: string | null = null, sumberId: string = randomUUID()) {
+    const [row] = await tx.insert(app.driveArsipDokumen)
+      .values({ akunId, sumber: 'DOKUMEN', sumberId, folderId }).returning()
+    return row
+  }
+
+  it('satu folder per (akun, kunci), dan satu arsip per (akun, dokumen); dokumen tidak perlu ada', async () => {
+    await inRollback(async (tx) => {
+      const akunId = await insertAkun(tx, { status: 'NONAKTIF' })
+      const akunLain = await insertAkun(tx, { status: 'NONAKTIF' })
+      await insertFolder(tx, akunId, 'ARSIP')
+      await insertFolder(tx, akunLain, 'ARSIP')
+      await expectPgError(tx, '23505', 'drive_folder_akun_id_kunci_unique', (sp) => insertFolder(sp, akunId, 'ARSIP'))
+
+      const arsip = await insertArsip(tx, akunId)
+      expect(arsip).toMatchObject({ status: 'MENUNGGU', alasanHapus: null })
+      await insertArsip(tx, akunLain, null, arsip.sumberId)
+      await expectPgError(tx, '23505', 'drive_arsip_dokumen_sumber_unique', (sp) => insertArsip(sp, akunId, null, arsip.sumberId))
+    })
+  })
+
+  it('menghapus folder menghapus izinnya dan melepas dokumen arsip, tetapi ditolak selama masih punya isi', async () => {
+    await inRollback(async (tx) => {
+      const akunId = await insertAkun(tx, { status: 'NONAKTIF' })
+      const induk = await insertFolder(tx, akunId, 'ARSIP')
+      const anak = await insertFolder(tx, akunId, 'DOK:uji', induk.id)
+      const arsip = await insertArsip(tx, akunId, anak.id)
+      await tx.insert(app.driveIzin).values({ folderId: anak.id, email: 'pegawai@example.test', userId })
+
+      await expectPgError(tx, '23503', 'drive_folder_induk_id_drive_folder_id_fk', (sp) => sp
+        .delete(app.driveFolder).where(eq(app.driveFolder.id, induk.id)))
+
+      await tx.delete(app.driveFolder).where(eq(app.driveFolder.id, anak.id))
+      expect(await tx.select().from(app.driveIzin).where(eq(app.driveIzin.folderId, anak.id))).toEqual([])
+      const [sisa] = await tx.select().from(app.driveArsipDokumen).where(eq(app.driveArsipDokumen.id, arsip.id))
+      expect(sisa.folderId).toBeNull()
+    })
+  })
+
+  it('email izin huruf kecil dan unik per folder; email pegawai unik tanpa membedakan huruf', async () => {
+    await inRollback(async (tx) => {
+      const { id: folderId } = await insertFolder(tx, await insertAkun(tx, { status: 'NONAKTIF' }), 'ARSIP')
+      const izin = (sp: Tx, email: string) => sp.insert(app.driveIzin).values({ folderId, email })
+      await izin(tx, 'a@example.test')
+      await expectPgError(tx, '23505', 'drive_izin_folder_id_email_unique', (sp) => izin(sp, 'a@example.test'))
+      await expectPgError(tx, '23514', 'drive_izin_email_check', (sp) => izin(sp, 'A@Example.test'))
+
+      const pengguna = await tx.execute<{ id: string }>(sql`select id from auth.users limit 2`)
+      expect(pengguna.rows).toHaveLength(2)
+      await tx.insert(app.driveAksesPegawai).values({ userId: pengguna.rows[0].id, email: 'sama@example.test' })
+      await expectPgError(tx, '23505', 'drive_akses_pegawai_email_unique', (sp) => sp.insert(app.driveAksesPegawai)
+        .values({ userId: pengguna.rows[1].id, email: 'SAMA@example.test' }))
+    })
+  })
+
+  it('email tautan: satu yang aktif, dan boleh ditambahkan lagi setelah dicabut', async () => {
+    await inRollback(async (tx) => {
+      const tautanId = await insertDriveTautan(tx, await insertAkun(tx, { status: 'NONAKTIF' }))
+      const tambah = (sp: Tx) => sp.insert(app.laporanTautanEmail)
+        .values({ tautanId, email: 'tamu@example.test', ditambahkanOleh: userId })
+      await tambah(tx)
+      await expectPgError(tx, '23505', 'laporan_tautan_email_satu_aktif', tambah)
+      await tx.update(app.laporanTautanEmail).set({ dicabutPada: new Date(), dicabutOleh: userId })
+        .where(eq(app.laporanTautanEmail.tautanId, tautanId))
+      await tambah(tx)
+    })
+  })
+})
+
 describe('audit.audit_log menerima entity type dan aksi Drive', () => {
-  it('insert DRIVE_AKUN_DIHUBUNGKAN untuk GOOGLE_DRIVE_AKUN dan DRIVE_TAUTAN_SIAP untuk LAPORAN_TAUTAN tanpa aktor', async () => {
+  it('insert DRIVE_AKUN_DIHUBUNGKAN untuk GOOGLE_DRIVE_AKUN dan DRIVE_TAUTAN_SIAP untuk LAPORAN_TAUTAN tanpa aktor, beserta entity type dan aksi 0027', async () => {
     const audit = await import('#/db/schema/audit')
     await inRollback(async (tx) => {
       await tx.insert(audit.auditLog).values([
         { entityType: 'GOOGLE_DRIVE_AKUN', entityId: randomUUID(), aksi: 'DRIVE_AKUN_DIHUBUNGKAN', actorUserId: userId },
         { entityType: 'LAPORAN_TAUTAN', entityId: randomUUID(), aksi: 'DRIVE_TAUTAN_SIAP', actorUserId: null },
+        { entityType: 'DOKUMEN', entityId: randomUUID(), aksi: 'DRIVE_ARSIP_DIHAPUS', actorUserId: null },
+        { entityType: 'PENGGUNA', entityId: userId, aksi: 'EMAIL_DRIVE_DIUBAH', actorUserId: userId },
       ])
     })
   })

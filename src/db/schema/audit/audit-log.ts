@@ -12,8 +12,8 @@ import { users } from '../auth/users'
 
 const auditSchema = pgSchema('audit')
 
-// Canonical entity_type values: DOKUMEN, GOOGLE_DRIVE_AKUN, LAPORAN_TAUTAN.
-export const AUDIT_ENTITY_TYPE_VALUES = ['DOKUMEN', 'GOOGLE_DRIVE_AKUN', 'LAPORAN_TAUTAN'] as const
+// Canonical entity_type values: DOKUMEN, GOOGLE_DRIVE_AKUN, LAPORAN_TAUTAN, PENGGUNA.
+export const AUDIT_ENTITY_TYPE_VALUES = ['DOKUMEN', 'GOOGLE_DRIVE_AKUN', 'LAPORAN_TAUTAN', 'PENGGUNA'] as const
 export type AuditEntityType = typeof AUDIT_ENTITY_TYPE_VALUES[number]
 
 // Canonical aksi values:
@@ -26,7 +26,11 @@ export type AuditEntityType = typeof AUDIT_ENTITY_TYPE_VALUES[number]
 // - DRIVE_AKUN_DIPUTUS: admin memutus akun Google Drive (refresh token dihapus).
 // - DRIVE_TAUTAN_SIAP: runner selesai menyalin tautan DRIVE ke Google Drive.
 // - DRIVE_TAUTAN_DIHAPUS: runner menghapus folder tautan DRIVE yang dicabut.
-// - DRIVE_FILE_DIHAPUS: runner menghapus salinan file karena pemusnahan/pembersihan/hapus permanen.
+// - DRIVE_FILE_DIHAPUS: hanya riwayat tautan lama (salinan file per tautan).
+// - DRIVE_ARSIP_DIHAPUS: runner menghapus folder arsip satu dokumen.
+// - EMAIL_DRIVE_DIUBAH: email Google pegawai untuk membuka arsip diganti atau dicabut.
+// - TAUTAN_EMAIL_DITAMBAHKAN / TAUTAN_EMAIL_DICABUT: email luar pada satu tautan Drive.
+// - TAUTAN_DICABUT_ADMIN: ADMIN mencabut tautan milik pengguna lain.
 // Aksi DRIVE_* oleh runner tercatat dengan actor_user_id null.
 export const AUDIT_LOG_AKSI_VALUES = [
   'DOKUMEN_LAMPIRAN_DIBERSIHKAN',
@@ -38,6 +42,11 @@ export const AUDIT_LOG_AKSI_VALUES = [
   'DRIVE_TAUTAN_SIAP',
   'DRIVE_TAUTAN_DIHAPUS',
   'DRIVE_FILE_DIHAPUS',
+  'DRIVE_ARSIP_DIHAPUS',
+  'EMAIL_DRIVE_DIUBAH',
+  'TAUTAN_EMAIL_DITAMBAHKAN',
+  'TAUTAN_EMAIL_DICABUT',
+  'TAUTAN_DICABUT_ADMIN',
 ] as const
 export type AuditLogAksi = typeof AUDIT_LOG_AKSI_VALUES[number]
 
@@ -64,7 +73,7 @@ export const auditLog = auditSchema.table(
     index('idx_audit_log_aksi_created_at').on(table.aksi, table.createdAt),
     check(
       'audit_log_entity_type_check',
-      sql`${table.entityType} in ('DOKUMEN', 'GOOGLE_DRIVE_AKUN', 'LAPORAN_TAUTAN')`,
+      sql`${table.entityType} in ('DOKUMEN', 'GOOGLE_DRIVE_AKUN', 'LAPORAN_TAUTAN', 'PENGGUNA')`,
     ),
     check(
       'audit_log_aksi_check',
@@ -77,7 +86,12 @@ export const auditLog = auditSchema.table(
         'DRIVE_AKUN_DIPUTUS',
         'DRIVE_TAUTAN_SIAP',
         'DRIVE_TAUTAN_DIHAPUS',
-        'DRIVE_FILE_DIHAPUS'
+        'DRIVE_FILE_DIHAPUS',
+        'DRIVE_ARSIP_DIHAPUS',
+        'EMAIL_DRIVE_DIUBAH',
+        'TAUTAN_EMAIL_DITAMBAHKAN',
+        'TAUTAN_EMAIL_DICABUT',
+        'TAUTAN_DICABUT_ADMIN'
       )`,
     ),
   ],

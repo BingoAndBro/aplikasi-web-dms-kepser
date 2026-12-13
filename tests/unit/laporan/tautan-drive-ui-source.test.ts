@@ -35,8 +35,8 @@ describe('Dialog Bagikan Tautan — pilihan Google Drive', () => {
     expect(source).toContain('apiFetch<GoogleDriveStatusResponse>(GOOGLE_DRIVE_API.STATUS)')
     expect(source).toContain('DRIVE_ALASAN_TIDAK_TERSEDIA[')
     expect(source).toContain('Status Google Drive tidak dapat dimuat')
-    // Tiga alasan SPEC 10.1 datang dari konstanta bersama, bukan ditulis ulang di komponen.
-    expect(Object.keys(DRIVE_ALASAN_TIDAK_TERSEDIA).sort()).toEqual(['BELUM_ADA_AKUN', 'BELUM_DIKONFIGURASI', 'PERLU_HUBUNG_ULANG'])
+    // Alasan datang dari konstanta bersama, bukan ditulis ulang di komponen.
+    expect(Object.keys(DRIVE_ALASAN_TIDAK_TERSEDIA).sort()).toEqual(['BELUM_ADA_AKUN', 'BELUM_DIKONFIGURASI', 'PERLU_HUBUNG_ULANG', 'SEDANG_DIPERBARUI'])
     for (const pesan of Object.values(DRIVE_ALASAN_TIDAK_TERSEDIA)) {
       expect(source).not.toContain(pesan)
     }

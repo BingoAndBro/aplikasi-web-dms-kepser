@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
     selectKinerjaDokumenIds: vi.fn(),
     selectExistingManualArsipIds: vi.fn(),
     insertTautan: vi.fn(),
-    insertTautanDrive: vi.fn(),
     findTautanByToken: vi.fn(),
     findTautanById: vi.fn(),
     recordTautanAccess: vi.fn(),
@@ -35,11 +34,9 @@ const mocks = vi.hoisted(() => ({
   createLogicalPathFileResponse: vi.fn(),
   createManualArsipAttachmentFileResponse: vi.fn(),
   getDriveAvailability: vi.fn(),
-  rencanakanFileDrive: vi.fn(),
 }))
 
 vi.mock('#/lib/google-drive/availability', () => ({ getDriveAvailability: mocks.getDriveAvailability }))
-vi.mock('#/lib/google-drive/rencana-file', () => ({ rencanakanFileDrive: mocks.rencanakanFileDrive }))
 
 vi.mock('#/lib/laporan/tautan-repository', () => mocks.repository)
 
@@ -789,77 +786,8 @@ describe('tautan per lampiran (/lampiran/...)', () => {
 
 describe('tautan DRIVE (section 08)', () => {
   const AKUN_ID = '22222222-2222-4222-8222-222222222222'
-  const PLAN_FILE = {
-    sumber: 'DOKUMEN',
-    dokumenId: DOC_A,
-    lampiranIndex: 0,
-    manualArsipId: null,
-    attachmentId: null,
-    kunci: `DOKUMEN:${DOC_A}:0`,
-    namaFile: 'Kuitansi.pdf',
-    labelDokumen: '01_Dokumen A',
-    urutan: 0,
-    contentType: 'application/pdf',
-  }
-
-  beforeEach(() => {
-    mocks.getDriveAvailability.mockResolvedValue({ tersedia: true, alasan: null, akunId: AKUN_ID })
-    mocks.repository.loadTautanDokumenRows.mockResolvedValue([{ id: DOC_A }])
-    mocks.repository.loadTautanManualRows.mockResolvedValue([{ id: MANUAL_A }])
-    vi.mocked(buildLaporanZipEntries).mockResolvedValue([{ folderPath: '01_Dokumen A', files: [] }] as never)
-    vi.mocked(buildManualArsipZipEntries).mockResolvedValue([{ folderPath: '02_Manual', files: [] }] as never)
-    mocks.rencanakanFileDrive.mockReturnValue({ files: [PLAN_FILE], dilewati: [{ label: '02_Manual', alasan: 'tanpa lampiran tersedia' }] })
-    mocks.repository.insertTautanDrive.mockImplementation(async ({ values, akunId }: { values: Record<string, unknown>; akunId: string }) => tautanRow({
-      ...values,
-      akses: 'DRIVE',
-      driveAkunId: akunId,
-      driveStatus: 'MENUNGGU',
-    }))
-  })
-
-  it('creates a DRIVE tautan in one repository transaction: row + planned files + job', async () => {
-    mocks.repository.selectKetuaTimKegiatanIds.mockResolvedValue([KEGIATAN_ID])
-    mocks.repository.selectKegiatanDokumenIds.mockResolvedValue([DOC_A])
-    mocks.repository.selectManualArsipIdsByKegiatan.mockResolvedValue([MANUAL_A])
-
-    const result = await createTautanForSession(session(), request({
-      sumber: 'LAPORAN_KEGIATAN',
-      akses: 'DRIVE',
-      dokumen_ids: [DOC_A, DOC_OUTSIDE],
-      manual_arsip_ids: [MANUAL_A],
-    }))
-
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-    expect(result.jumlahDiabaikan).toBe(1)
-    expect(result.tautan.driveStatus).toBe('MENUNGGU')
-    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
-    // Rencana file dibangun dari helper ZIP yang sama untuk snapshot yang SUDAH disaring.
-    expect(mocks.repository.loadTautanDokumenRows).toHaveBeenCalledWith([DOC_A])
-    expect(mocks.repository.loadTautanManualRows).toHaveBeenCalledWith([MANUAL_A])
-    expect(mocks.rencanakanFileDrive).toHaveBeenCalledWith([
-      { folderPath: '01_Dokumen A', files: [] },
-      { folderPath: '02_Manual', files: [] },
-    ])
-    expect(mocks.repository.insertTautanDrive).toHaveBeenCalledTimes(1)
-    const [input] = mocks.repository.insertTautanDrive.mock.calls[0]
-    expect(input).toMatchObject({
-      akunId: AKUN_ID,
-      files: [PLAN_FILE],
-      dilewati: [{ label: '02_Manual', alasan: 'tanpa lampiran tersedia' }],
-      values: {
-        sumber: 'LAPORAN_KEGIATAN',
-        judul: 'Laporan Saya - Oktober 2026',
-        dokumenIds: [DOC_A],
-        manualArsipIds: [MANUAL_A],
-        createdBy: USER_ID,
-      },
-    })
-    expect(input.values.token).toMatch(/^[A-Za-z0-9_-]{32}$/)
-    expect(input.now).toBeInstanceOf(Date)
-  })
-
   it.each([
+    ['SEDANG_DIPERBARUI', 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai'],
     ['BELUM_DIKONFIGURASI', 'Fitur Google Drive belum dikonfigurasi'],
     ['BELUM_ADA_AKUN', 'Belum ada akun Google Drive terhubung — hubungi Admin'],
     ['PERLU_HUBUNG_ULANG', 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin'],
@@ -870,7 +798,6 @@ describe('tautan DRIVE (section 08)', () => {
 
     expect(result).toEqual({ ok: false, status: 409, error: pesan, kode: alasan })
     expect(mocks.repository.selectSayaDokumenIds).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautanDrive).not.toHaveBeenCalled()
     expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
   })
 
@@ -881,24 +808,16 @@ describe('tautan DRIVE (section 08)', () => {
 
     expect(result).toMatchObject({ ok: false, status: 413 })
     expect(mocks.getDriveAvailability).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautanDrive).not.toHaveBeenCalled()
+    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
   })
 
-  it('scopes the DRIVE snapshot exactly like LOGIN (nothing left -> 400, no Drive rows)', async () => {
-    mocks.repository.selectSayaDokumenIds.mockResolvedValue([])
+  it('tidak pernah membuat tautan DRIVE walau Drive tersedia (tautan versi baru belum ada)', async () => {
+    mocks.getDriveAvailability.mockResolvedValue({ tersedia: true, alasan: null, akunId: AKUN_ID })
 
-    const result = await createTautanForSession(session(), request({ akses: 'DRIVE', dokumen_ids: [DOC_OUTSIDE] }))
+    const result = await createTautanForSession(session(), request({ akses: 'DRIVE' }))
 
-    expect(result).toMatchObject({ ok: false, status: 400 })
-    expect(mocks.rencanakanFileDrive).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautanDrive).not.toHaveBeenCalled()
-  })
-
-  it('PJ Kinerja role check still applies to DRIVE', async () => {
-    const result = await createTautanForSession(session(['PEGAWAI']), request({ sumber: 'LAPORAN_KINERJA', akses: 'DRIVE' }))
-
-    expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(mocks.repository.insertTautanDrive).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ ok: false, status: 409, kode: 'SEDANG_DIPERBARUI' })
+    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
   })
 
   it('LOGIN / PUBLIK never consult Google Drive', async () => {
@@ -908,7 +827,6 @@ describe('tautan DRIVE (section 08)', () => {
     await createTautanForSession(session(), request({ akses: 'LOGIN' }))
 
     expect(mocks.getDriveAvailability).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautanDrive).not.toHaveBeenCalled()
     expect(mocks.repository.insertTautan).toHaveBeenCalledTimes(2)
   })
 

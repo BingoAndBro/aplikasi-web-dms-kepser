@@ -30,11 +30,12 @@ describe('buildDriveFolderName', () => {
 })
 
 describe('teks dan pesan Drive', () => {
-  it('memuat tiga alasan tidak tersedia sesuai SPEC 10.1', () => {
+  it('memuat pesan untuk setiap alasan tidak tersedia', () => {
     expect(DRIVE_ALASAN_TIDAK_TERSEDIA).toEqual({
       BELUM_DIKONFIGURASI: 'Fitur Google Drive belum dikonfigurasi',
       BELUM_ADA_AKUN: 'Belum ada akun Google Drive terhubung — hubungi Admin',
       PERLU_HUBUNG_ULANG: 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin',
+      SEDANG_DIPERBARUI: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
     })
   })
 

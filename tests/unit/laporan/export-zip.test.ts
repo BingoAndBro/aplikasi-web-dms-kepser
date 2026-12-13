@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DocumentZipTooManyEntriesError } from '#/lib/export/document-zip'
-import type { LaporanZipEntry } from '#/lib/export/laporan-zip-entries'
 import { extractContentDispositionFilename } from '#/lib/file-helpers'
+import type { DokumenZip } from '#/lib/susunan/susunan-zip'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_USER_ID = '22222222-2222-4222-8222-222222222222'
@@ -115,7 +115,7 @@ describe('POST /api/laporan/saya.export-zip', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
     mocks.getLocalServerSession.mockResolvedValue(session())
-    mocks.buildLaporanZipEntries.mockResolvedValue([] as LaporanZipEntry[])
+    mocks.buildLaporanZipEntries.mockResolvedValue([] as DokumenZip[])
     mocks.streamDocumentZip.mockImplementation(async () => new Response('zip', {
       status: 200,
       headers: { 'Content-Type': 'application/zip' },
@@ -239,7 +239,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
     mocks.getLocalServerSession.mockResolvedValue(session())
-    mocks.buildLaporanZipEntries.mockResolvedValue([] as LaporanZipEntry[])
+    mocks.buildLaporanZipEntries.mockResolvedValue([] as DokumenZip[])
     mocks.streamDocumentZip.mockImplementation(async () => new Response('zip', {
       status: 200,
       headers: { 'Content-Type': 'application/zip' },
@@ -361,12 +361,11 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
 
 describe('?mode=rencana (saya dan kegiatan)', () => {
   const ids = Array.from({ length: 501 }, (_, i) => `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`)
-  const entri = (id: string): LaporanZipEntry => ({
+  const entri = (id: string): DokumenZip => ({
     dokumen: {
       sumber: 'DOKUMEN', id, asal: 'PENGAJUAN', fungsiId: 'f1', fungsiNama: 'Sosial',
       kegiatanId: KEGIATAN_ID, kegiatanNama: 'Susenas', tanggal: '2026-05-29', nama: 'Dokumen',
     },
-    folderPath: 'x',
     files: [],
   })
 

@@ -3,8 +3,6 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  buildManualDocumentFolderName,
-  buildWorkflowDocumentFolderName,
   buildZipPlan,
   DocumentZipTooLargeError,
   DocumentZipTooManyEntriesError,
@@ -134,22 +132,6 @@ describe('buildZipPlan (murni, tanpa file system)', () => {
   it('menolak lebih dari 500 dokumen', () => {
     expect(() => buildZipPlan(banyakDokumen(501), BASE_OPTIONS)).toThrow(DocumentZipTooManyEntriesError)
     expect(() => buildZipPlan(banyakDokumen(500), BASE_OPTIONS)).not.toThrow()
-  })
-})
-
-describe('nama folder lama (masih dipakai salinan tautan Google Drive)', () => {
-  it('dokumen alur: tanggal, judul, dan 8 karakter ID', () => {
-    expect(buildWorkflowDocumentFolderName({
-      id: 'abcdefgh-1111-2222-3333-444444444444', judul: 'Judul Dokumen', tanggal: '2026-05-29T10:00:00.000Z',
-    })).toBe('2026-05-29_Judul_Dokumen_abcdefgh')
-    expect(buildWorkflowDocumentFolderName({
-      id: 'aaaaaaaa-1111-2222-3333-444444444444', judul: '/\\😀', tanggal: '2026-01-01',
-    })).toBe('2026-01-01_Dokumen_aaaaaaaa')
-  })
-
-  it('dokumen tambahan: awalan [Manual]', () => {
-    expect(buildManualDocumentFolderName({ id: 'zzzzzzzz-1111-2222-3333-444444444444', judul: 'Judul Manual' }))
-      .toBe('[Manual] Judul_Manual_zzzzzzzz')
   })
 })
 

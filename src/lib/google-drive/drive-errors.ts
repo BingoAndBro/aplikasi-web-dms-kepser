@@ -26,6 +26,16 @@ const RATE_LIMIT_REASONS = new Set([
   'dailyLimitExceeded',
 ])
 
+/**
+ * Google menolak email penerima izin. BELUM TERBUKTI dengan akun nyata: nilainya dari
+ * dokumentasi, dan akan dicocokkan saat uji dengan akun percobaan (Spec A bagian 12 no. 1).
+ * Ini satu-satunya tempat yang perlu diubah bila kodenya ternyata lain.
+ */
+const EMAIL_DITOLAK_REASONS = new Set([
+  'invalidSharingRequest',
+  'cannotInviteNonGoogleUser',
+])
+
 const NETWORK_CODES = new Set([
   'ECONNRESET',
   'ETIMEDOUT',
@@ -88,6 +98,9 @@ export function classifyDriveError(error: unknown): DriveApiError {
   if (oauthError === 'invalid_grant' || status === 401) return new DriveApiError('TOKEN_TIDAK_VALID')
   if (status === 403 && reason === 'storageQuotaExceeded') return new DriveApiError('KUOTA_PENUH')
   if (status === 403 && reason !== null && RATE_LIMIT_REASONS.has(reason)) return new DriveApiError('SEMENTARA')
+  if ((status === 400 || status === 403) && reason !== null && EMAIL_DITOLAK_REASONS.has(reason)) {
+    return new DriveApiError('EMAIL_DITOLAK')
+  }
   if (status === 408 || status === 429 || (status !== null && status >= 500)) return new DriveApiError('SEMENTARA')
   if (status === 404) return new DriveApiError('TIDAK_DITEMUKAN')
   if (status === null && isNetworkOrTimeout(record)) return new DriveApiError('SEMENTARA')

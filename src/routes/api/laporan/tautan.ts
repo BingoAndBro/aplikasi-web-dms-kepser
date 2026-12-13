@@ -19,8 +19,8 @@ import { requireSameOrigin } from '#/lib/security/same-origin'
 // Tautan Laporan milik pengguna yang sedang login (lihat src/lib/laporan/tautan.ts).
 // POST membuat tautan baru dari daftar dokumen yang sedang ditampilkan halaman
 // laporan; GET mengembalikan riwayat tautan pengguna untuk dialog Riwayat Tautan,
-// termasuk status salinan Google Drive (SPEC 10.2). Keduanya memicu runner Drive
-// (POST hanya untuk tautan DRIVE) tanpa menunggu hasilnya.
+// termasuk status salinan Google Drive (SPEC 10.2). GET memicu runner Drive tanpa
+// menunggu hasilnya. POST menolak akses DRIVE (409) selama tautan Drive diperbarui.
 export const Route = createFileRoute('/api/laporan/tautan')({
   ssr: false,
   server: {
@@ -99,7 +99,6 @@ export const Route = createFileRoute('/api/laporan/tautan')({
             jumlah_dokumen: item.jumlah_dokumen,
             jumlah_diabaikan: result.jumlahDiabaikan,
           }
-          if (result.tautan.akses === TAUTAN_AKSES.DRIVE) triggerDriveRunner()
           return Response.json(body, { status: 201 })
         } catch {
           console.error('[laporan/tautan] create error')

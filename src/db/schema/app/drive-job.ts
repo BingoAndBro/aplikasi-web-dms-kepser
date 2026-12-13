@@ -5,10 +5,23 @@ import { laporanTautan } from './laporan-tautan'
 
 const appSchema = pgSchema('app')
 
-// SINKRON_TAUTAN: buat folder tautan, unggah lampiran, DAFTAR_ISI.txt, bagikan.
-// HAPUS_TAUTAN: hapus folder tautan yang dicabut.
-// HAPUS_FILE: hapus semua baris file berstatus MENGHAPUS pada tautan itu.
-export const DRIVE_JOB_JENIS_VALUES = ['SINKRON_TAUTAN', 'HAPUS_TAUTAN', 'HAPUS_FILE'] as const
+// Jenis job dan tabel yang ditunjuk target_id:
+// SINKRON_DOKUMEN (drive_arsip_dokumen): menyamakan folder dan file satu dokumen.
+// SINKRON_FOLDER (drive_folder): nama, lokasi, dan keluar dari Sampah.
+// SINKRON_IZIN (drive_folder): menyamakan daftar Pelihat satu folder.
+// SINKRON_TAUTAN (laporan_tautan): folder kumpulan, shortcut, dan link.
+// HAPUS_TAUTAN (laporan_tautan): menghapus folder kumpulan.
+// PERIKSA_ARSIP (google_drive_akun): pemeriksaan harian dan pengisian arsip.
+// HAPUS_FILE: hanya riwayat tautan lama; tidak dibuat lagi.
+export const DRIVE_JOB_JENIS_VALUES = [
+  'SINKRON_DOKUMEN',
+  'SINKRON_FOLDER',
+  'SINKRON_IZIN',
+  'SINKRON_TAUTAN',
+  'HAPUS_TAUTAN',
+  'PERIKSA_ARSIP',
+  'HAPUS_FILE',
+] as const
 export type DriveJobJenis = typeof DRIVE_JOB_JENIS_VALUES[number]
 
 // MENUNGGU -> PROSES -> SELESAI | GAGAL | DIBATALKAN; PROSES -> MENUNGGU saat
@@ -22,6 +35,7 @@ export const DRIVE_GALAT_KATEGORI_VALUES = [
   'TOKEN_TIDAK_VALID',
   'KUOTA_PENUH',
   'TIDAK_DITEMUKAN',
+  'EMAIL_DITOLAK',
   'PERMANEN',
   'AKUN_DIPUTUS',
 ] as const
@@ -38,10 +52,12 @@ export const driveJob = appSchema.table(
     akunId: uuid('akun_id')
       .notNull()
       .references(() => googleDriveAkun.id, { onDelete: 'restrict', onUpdate: 'no action' }),
+    // Tanpa FK: tabelnya tergantung jenis, dan job hapus boleh hidup lebih lama dari barisnya.
+    targetId: uuid('target_id').notNull(),
+    // Hanya terisi pada job lama; dihapus di migrasi 0028. Kode baru memakai targetId.
     tautanId: uuid('tautan_id')
-      .notNull()
       .references(() => laporanTautan.id, { onDelete: 'no action', onUpdate: 'no action' }),
-    // HAPUS_* = 0 (lebih dulu), SINKRON_TAUTAN = 10.
+    // Angka kecil lebih dulu; nilai bawaannya di DRIVE_JOB_PRIORITAS (jobs.ts).
     prioritas: integer('prioritas').notNull(),
     status: text('status').$type<DriveJobStatus>().notNull(),
     percobaan: integer('percobaan').notNull().default(0),
@@ -55,13 +71,14 @@ export const driveJob = appSchema.table(
   (table) => [
     index('idx_drive_job_antrean').on(table.status, table.prioritas, table.jadwalBerikut),
     index('idx_drive_job_tautan').on(table.tautanId),
-    // Satu job MENUNGGU per (tautan, jenis); enqueue kedua cukup memajukan jadwal.
+    index('idx_drive_job_target').on(table.targetId, table.status),
+    // Satu job MENUNGGU per (akun, jenis, target); enqueue kedua cukup memajukannya.
     uniqueIndex('drive_job_satu_menunggu')
-      .on(table.tautanId, table.jenis)
+      .on(table.akunId, table.jenis, table.targetId)
       .where(sql`${table.status} = 'MENUNGGU'`),
     check(
       'drive_job_jenis_check',
-      sql`${table.jenis} in ('SINKRON_TAUTAN', 'HAPUS_TAUTAN', 'HAPUS_FILE')`,
+      sql`${table.jenis} in ('SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'SINKRON_IZIN', 'SINKRON_TAUTAN', 'HAPUS_TAUTAN', 'PERIKSA_ARSIP', 'HAPUS_FILE')`,
     ),
     check(
       'drive_job_status_check',
@@ -69,7 +86,7 @@ export const driveJob = appSchema.table(
     ),
     check(
       'drive_job_galat_kategori_check',
-      sql`${table.galatKategori} IS NULL OR ${table.galatKategori} in ('SEMENTARA', 'TOKEN_TIDAK_VALID', 'KUOTA_PENUH', 'TIDAK_DITEMUKAN', 'PERMANEN', 'AKUN_DIPUTUS')`,
+      sql`${table.galatKategori} IS NULL OR ${table.galatKategori} in ('SEMENTARA', 'TOKEN_TIDAK_VALID', 'KUOTA_PENUH', 'TIDAK_DITEMUKAN', 'EMAIL_DITOLAK', 'PERMANEN', 'AKUN_DIPUTUS')`,
     ),
   ],
 )

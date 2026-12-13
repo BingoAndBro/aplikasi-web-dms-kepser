@@ -42,15 +42,15 @@ beforeEach(() => {
 })
 
 describe('buildLaporanZipEntries', () => {
-  it('mengisi kunci DOKUMEN:<id>:<index> sesuai index lampiran asli (index yang tidak tersedia dilewati)', async () => {
+  it('lampiran yang tidak tersedia dilewati; nama lampiran lain tetap sesuai urutan aslinya', async () => {
     mocks.resolveDocumentLampiranReferenceFromContext.mockImplementation((_ctx: unknown, index: number) => (
       index === 1 ? { ok: false, status: 404, message: 'x' } : { ok: true, logicalPath: `dokumen/${DOC}/f${index}.pdf` }
     ))
 
     const [entry] = await buildLaporanZipEntries([row()])
-    expect(entry.files.map((file) => [file.kunci, file.logicalPath])).toEqual([
-      [`DOKUMEN:${DOC}:0`, `dokumen/${DOC}/f0.pdf`],
-      [`DOKUMEN:${DOC}:2`, `dokumen/${DOC}/f2.pdf`],
+    expect(entry.files.map((file) => [file.nama, file.logicalPath])).toEqual([
+      ['A', `dokumen/${DOC}/f0.pdf`],
+      ['C', `dokumen/${DOC}/f2.pdf`],
     ])
   })
 
@@ -102,7 +102,7 @@ describe('buildLaporanZipEntries', () => {
 describe('buildManualArsipZipEntries', () => {
   const manual = (id: string, status = 'AKTIF') => ({
     id, nama: 'Nota', tanggal: '2026-10-01', fungsi_id: 'f1', fungsi_nama: 'Sosial',
-    kegiatan_id: 'k1', kegiatan_nama: 'Susenas', komponen_nama: null, status_arsip: status,
+    kegiatan_id: 'k1', kegiatan_nama: 'Susenas', status_arsip: status,
   })
   const attachment = (id: string, manualId: string, overrides: Record<string, unknown> = {}) => ({
     id, manual_arsip_id: manualId, logical_path: `manual/${id}`, judul_lampiran: `Lampiran ${id}`,
@@ -114,9 +114,9 @@ describe('buildManualArsipZipEntries', () => {
 
     const entries = await buildManualArsipZipEntries([manual('m1'), manual('m2')])
 
-    expect(entries.map(entry => entry.files.map(file => [file.kunci, file.nama, file.ekstensi]))).toEqual([
-      [['MANUAL:m1:a1', 'Lampiran a1', 'jpg'], ['MANUAL:m1:a3', 'Lampiran a3', 'jpg']],
-      [['MANUAL:m2:a2', 'Lampiran a2', 'jpg']],
+    expect(entries.map(entry => entry.files.map(file => [file.nama, file.ekstensi]))).toEqual([
+      [['Lampiran a1', 'jpg'], ['Lampiran a3', 'jpg']],
+      [['Lampiran a2', 'jpg']],
     ])
     expect(entries[0].dokumen).toMatchObject({ sumber: 'MANUAL_ARSIP', asal: 'KASUBAG', fungsiId: 'f1', kegiatanId: 'k1', nama: 'Nota' })
   })

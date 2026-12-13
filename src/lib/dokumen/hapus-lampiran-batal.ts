@@ -4,8 +4,7 @@ import { eq } from 'drizzle-orm'
 import { auditLog } from '#/db/schema/audit'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { parseLampiranUrls } from '#/lib/dokumen/parse'
-import { muatPathLampiranTerlindungi } from '#/lib/dokumen/pembersihan-service'
-import { tandaiFileDihapusUntukSumber, type PenghapusanExecutor } from '#/lib/google-drive/penghapusan'
+import { muatPathLampiranTerlindungi, type PembersihanExecutor } from '#/lib/dokumen/pembersihan-service'
 import { deleteLogicalFilesSafely } from '#/lib/storage/logical-file-deletion'
 
 export class HapusLampiranBatalError extends Error {}
@@ -18,7 +17,7 @@ export class HapusLampiranBatalError extends Error {}
  * File yang masih dirujuk dokumen lain tidak dihapus.
  */
 export async function hapusLampiranDokumenBatal(
-  tx: PenghapusanExecutor,
+  tx: PembersihanExecutor,
   { dokumen, actorUserId, now }: {
     dokumen: { id: string; judul: string; namaDokumen: string | null; kegiatanJenisId: string; lampiranUrls: unknown }
     actorUserId: string
@@ -50,7 +49,6 @@ export async function hapusLampiranDokumenBatal(
       jumlah_lampiran: lampiran.length,
     },
   })
-  await tandaiFileDihapusUntukSumber(tx, { dokumenIds: [dokumen.id], keterangan: 'DIBERSIHKAN', now })
 
   const protectedLogicalPaths = await muatPathLampiranTerlindungi(tx, [dokumen.id])
   const laporan = await deleteLogicalFilesSafely(lampiran.map((item) => item.url), { protectedLogicalPaths })

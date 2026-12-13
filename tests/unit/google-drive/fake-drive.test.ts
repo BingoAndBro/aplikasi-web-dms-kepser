@@ -2,7 +2,7 @@ import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
-import { FakeDrive } from './helpers/fake-drive'
+import { FAKE_IZIN_PEMILIK, FakeDrive } from './helpers/fake-drive'
 
 async function rejection(promise: Promise<unknown>): Promise<DriveApiError> {
   const error = await promise.then(() => null, (e: unknown) => e)
@@ -29,7 +29,8 @@ describe('FakeDrive', () => {
       parents: [folder.id],
       mimeType: 'text/plain',
       content: 'baris 1\nbaris 2',
-      shared: false,
+      trashed: false,
+      permissions: [],
     })
     expect(drive.calls.map((c) => c.method)).toEqual(['createFolder', 'createFolder', 'uploadFile'])
     expect(drive.listChildren(folder.id).map((o) => o.id)).toEqual([file.id])
@@ -38,7 +39,7 @@ describe('FakeDrive', () => {
     expect(drive.objects.get(file.id)?.content).toBe('baru')
   })
 
-  it('mencari anak berdasarkan appProperty, membagikan, dan memberi webViewLink', async () => {
+  it('mencari anak berdasarkan appProperty dan memberi webViewLink', async () => {
     const drive = new FakeDrive()
     const folder = await drive.createFolder({ name: 'Tautan', appProperties: {} })
     const file = await drive.uploadFile({
@@ -48,8 +49,6 @@ describe('FakeDrive', () => {
     await expect(drive.findChildByAppProperty({ parentId: folder.id, key: 'dmsKunci', value: 'K1' })).resolves.toBe(file.id)
     await expect(drive.findChildByAppProperty({ parentId: folder.id, key: 'dmsKunci', value: 'K2' })).resolves.toBeNull()
 
-    await drive.shareAnyoneReader(folder.id)
-    expect(drive.objects.get(folder.id)?.shared).toBe(true)
     await expect(drive.getWebViewLink(folder.id)).resolves.toBe(`https://drive.google.com/drive/folders/${folder.id}`)
     await expect(drive.fileExists(file.id)).resolves.toBe(true)
   })
@@ -115,6 +114,57 @@ describe('FakeDrive', () => {
     drive.failWhen(null)
     await drive.uploadFile({ parentId: folder.id, name: 'b.pdf', mimeType: 'application/pdf', body: 'x', appProperties: {} })
     expect(drive.listChildren(folder.id).map((o) => o.name)).toEqual(['a.pdf', 'b.pdf'])
+  })
+
+  it('izin folder diwarisi isinya, tidak ganda untuk email yang sama, dan bisa dicabut sekali', async () => {
+    const drive = new FakeDrive()
+    const folder = await drive.createFolder({ name: 'Arsip', appProperties: {} })
+    const file = await drive.uploadFile({ parentId: folder.id, name: 'a', mimeType: 'text/plain', body: 'x', appProperties: {} })
+
+    const izin = await drive.createPermission({ fileId: folder.id, email: 'pegawai@example.test' })
+    await expect(drive.createPermission({ fileId: folder.id, email: 'pegawai@example.test' })).resolves.toEqual(izin)
+    const pelihat = { id: izin.id, type: 'user', role: 'reader', email: 'pegawai@example.test' }
+    await expect(drive.listPermissions(file.id)).resolves.toEqual([FAKE_IZIN_PEMILIK, pelihat])
+
+    await drive.deletePermission({ fileId: folder.id, permissionId: izin.id })
+    await expect(drive.listPermissions(file.id)).resolves.toEqual([FAKE_IZIN_PEMILIK])
+    expect((await rejection(drive.deletePermission({ fileId: folder.id, permissionId: izin.id }))).kategori).toBe('TIDAK_DITEMUKAN')
+
+    drive.emailDitolak.add('bukan-google@example.test')
+    expect((await rejection(drive.createPermission({ fileId: folder.id, email: 'bukan-google@example.test' }))).kategori)
+      .toBe('EMAIL_DITOLAK')
+  })
+
+  it('folder di Sampah menyembunyikan isinya sampai updateItem mengeluarkannya; nama dan induk bisa diganti', async () => {
+    const drive = new FakeDrive()
+    const asal = await drive.createFolder({ name: 'Asal', appProperties: {} })
+    const tujuan = await drive.createFolder({ name: 'Tujuan', appProperties: {} })
+    const file = await drive.uploadFile({
+      parentId: asal.id, name: 'a', mimeType: 'text/plain', body: 'x', appProperties: { dmsKunci: 'K1' },
+    })
+
+    drive.objects.get(asal.id)!.trashed = true
+    await expect(drive.fileExists(file.id)).resolves.toBe(false)
+    await expect(drive.findChildByAppProperty({ parentId: asal.id, key: 'dmsKunci', value: 'K1' })).resolves.toBeNull()
+
+    await drive.updateItem({ fileId: asal.id, trashed: false })
+    await expect(drive.fileExists(file.id)).resolves.toBe(true)
+    await drive.updateItem({ fileId: file.id, name: 'b', parentId: tujuan.id })
+    expect(drive.objects.get(file.id)).toMatchObject({ name: 'b', parents: [tujuan.id] })
+  })
+
+  it('listAll memuat folder, file, dan shortcut, termasuk yang di Sampah', async () => {
+    const drive = new FakeDrive()
+    const folder = await drive.createFolder({ name: 'Arsip', appProperties: {} })
+    const file = await drive.uploadFile({ parentId: folder.id, name: 'a', mimeType: 'text/plain', body: 'x', appProperties: { dmsKunci: 'K1' } })
+    const pintasan = await drive.createShortcut({ name: 'Pintasan', parentId: folder.id, targetId: file.id, appProperties: {} })
+    drive.objects.get(file.id)!.trashed = true
+
+    const daftar = new Map((await drive.listAll()).map((item) => [item.id, item]))
+    expect([...daftar.keys()]).toEqual([folder.id, file.id, pintasan.id])
+    expect(daftar.get(folder.id)).toMatchObject({ trashed: false, md5: null, targetId: null, permissionIds: [FAKE_IZIN_PEMILIK.id] })
+    expect(daftar.get(file.id)).toMatchObject({ trashed: true, md5: '9dd4e461268c8034f5c8564e155c67a6', appProperties: { dmsKunci: 'K1' } })
+    expect(daftar.get(pintasan.id)).toMatchObject({ trashed: false, md5: null, targetId: file.id })
   })
 
   it('revokeToken menandai revoked', async () => {

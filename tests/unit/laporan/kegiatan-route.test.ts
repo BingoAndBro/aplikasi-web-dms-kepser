@@ -53,7 +53,6 @@ vi.mock('#/lib/export/laporan-zip-entries', async (importOriginal) => ({
         sumber: 'DOKUMEN', id: row.id, asal: 'PENGAJUAN', fungsiId: 'f', fungsiNama: 'F',
         kegiatanId: 'k', kegiatanNama: 'K', tanggal: '2026-08-10', nama: 'Dokumen',
       },
-      folderPath: `workflow-${row.id}`,
       files: [],
     })),
 }))
@@ -458,7 +457,7 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
     })
   }
 
-  type Entry = { folderPath: string; files: Array<{ namaAman: string; logicalPath: string; kunci?: string }>; skipReason?: string }
+  type Entry = { dokumen: { sumber: string; id: string }; files: Array<{ nama: string; logicalPath: string }>; skipReason?: string }
   const plannedEntries = (): Entry[] => mocks.streamDocumentZip.mock.calls[0][0]
 
   it('ikut mengekspor lampiran dokumen tambahan KSBU dari kegiatan yang dipimpin, dan mengabaikan kegiatan lain', async () => {
@@ -467,14 +466,12 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
 
     const entries = plannedEntries()
     expect(entries).toHaveLength(1)
-    expect(entries[0].folderPath).toMatch(/^\[Manual\] /)
+    expect(entries[0].dokumen).toMatchObject({ sumber: 'MANUAL_ARSIP', id: MANUAL_K1 })
     expect(entries[0].files.map((file) => file.logicalPath)).toEqual([
       `manual/${MANUAL_K1}/kuitansi.pdf`,
       `manual/${MANUAL_K1}/bast.pdf`,
     ])
-    expect(entries[0].files.every((file) => file.namaAman.length > 0)).toBe(true)
-    // Kunci lampiran dipakai salinan Google Drive (section 07); tidak mengubah isi ZIP.
-    expect(entries[0].files.map((file) => file.kunci)).toEqual([`MANUAL:${MANUAL_K1}:a1`, `MANUAL:${MANUAL_K1}:a2`])
+    expect(entries[0].files.every((file) => file.nama.length > 0)).toBe(true)
   })
 
   it('mencatat dokumen tambahan KSBU yang berkasnya dimusnahkan di daftar isi, tanpa file', async () => {
@@ -488,9 +485,9 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
   it('menggabungkan dokumen alur dan dokumen tambahan KSBU dalam satu ZIP', async () => {
     await post({ dokumen_ids: [DOC_UUID], manual_arsip_ids: [MANUAL_K1] })
 
-    expect(plannedEntries().map((entry) => entry.folderPath)).toEqual([
-      `workflow-${DOC_UUID}`,
-      expect.stringMatching(/^\[Manual\] /),
+    expect(plannedEntries().map((entry) => [entry.dokumen.sumber, entry.dokumen.id])).toEqual([
+      ['DOKUMEN', DOC_UUID],
+      ['MANUAL_ARSIP', MANUAL_K1],
     ])
   })
 
@@ -530,9 +527,9 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
 
       const first = await get(download_url)
       expect(first.status).toBe(200)
-      expect(plannedEntries().map((entry) => entry.folderPath)).toEqual([
-        `workflow-${DOC_UUID}`,
-        expect.stringMatching(/^\[Manual\] /),
+      expect(plannedEntries().map((entry) => [entry.dokumen.sumber, entry.dokumen.id])).toEqual([
+        ['DOKUMEN', DOC_UUID],
+        ['MANUAL_ARSIP', MANUAL_K1],
       ])
 
       expect((await get(download_url)).status).toBe(410)

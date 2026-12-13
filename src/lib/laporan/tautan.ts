@@ -22,7 +22,6 @@ import {
 } from '#/lib/export/unduh-zip'
 import { buildFormalFilename } from '#/lib/file-helpers'
 import { getDriveAvailability } from '#/lib/google-drive/availability'
-import { rencanakanFileDrive } from '#/lib/google-drive/rencana-file'
 import { DRIVE_ALASAN_TIDAK_TERSEDIA } from '#/lib/google-drive/shared'
 import { loadDestroyedArchiveIds } from '#/lib/laporan/manual-realisasi'
 import { ROUTES } from '#/lib/constants/routes'
@@ -70,8 +69,8 @@ import { createLogicalPathFileResponse } from '#/lib/storage/internal-file-acces
  *   Yang diperiksa ulang hanya tautan masih aktif, dokumen termasuk snapshot,
  *   dan file belum dimusnahkan/dibersihkan (pemeriksaan file yang sama dengan
  *   ekspor ZIP).
- * - Akses DRIVE: lampiran snapshot disalin runner ke folder Google Drive dan
- *   dibagikan lewat link folder itu. Tautan DRIVE TIDAK PERNAH bisa dibuka
+ * - Akses DRIVE: dibuka lewat link folder Google Drive, dan untuk sementara belum
+ *   bisa dibuat (sedang diperbarui). Tautan DRIVE TIDAK PERNAH bisa dibuka
  *   lewat jalur DMS (/tautan, /api/tautan, /lampiran): semuanya menjawab 404
  *   yang sama dengan tautan yang tidak ada.
  * - Tautan berlaku sampai dicabut pembuatnya.
@@ -139,19 +138,12 @@ export async function createTautanForSession(
     }
   }
 
-  // Ketersediaan Drive dihitung dengan logika yang sama dengan GET /api/google-drive/status (SPEC 8.1).
-  let driveAkunId: string | null = null
+  // Tautan Drive versi baru (shortcut ke arsip kantor) belum ada, jadi selalu ditolak dengan
+  // alasan yang sama dengan GET /api/google-drive/status.
   if (input.akses === TAUTAN_AKSES.DRIVE) {
-    const availability = await getDriveAvailability()
-    if (!availability.tersedia) {
-      return {
-        ok: false,
-        status: 409,
-        error: DRIVE_ALASAN_TIDAK_TERSEDIA[availability.alasan],
-        kode: availability.alasan,
-      }
-    }
-    driveAkunId = availability.akunId
+    const { alasan } = await getDriveAvailability()
+    const kode = alasan ?? 'SEDANG_DIPERBARUI'
+    return { ok: false, status: 409, error: DRIVE_ALASAN_TIDAK_TERSEDIA[kode], kode }
   }
 
   const scoped = await scopeSnapshotToCreator(session, input.sumber, requestedDokumenIds, requestedManualIds)
@@ -165,42 +157,18 @@ export async function createTautanForSession(
     return { ok: false, status: 400, error: 'Tidak ada dokumen yang bisa dibagikan dari filter ini.' }
   }
 
-  const values = {
+  const tautan = await repository.insertTautan({
     token: generateTautanToken(),
     sumber: input.sumber,
+    akses: input.akses,
     judul: input.judul,
     keterangan: input.keterangan,
     dokumenIds,
     manualArsipIds,
     createdBy: session.user.id,
-  }
-
-  const tautan = driveAkunId === null
-    ? await repository.insertTautan({ ...values, akses: input.akses })
-    : await insertDriveTautan(values, driveAkunId)
+  })
 
   return { ok: true, tautan, jumlahDiabaikan: requestedCount - keptCount }
-}
-
-/**
- * Daftar file + nama file dari helper ekspor ZIP yang sama (SPEC 8.1 langkah 3);
- * dokumen tanpa lampiran tersedia dicatat sebagai `dilewati` untuk DAFTAR_ISI.txt.
- */
-async function insertDriveTautan(
-  values: Parameters<typeof repository.insertTautanDrive>[0]['values'],
-  akunId: string,
-): Promise<LaporanTautan> {
-  const [dokumenRows, manualRows] = await Promise.all([
-    repository.loadTautanDokumenRows(values.dokumenIds),
-    repository.loadTautanManualRows(values.manualArsipIds),
-  ])
-  const entries = [
-    ...await buildLaporanZipEntries(dokumenRows),
-    ...await buildManualArsipZipEntries(manualRows),
-  ]
-  const { files, dilewati } = rencanakanFileDrive(entries)
-
-  return repository.insertTautanDrive({ values, files, dilewati, akunId, now: new Date() })
 }
 
 /** Aturan cakupan per halaman asal, sama dengan ekspor ZIP halaman tersebut. */

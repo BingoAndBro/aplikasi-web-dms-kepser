@@ -71,19 +71,33 @@ const email = (label: string) => `${label}-${randomUUID()}@example.test`
 async function insertAkun(tx: Tx, values: {
   email?: string
   status?: 'AKTIF' | 'NONAKTIF' | 'DIPUTUS'
-  rootFolderId?: string | null
+  akarDriveId?: string | null
   perluHubungUlang?: boolean
 } = {}) {
   const [row] = await tx.insert(app.googleDriveAkun).values({
     email: values.email ?? email('akun'),
     refreshTokenEnc: values.status === 'DIPUTUS' ? null : TOKEN_LAMA,
-    rootFolderId: values.rootFolderId === undefined ? 'root-lama' : values.rootFolderId,
     status: values.status ?? 'AKTIF',
     perluHubungUlangSejak: values.perluHubungUlang ? at(-MENIT) : null,
     dihubungkanOleh: userId,
     dihubungkanPada: at(-60 * MENIT),
   }).returning()
+  if (values.akarDriveId !== null) {
+    await tx.insert(app.driveFolder).values({
+      akunId: row.id, kunci: app.KUNCI_FOLDER_AKAR, nama: 'DMS Kepser',
+      driveId: values.akarDriveId ?? 'root-lama', url: 'https://drive.google.com/lama',
+    })
+  }
   return row
+}
+
+/** Folder akar akun di drive_folder; root_folder_id sudah tidak dipakai. */
+async function loadAkar(tx: Tx, akunId: string) {
+  const rows = await tx.select({
+    driveId: app.driveFolder.driveId, url: app.driveFolder.url, dibuatUlangPada: app.driveFolder.dibuatUlangPada,
+  }).from(app.driveFolder).where(and(eq(app.driveFolder.akunId, akunId), eq(app.driveFolder.kunci, app.KUNCI_FOLDER_AKAR)))
+  expect(rows).toHaveLength(1)
+  return rows[0]
 }
 
 async function insertTautan(tx: Tx, akunId: string, values: {
@@ -121,7 +135,7 @@ describe('simpanAkunTerhubung', () => {
     await inRollback(async (tx) => {
       const alamat = email('baru')
       const result = await repo.simpanAkunTerhubung({
-        email: alamat, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-baru', mode: 'HUBUNGKAN',
+        email: alamat, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-baru', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
 
@@ -129,9 +143,10 @@ describe('simpanAkunTerhubung', () => {
       const aktif = await tx.select().from(app.googleDriveAkun).where(eq(app.googleDriveAkun.status, 'AKTIF'))
       expect(aktif).toHaveLength(1)
       expect(aktif[0]).toMatchObject({
-        id: result.id, email: alamat, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-baru',
+        id: result.id, email: alamat, refreshTokenEnc: TOKEN_BARU,
         perluHubungUlangSejak: null, dihubungkanOleh: userId, dihubungkanPada: NOW,
       })
+      expect(await loadAkar(tx, result.id)).toEqual({ driveId: 'root-baru', url: null, dibuatUlangPada: null })
 
       const rows = await auditFor(tx, [result.id])
       expect(rows).toHaveLength(1)
@@ -145,7 +160,7 @@ describe('simpanAkunTerhubung', () => {
   it('email disimpan huruf kecil', async () => {
     await inRollback(async (tx) => {
       const result = await repo.simpanAkunTerhubung({
-        email: '  Admin.Besar@Example.Test ', refreshTokenEnc: TOKEN_BARU, rootFolderId: 'r', mode: 'HUBUNGKAN',
+        email: '  Admin.Besar@Example.Test ', refreshTokenEnc: TOKEN_BARU, akarDriveId: 'r', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
       expect(result.email).toBe('admin.besar@example.test')
@@ -157,13 +172,14 @@ describe('simpanAkunTerhubung', () => {
       const lama = await insertAkun(tx, { status: 'AKTIF' })
       const alamat = email('pengganti')
       const result = await repo.simpanAkunTerhubung({
-        email: alamat, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-baru', mode: 'GANTI',
+        email: alamat, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-baru', mode: 'GANTI',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
 
       expect(await loadAkun(tx, lama.id)).toMatchObject({
-        status: 'NONAKTIF', dinonaktifkanPada: NOW, refreshTokenEnc: TOKEN_LAMA, rootFolderId: 'root-lama',
+        status: 'NONAKTIF', dinonaktifkanPada: NOW, refreshTokenEnc: TOKEN_LAMA,
       })
+      expect((await loadAkar(tx, lama.id)).driveId).toBe('root-lama')
       expect(await loadAkun(tx, result.id)).toMatchObject({ status: 'AKTIF', email: alamat })
 
       const rows = await auditFor(tx, [lama.id, result.id])
@@ -182,7 +198,7 @@ describe('simpanAkunTerhubung', () => {
       await tx.update(app.googleDriveAkun).set({ dinonaktifkanPada: at(-30 * MENIT) }).where(eq(app.googleDriveAkun.id, nonaktif.id))
 
       const result = await repo.simpanAkunTerhubung({
-        email: nonaktif.email.toUpperCase(), refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-lama', mode: 'GANTI',
+        email: nonaktif.email.toUpperCase(), refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-lama', mode: 'GANTI',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
 
@@ -200,7 +216,7 @@ describe('simpanAkunTerhubung', () => {
     await inRollback(async (tx) => {
       const aktif = await insertAkun(tx, { status: 'AKTIF', perluHubungUlang: true })
       const result = await repo.simpanAkunTerhubung({
-        email: aktif.email, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-lama', mode: 'HUBUNGKAN',
+        email: aktif.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-lama', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
       expect(result).toEqual({ id: aktif.id, email: aktif.email, status: 'AKTIF' })
@@ -215,19 +231,19 @@ describe('simpanAkunTerhubung', () => {
       const aktif = await insertAkun(tx, { status: 'AKTIF' })
       const nonaktif = await insertAkun(tx, { status: 'NONAKTIF', perluHubungUlang: true })
       const tautanId = await insertTautan(tx, nonaktif.id)
-      const jobId = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: nonaktif.id, tautanId, now: at(30 * MENIT) })
+      const jobId = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: nonaktif.id, targetId: tautanId, now: at(30 * MENIT) })
       const jobAkunLain = await jobs.enqueueDriveJob(tx, {
-        jenis: 'SINKRON_TAUTAN', akunId: aktif.id, tautanId: await insertTautan(tx, aktif.id), now: at(30 * MENIT),
+        jenis: 'SINKRON_TAUTAN', akunId: aktif.id, targetId: await insertTautan(tx, aktif.id), now: at(30 * MENIT),
       })
 
       const result = await repo.simpanAkunTerhubung({
-        email: nonaktif.email, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-lama', mode: 'HUBUNGKAN_ULANG',
+        email: nonaktif.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-lama', mode: 'HUBUNGKAN_ULANG',
         akunIdTarget: nonaktif.id, actorUserId: userId, now: NOW, executor: tx,
       })
 
       expect(result).toEqual({ id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF' })
       expect(await loadAkun(tx, nonaktif.id)).toMatchObject({
-        status: 'NONAKTIF', refreshTokenEnc: TOKEN_BARU, perluHubungUlangSejak: null, rootFolderId: 'root-lama',
+        status: 'NONAKTIF', refreshTokenEnc: TOKEN_BARU, perluHubungUlangSejak: null,
       })
       expect(await loadAkun(tx, aktif.id)).toMatchObject({ status: 'AKTIF' })
       const [job] = await tx.select().from(app.driveJob).where(eq(app.driveJob.id, jobId))
@@ -238,11 +254,25 @@ describe('simpanAkunTerhubung', () => {
     })
   })
 
+  it('folder akar: ID yang sama tidak menyentuh link; ID baru mengosongkan link dan mencatat waktunya', async () => {
+    await inRollback(async (tx) => {
+      const akun = await insertAkun(tx, { status: 'AKTIF' })
+      const hubungkan = (akarDriveId: string) => repo.simpanAkunTerhubung({
+        email: akun.email, refreshTokenEnc: TOKEN_BARU, akarDriveId, mode: 'HUBUNGKAN_ULANG',
+        akunIdTarget: akun.id, actorUserId: userId, now: NOW, executor: tx,
+      })
+      await hubungkan('root-lama')
+      expect(await loadAkar(tx, akun.id)).toEqual({ driveId: 'root-lama', url: 'https://drive.google.com/lama', dibuatUlangPada: null })
+      await hubungkan('root-pengganti')
+      expect(await loadAkar(tx, akun.id)).toEqual({ driveId: 'root-pengganti', url: null, dibuatUlangPada: NOW })
+    })
+  })
+
   it('HUBUNGKAN_ULANG dengan email berbeda -> EMAIL_BERBEDA tanpa perubahan', async () => {
     await inRollback(async (tx) => {
       const aktif = await insertAkun(tx, { status: 'AKTIF' })
       await expect(repo.simpanAkunTerhubung({
-        email: email('lain'), refreshTokenEnc: TOKEN_BARU, rootFolderId: 'r', mode: 'HUBUNGKAN_ULANG',
+        email: email('lain'), refreshTokenEnc: TOKEN_BARU, akarDriveId: 'r', mode: 'HUBUNGKAN_ULANG',
         akunIdTarget: aktif.id, actorUserId: userId, now: NOW, executor: tx,
       })).rejects.toMatchObject({ name: 'AkunDriveError', kode: 'EMAIL_BERBEDA' })
       expect(await loadAkun(tx, aktif.id)).toMatchObject({ refreshTokenEnc: TOKEN_LAMA })
@@ -254,7 +284,7 @@ describe('simpanAkunTerhubung', () => {
     await inRollback(async (tx) => {
       const putus = await insertAkun(tx, { status: 'DIPUTUS' })
       await expect(repo.simpanAkunTerhubung({
-        email: putus.email, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'r', mode: 'HUBUNGKAN_ULANG',
+        email: putus.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'r', mode: 'HUBUNGKAN_ULANG',
         akunIdTarget: putus.id, actorUserId: userId, now: NOW, executor: tx,
       })).rejects.toMatchObject({ kode: 'AKUN_BERUBAH' })
     })
@@ -262,14 +292,16 @@ describe('simpanAkunTerhubung', () => {
 
   it('email yang pernah DIPUTUS dihubungkan lagi -> baris baru, baris lama tetap DIPUTUS', async () => {
     await inRollback(async (tx) => {
-      const putus = await insertAkun(tx, { status: 'DIPUTUS', rootFolderId: 'root-diputus' })
+      const putus = await insertAkun(tx, { status: 'DIPUTUS', akarDriveId: 'root-diputus' })
       const result = await repo.simpanAkunTerhubung({
-        email: putus.email, refreshTokenEnc: TOKEN_BARU, rootFolderId: 'root-baru', mode: 'HUBUNGKAN',
+        email: putus.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-baru', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
       expect(result.id).not.toBe(putus.id)
-      expect(await loadAkun(tx, putus.id)).toMatchObject({ status: 'DIPUTUS', rootFolderId: 'root-diputus' })
-      expect(await loadAkun(tx, result.id)).toMatchObject({ status: 'AKTIF', rootFolderId: 'root-baru' })
+      expect(await loadAkun(tx, putus.id)).toMatchObject({ status: 'DIPUTUS' })
+      expect((await loadAkar(tx, putus.id)).driveId).toBe('root-diputus')
+      expect(await loadAkun(tx, result.id)).toMatchObject({ status: 'AKTIF' })
+      expect((await loadAkar(tx, result.id)).driveId).toBe('root-baru')
     })
   })
 
@@ -279,7 +311,9 @@ describe('simpanAkunTerhubung', () => {
       const nonaktif = await insertAkun(tx, { status: 'NONAKTIF' })
       expect(await repo.cariAkunBelumDiputus(putus.email, { executor: tx })).toBeNull()
       expect(await repo.cariAkunBelumDiputus(nonaktif.email.toUpperCase(), { executor: tx }))
-        .toEqual({ id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF', rootFolderId: 'root-lama' })
+        .toEqual({ id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF', akarDriveId: 'root-lama' })
+      const tanpaAkar = await insertAkun(tx, { status: 'NONAKTIF', akarDriveId: null })
+      expect(await repo.cariAkunBelumDiputus(tanpaAkar.email, { executor: tx })).toMatchObject({ id: tanpaAkar.id, akarDriveId: null })
     })
   })
 })
@@ -308,7 +342,7 @@ describe('dua ADMIN menghubungkan bersamaan', () => {
       await connB.query(`SET lock_timeout = '5s'`)
       const pidB = (await connB.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0].pid
       const hasilB = repo.simpanAkunTerhubung({
-        email: email('admin-b'), refreshTokenEnc: TOKEN_BARU, rootFolderId: 'r', mode: 'HUBUNGKAN',
+        email: email('admin-b'), refreshTokenEnc: TOKEN_BARU, akarDriveId: 'r', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: drizzle(connB),
       }).then(() => null, (error: unknown) => error)
 
@@ -350,9 +384,9 @@ describe('putuskanAkun', () => {
       const gagal = await insertTautan(tx, akun.id, { driveStatus: 'GAGAL' })
       const dicabut = await insertTautan(tx, akun.id, { driveStatus: 'MENGHAPUS', revoked: true })
       const tautanLain = await insertTautan(tx, lain.id, { driveStatus: 'MENUNGGU' })
-      const jobMenunggu = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: akun.id, tautanId: menunggu, now: NOW })
-      const jobHapus = await jobs.enqueueDriveJob(tx, { jenis: 'HAPUS_TAUTAN', akunId: akun.id, tautanId: dicabut, now: NOW })
-      const jobLain = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: lain.id, tautanId: tautanLain, now: NOW })
+      const jobMenunggu = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: akun.id, targetId: menunggu, now: NOW })
+      const jobHapus = await jobs.enqueueDriveJob(tx, { jenis: 'HAPUS_TAUTAN', akunId: akun.id, targetId: dicabut, now: NOW })
+      const jobLain = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: lain.id, targetId: tautanLain, now: NOW })
 
       const revoke = vi.fn(async () => { throw Object.assign(new Error('revoke gagal'), { response: { status: 503 } }) })
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -403,7 +437,7 @@ describe('putuskanAkun', () => {
   })
 })
 
-describe('tandaiPerluHubungUlang, muatAkunUntukJob, perbaruiRootFolder, muatAkunAktif', () => {
+describe('tandaiPerluHubungUlang, muatAkunUntukJob, muatAkunAktif', () => {
   it('menandai sekali (idempoten) dan memuat data akun untuk job', async () => {
     await inRollback(async (tx) => {
       const akun = await insertAkun(tx, { status: 'AKTIF' })
@@ -411,10 +445,8 @@ describe('tandaiPerluHubungUlang, muatAkunUntukJob, perbaruiRootFolder, muatAkun
       expect(await repo.tandaiPerluHubungUlang(akun.id, at(MENIT), { executor: tx })).toBe(false)
       expect((await loadAkun(tx, akun.id)).perluHubungUlangSejak).toEqual(NOW)
 
-      await repo.perbaruiRootFolder(akun.id, 'root-pengganti', { executor: tx })
       expect(await repo.muatAkunUntukJob(akun.id, { executor: tx })).toEqual({
-        id: akun.id, email: akun.email, status: 'AKTIF', refreshTokenEnc: TOKEN_LAMA, rootFolderId: 'root-pengganti',
-        perluHubungUlang: true,
+        id: akun.id, email: akun.email, status: 'AKTIF', refreshTokenEnc: TOKEN_LAMA, perluHubungUlang: true,
       })
       expect(await repo.muatAkunUntukJob(randomUUID(), { executor: tx })).toBeNull()
       expect(await repo.muatAkunAktif({ executor: tx })).toEqual({
@@ -456,7 +488,7 @@ describe('muatRingkasanAdmin', () => {
 
       async function jobGagal(jenis: 'HAPUS_TAUTAN' | 'HAPUS_FILE' | 'SINKRON_TAUTAN', akunId: string, tautanId: string, kategori: 'PERMANEN' | 'AKUN_DIPUTUS') {
         const [row] = await tx.insert(app.driveJob).values({
-          jenis, akunId, tautanId, prioritas: 0, status: 'GAGAL', galatKategori: kategori, galatPesan: 'x',
+          jenis, akunId, targetId: tautanId, tautanId, prioritas: 0, status: 'GAGAL', galatKategori: kategori, galatPesan: 'x',
           selesaiPada: NOW, dibuatPada: at(-MENIT),
         }).returning({ id: app.driveJob.id })
         return row.id
@@ -495,14 +527,14 @@ describe('muatRingkasanAdmin', () => {
       const tanpaFile = await insertTautan(tx, akun.id, { driveStatus: 'SIAP' })
       for (const [jenis, tautanId] of [['HAPUS_TAUTAN', sudahDihapus], ['HAPUS_FILE', tanpaFile]] as const) {
         await tx.insert(app.driveJob).values({
-          jenis, akunId: akun.id, tautanId, prioritas: 0, status: 'GAGAL', galatKategori: 'PERMANEN', selesaiPada: NOW,
+          jenis, akunId: akun.id, targetId: tautanId, prioritas: 0, status: 'GAGAL', galatKategori: 'PERMANEN', selesaiPada: NOW,
         })
       }
       // Dua job GAGAL kembar untuk tautan yang sama -> satu entri.
       const kembar = await insertTautan(tx, akun.id, { driveStatus: 'MENGHAPUS', revoked: true })
       for (const offset of [-2 * MENIT, -MENIT]) {
         await tx.insert(app.driveJob).values({
-          jenis: 'HAPUS_TAUTAN', akunId: akun.id, tautanId: kembar, prioritas: 0, status: 'GAGAL',
+          jenis: 'HAPUS_TAUTAN', akunId: akun.id, targetId: kembar, prioritas: 0, status: 'GAGAL',
           galatKategori: 'SEMENTARA', selesaiPada: at(offset),
         })
       }

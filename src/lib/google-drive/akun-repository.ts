@@ -9,10 +9,12 @@
 // `db` dimuat malas (pola jobs.ts) agar modul bisa diimpor tanpa DATABASE_URL.
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { db as Database } from '#/db/client'
+import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
 import { driveJob } from '#/db/schema/app/drive-job'
 import { googleDriveAkun, type GoogleDriveAkunStatus } from '#/db/schema/app/google-drive-akun'
 import { laporanTautan } from '#/db/schema/app/laporan-tautan'
 import { auditLog } from '#/db/schema/audit/audit-log'
+import { DRIVE_ROOT_FOLDER_NAME } from '#/lib/google-drive/config'
 import { classifyDriveError } from '#/lib/google-drive/drive-errors'
 import {
   DRIVE_PESAN_GALAT,
@@ -73,16 +75,17 @@ export type AkunTerhubung = { id: string; email: string; status: GoogleDriveAkun
 export async function cariAkunBelumDiputus(
   email: string,
   { executor }: { executor?: AkunExecutor } = {},
-): Promise<(AkunTerhubung & { rootFolderId: string | null }) | null> {
+): Promise<(AkunTerhubung & { akarDriveId: string | null }) | null> {
   const run = executor ?? await getDatabase()
   const [row] = await run
     .select({
       id: googleDriveAkun.id,
       email: googleDriveAkun.email,
       status: googleDriveAkun.status,
-      rootFolderId: googleDriveAkun.rootFolderId,
+      akarDriveId: driveFolder.driveId,
     })
     .from(googleDriveAkun)
+    .leftJoin(driveFolder, and(eq(driveFolder.akunId, googleDriveAkun.id), eq(driveFolder.kunci, KUNCI_FOLDER_AKAR)))
     .where(and(eq(googleDriveAkun.email, normalizeEmail(email)), ne(googleDriveAkun.status, 'DIPUTUS')))
     .limit(1)
   return row ?? null
@@ -92,13 +95,14 @@ export async function cariAkunBelumDiputus(
  * Simpan hasil hubungkan (SPEC 7.1 langkah 6 + 7.2). Email yang belum DIPUTUS
  * memakai baris yang sama; HUBUNGKAN_ULANG mempertahankan status dan wajib
  * email yang sama dengan akun target; HUBUNGKAN/GANTI menjadikan email itu
- * AKTIF dan akun AKTIF sebelumnya NONAKTIF. Job MENUNGGU akun target
- * dijadwalkan `now` supaya runner segera melanjutkannya.
+ * AKTIF dan akun AKTIF sebelumnya NONAKTIF. Folder akarnya dicatat di drive_folder
+ * (kunci AKAR). Job MENUNGGU akun target dijadwalkan `now` supaya runner segera
+ * melanjutkannya.
  */
 export async function simpanAkunTerhubung(input: {
   email: string
   refreshTokenEnc: string
-  rootFolderId: string
+  akarDriveId: string
   mode: MulaiHubungMode
   akunIdTarget: string | null
   actorUserId: string
@@ -110,7 +114,6 @@ export async function simpanAkunTerhubung(input: {
   const { now, mode, actorUserId } = input
   const tersambung = {
     refreshTokenEnc: input.refreshTokenEnc,
-    rootFolderId: input.rootFolderId,
     perluHubungUlangSejak: null,
     dihubungkanOleh: actorUserId,
     dihubungkanPada: now,
@@ -180,6 +183,21 @@ export async function simpanAkunTerhubung(input: {
           target = { id: inserted.id, email, status: 'AKTIF' }
         }
       }
+
+      // ID baru berarti folder akar yang lama sudah hilang: link-nya dibuat ulang nanti.
+      const akarBerganti = sql`${driveFolder.driveId} IS DISTINCT FROM excluded.drive_id`
+      await tx
+        .insert(driveFolder)
+        .values({ akunId: target.id, kunci: KUNCI_FOLDER_AKAR, nama: DRIVE_ROOT_FOLDER_NAME, driveId: input.akarDriveId })
+        .onConflictDoUpdate({
+          target: [driveFolder.akunId, driveFolder.kunci],
+          set: {
+            driveId: input.akarDriveId,
+            url: sql`CASE WHEN ${akarBerganti} THEN NULL ELSE ${driveFolder.url} END`,
+            dibuatUlangPada: sql`CASE WHEN ${driveFolder.driveId} IS NOT NULL AND ${akarBerganti}
+              THEN ${now}::timestamptz ELSE ${driveFolder.dibuatUlangPada} END`,
+          },
+        })
 
       await audit(target.id, 'DRIVE_AKUN_DIHUBUNGKAN', email)
       await tx
@@ -289,7 +307,6 @@ export type AkunUntukJob = {
   email: string
   status: GoogleDriveAkunStatus
   refreshTokenEnc: string | null
-  rootFolderId: string | null
   perluHubungUlang: boolean
 }
 
@@ -304,7 +321,6 @@ export async function muatAkunUntukJob(
       email: googleDriveAkun.email,
       status: googleDriveAkun.status,
       refreshTokenEnc: googleDriveAkun.refreshTokenEnc,
-      rootFolderId: googleDriveAkun.rootFolderId,
       perluHubungUlangSejak: googleDriveAkun.perluHubungUlangSejak,
     })
     .from(googleDriveAkun)
@@ -312,15 +328,6 @@ export async function muatAkunUntukJob(
   if (!row) return null
   const { perluHubungUlangSejak, ...rest } = row
   return { ...rest, perluHubungUlang: perluHubungUlangSejak !== null }
-}
-
-export async function perbaruiRootFolder(
-  akunId: string,
-  folderId: string,
-  { executor }: { executor?: AkunExecutor } = {},
-): Promise<void> {
-  const run = executor ?? await getDatabase()
-  await run.update(googleDriveAkun).set({ rootFolderId: folderId }).where(eq(googleDriveAkun.id, akunId))
 }
 
 export type AkunAktif = {
@@ -365,9 +372,9 @@ type PerluHapusRow = {
 
 /**
  * Data bagian Google Drive di Pengaturan ADMIN. Daftar "perlu dihapus manual"
- * hanya memuat job HAPUS_* GAGAL yang masih relevan: satu entri per (tautan,
- * jenis) -- yang terbaru --, tidak sedang dicoba ulang, folder belum DIHAPUS
- * (HAPUS_TAUTAN) atau masih ada file MENGHAPUS (HAPUS_FILE). Tidak memuat nama
+ * hanya memuat job HAPUS_* GAGAL yang masih relevan, termasuk peninggalan versi lama
+ * (HAPUS_FILE): satu entri per (tautan, jenis) -- yang terbaru --, tidak sedang
+ * dicoba ulang, folder belum DIHAPUS (HAPUS_TAUTAN) atau masih ada file MENGHAPUS (HAPUS_FILE). Tidak memuat nama
  * file atau dokumen.
  */
 export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor } = {}): Promise<{
@@ -391,22 +398,22 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
 
   const hapusResult = await run.execute<PerluHapusRow>(sql`
     SELECT job_id, judul_tautan, created_at, email_akun, kategori, jumlah_file FROM (
-      SELECT DISTINCT ON (j.tautan_id, j.jenis)
+      SELECT DISTINCT ON (j.target_id, j.jenis)
              j.id AS job_id, j.jenis, t.judul AS judul_tautan, t.created_at, a.email AS email_akun,
              j.galat_kategori AS kategori, j.selesai_pada, t.drive_status,
              CASE WHEN j.jenis = 'HAPUS_FILE' THEN (
                SELECT count(*)::int FROM app.laporan_tautan_drive_file f
-                WHERE f.tautan_id = j.tautan_id AND f.status = 'MENGHAPUS'
+                WHERE f.tautan_id = j.target_id AND f.status = 'MENGHAPUS'
              ) END AS jumlah_file
         FROM app.drive_job j
-        JOIN app.laporan_tautan t ON t.id = j.tautan_id
+        JOIN app.laporan_tautan t ON t.id = j.target_id
         JOIN app.google_drive_akun a ON a.id = j.akun_id
        WHERE j.jenis IN ('HAPUS_TAUTAN', 'HAPUS_FILE') AND j.status = 'GAGAL'
          AND NOT EXISTS (
            SELECT 1 FROM app.drive_job s
-            WHERE s.tautan_id = j.tautan_id AND s.jenis = j.jenis AND s.status IN ('MENUNGGU', 'PROSES')
+            WHERE s.target_id = j.target_id AND s.jenis = j.jenis AND s.status IN ('MENUNGGU', 'PROSES')
          )
-       ORDER BY j.tautan_id, j.jenis, j.selesai_pada DESC NULLS LAST, j.dibuat_pada DESC
+       ORDER BY j.target_id, j.jenis, j.selesai_pada DESC NULLS LAST, j.dibuat_pada DESC
     ) terbaru
      WHERE (jenis = 'HAPUS_TAUTAN' AND drive_status IS DISTINCT FROM 'DIHAPUS')
         OR (jenis = 'HAPUS_FILE' AND jumlah_file > 0)

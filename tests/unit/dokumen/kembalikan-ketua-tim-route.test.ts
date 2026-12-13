@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Pagar tiga rute pengembalian dan dua rute daftar dokumen PJ Kegiatan. Penguncian,
 // status, dan daftar diuji di tests/integration/kembalikan-ketua-tim.test.ts.
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), transaction: vi.fn(), select: vi.fn(), runner: vi.fn() }))
+const mocks = vi.hoisted(() => ({ session: vi.fn(), transaction: vi.fn(), select: vi.fn() }))
 
 vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.session,
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 vi.mock('#/db/client', () => ({ db: { transaction: mocks.transaction, select: mocks.select } }))
-vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: mocks.runner }))
 
 import { DokumenTransitionConflictError } from '#/lib/dokumen/transition-conflict'
 import { Route as KasubagKembalikan } from '#/routes/api/kasubag/dokumen.$id.kembalikan-ketua-tim'
@@ -45,7 +44,7 @@ function kirim(route: unknown, body: unknown = CATATAN, { id = DOKUMEN, origin =
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.transaction.mockResolvedValue({ tautanDriveTerdampak: 0 })
+  mocks.transaction.mockResolvedValue(undefined)
 })
 
 describe.each([
@@ -85,13 +84,10 @@ describe.each([
     expect(mocks.transaction).not.toHaveBeenCalled()
   })
 
-  it('runner Drive hanya dipicu bila ada salinan yang perlu dihapus', async () => {
+  it('200 bila dokumen berhasil dikembalikan', async () => {
     masuk(peran)
     expect((await kirim(route)).status).toBe(200)
-    expect(mocks.runner).not.toHaveBeenCalled()
-    mocks.transaction.mockResolvedValue({ tautanDriveTerdampak: 2 })
-    expect((await kirim(route)).status).toBe(200)
-    expect(mocks.runner).toHaveBeenCalledOnce()
+    expect(mocks.transaction).toHaveBeenCalledOnce()
   })
 
   it('konflik menjadi 409 dan galat lain 500 tanpa rincian', async () => {
@@ -103,7 +99,6 @@ describe.each([
     const response = await kirim(route)
     expect(response.status).toBe(500)
     expect(JSON.stringify(await response.json())).not.toContain('rincian internal')
-    expect(mocks.runner).not.toHaveBeenCalled()
     diam.mockRestore()
   })
 })

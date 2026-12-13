@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DriveGalatKategori, DriveJobJenis } from '#/db/schema/app/drive-job'
@@ -13,11 +12,9 @@ import {
   type DriveJobHandler,
   type DriveRunnerDeps,
 } from '#/lib/google-drive/runner'
-import { createSinkronTautanHandler } from '#/lib/google-drive/sinkron-tautan'
 
-import { FakeDrive } from './helpers/fake-drive'
-import { AKUN_ID, MemoryAkun, MemoryTautanRepo, TAUTAN_ID } from './helpers/memory-tautan-repo'
-
+const AKUN_ID = '11111111-1111-4111-8111-111111111111'
+const TAUTAN_ID = '22222222-2222-4222-8222-222222222222'
 const NOW = new Date('2026-10-22T03:00:00.000Z')
 const MENIT = 60_000
 
@@ -34,7 +31,7 @@ class FakeJobs {
 
   add(jenis: DriveJobJenis = 'SINKRON_TAUTAN', overrides: Partial<DriveJob> = {}): DriveJob {
     const job: DriveJob = {
-      id: `job-${this.jobs.length + 1}`, jenis, akunId: AKUN_ID, tautanId: TAUTAN_ID, prioritas: 10, status: 'MENUNGGU',
+      id: `job-${this.jobs.length + 1}`, jenis, akunId: AKUN_ID, targetId: TAUTAN_ID, tautanId: null, prioritas: 10, status: 'MENUNGGU',
       percobaan: 0, jadwalBerikut: NOW, dikunciPada: null, galatKategori: null, galatPesan: null, dibuatPada: NOW, selesaiPada: null,
       ...overrides,
     }
@@ -111,7 +108,7 @@ describe('runDriveRunnerOnce', () => {
 
   it('dispatch per jenis: SELESAI dan DIBATALKAN dicatat lewat complete', async () => {
     jobs.add()
-    jobs.add('SINKRON_TAUTAN', { tautanId: 'lain' })
+    jobs.add('SINKRON_TAUTAN', { targetId: 'lain' })
     let ke = 0
     const handler: DriveJobHandler = async () => ({ hasil: ke++ === 0 ? 'SELESAI' : 'DIBATALKAN' })
     const ringkasan = await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_TAUTAN: handler }) })
@@ -119,43 +116,27 @@ describe('runDriveRunnerOnce', () => {
     expect(ringkasan).toMatchObject({ diproses: 2, selesai: 1, dibatalkan: 1 })
   })
 
-  it('KUOTA_PENUH -> job GAGAL dan drive_status GAGAL (handler asli + FakeDrive + repo in-memory)', async () => {
-    const drive = new FakeDrive()
-    const repo = new MemoryTautanRepo()
-    const akun = new MemoryAkun()
-    repo.addTautan()
-    repo.addFile(1)
-    drive.failNext('uploadFile', 'KUOTA_PENUH')
-    const handler = createSinkronTautanHandler({
-      repo, akun, driveClientFor: async () => drive,
-      bukaFile: async () => ({ ok: true, size: 1, buka: () => Readable.from(['x']) }),
-    })
+  it('KUOTA_PENUH pada SINKRON_TAUTAN -> job GAGAL dan tautannya GAGAL', async () => {
     jobs.add()
-
-    await runDriveRunnerOnce({
-      now: () => NOW,
-      deps: deps({ SINKRON_TAUTAN: handler }, { tandaiTautanGagal: (id) => repo.tandaiGagal(id) }),
-    })
-
+    await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_TAUTAN: throws(new DriveApiError('KUOTA_PENUH')) }) })
     expect(jobs.failed).toEqual([{ id: 'job-1', kategori: 'KUOTA_PENUH', pesan: 'Kuota Google Drive penuh' }])
-    expect(repo.tautan.get(TAUTAN_ID)!.driveStatus).toBe('GAGAL')
+    expect(tautanGagal).toEqual([TAUTAN_ID])
   })
 
   it('TOKEN_TIDAK_VALID -> job dijeda (MENUNGGU), akun ditandai perlu hubung ulang, tautan tidak GAGAL', async () => {
-    const akun = new MemoryAkun()
     jobs.add()
     const ringkasan = await runDriveRunnerOnce({
       now: () => NOW,
-      deps: deps({ SINKRON_TAUTAN: throws(new DriveApiError('TOKEN_TIDAK_VALID')) }, { tandaiPerluHubungUlang: akun.tandaiPerluHubungUlang }),
+      deps: deps({ SINKRON_TAUTAN: throws(new DriveApiError('TOKEN_TIDAK_VALID')) }),
     })
     expect(ringkasan).toMatchObject({ dijeda: 1, gagal: 0 })
-    expect(akun.akun.perluHubungUlang).toBe(true)
+    expect(perluHubungUlang).toEqual([AKUN_ID])
     expect(tautanGagal).toEqual([])
   })
 
   it("failDriveJob 'MENUNGGU' = masih akan dicoba, termasuk job yang DIBATALKAN karena ada job kembar: tautan tidak GAGAL", async () => {
-    // Antrean asli (jobs.ts) membatalkan job ini bila sudah ada job MENUNGGU kembar untuk (tautan, jenis)
-    // dan tetap melaporkan 'MENUNGGU' karena job kembar itu yang akan memproses tautannya.
+    // Antrean asli (jobs.ts) membatalkan job ini bila sudah ada job MENUNGGU kembar untuk (akun, jenis, target)
+    // dan tetap melaporkan 'MENUNGGU' karena job kembar itu yang akan memproses targetnya.
     jobs.nasib = () => 'MENUNGGU'
     jobs.add()
     const ringkasan = await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_TAUTAN: throws(new DriveApiError('SEMENTARA')) }) })
@@ -174,7 +155,7 @@ describe('runDriveRunnerOnce', () => {
 
   it('AKUN_DIPUTUS -> GAGAL dan tautan GAGAL; GAGAL job hapus tidak menyentuh drive_status tautan', async () => {
     jobs.add()
-    jobs.add('HAPUS_TAUTAN', { tautanId: 'hapus' })
+    jobs.add('HAPUS_TAUTAN', { targetId: 'hapus' })
     await runDriveRunnerOnce({
       now: () => NOW,
       deps: deps({
@@ -188,7 +169,7 @@ describe('runDriveRunnerOnce', () => {
 
   it('galat non-Drive -> PERMANEN pesan umum, runner lanjut ke job berikutnya, tidak melempar, log tanpa objek galat', async () => {
     jobs.add()
-    jobs.add('SINKRON_TAUTAN', { tautanId: 'kedua' })
+    jobs.add('SINKRON_TAUTAN', { targetId: 'kedua' })
     let ke = 0
     const handler: DriveJobHandler = async () => {
       if (ke++ === 0) throw new Error('ENOENT /var/dms/storage/rahasia.pdf')
@@ -206,15 +187,17 @@ describe('runDriveRunnerOnce', () => {
     }
   })
 
-  it('jenis tanpa handler -> PERMANEN "Pemroses belum tersedia"', async () => {
+  it('jenis tanpa handler (job versi lama) -> DIBATALKAN, bukan GAGAL yang menakutkan ADMIN', async () => {
     jobs.add('HAPUS_FILE')
-    await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_TAUTAN: ok }) })
-    expect(jobs.failed).toEqual([{ id: 'job-1', kategori: 'PERMANEN', pesan: 'Pemroses belum tersedia' }])
+    const ringkasan = await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_TAUTAN: ok }) })
+    expect(jobs.completed).toEqual([{ id: 'job-1', status: 'DIBATALKAN' }])
+    expect(jobs.failed).toEqual([])
+    expect(ringkasan).toMatchObject({ diproses: 1, dibatalkan: 1, gagal: 0 })
   })
 
   it('berhenti setelah anggaran waktu habis (default 5 menit) dan melaporkan anggaranHabis', async () => {
     expect(DRIVE_RUNNER_ANGGARAN_MS).toBe(5 * MENIT)
-    for (let i = 0; i < 5; i += 1) jobs.add('SINKRON_TAUTAN', { tautanId: `t${i}` })
+    for (let i = 0; i < 5; i += 1) jobs.add('SINKRON_TAUTAN', { targetId: `t${i}` })
     let t = NOW.getTime()
     const now = () => new Date(t)
     const handler: DriveJobHandler = async () => {
@@ -287,7 +270,7 @@ describe('triggerDriveRunner', () => {
   })
 
   it('anggaran habis dengan job tersisa -> putaran berikutnya segera (setImmediate)', async () => {
-    for (let i = 0; i < 3; i += 1) jobs.add('SINKRON_TAUTAN', { tautanId: `t${i}` })
+    for (let i = 0; i < 3; i += 1) jobs.add('SINKRON_TAUTAN', { targetId: `t${i}` })
     const handler: DriveJobHandler = async () => {
       vi.setSystemTime(Date.now() + 6 * MENIT)
       return { hasil: 'SELESAI' }
@@ -317,12 +300,12 @@ describe('triggerDriveRunner', () => {
   })
 })
 
-describe('handler hapus (section 09)', () => {
-  it("hasil 'DITUNDA' (D13): job tidak di-complete dan tidak dihitung gagal, tautan tidak ditandai", async () => {
+describe('nasib job selain SELESAI', () => {
+  it("hasil 'DITUNDA': job tidak di-complete dan tidak dihitung gagal, tautan tidak ditandai", async () => {
     jobs.add('HAPUS_TAUTAN')
     jobs.add('HAPUS_FILE')
     const ditunda: DriveJobHandler = async ({ job }) => {
-      // Handler sendiri yang memanggil deferDriveJob; tiru job kembali ke antrean masa depan.
+      // Handler sendiri yang memanggil lanjutkanDriveJob; tiru job kembali ke antrean masa depan.
       jobs.jobs.find((j) => j.id === job.id)!.status = 'DIBATALKAN'
       return { hasil: 'DITUNDA' }
     }
@@ -349,8 +332,8 @@ describe('handler hapus (section 09)', () => {
     expect(tautanGagal).toEqual([])
   })
 
-  it('deps bawaan mendaftarkan handler SINKRON_TAUTAN, HAPUS_TAUTAN, dan HAPUS_FILE', async () => {
+  it('deps bawaan belum punya handler: salinan per tautan sudah dilepas, arsip mulai A3', async () => {
     const { createDefaultDriveRunnerDeps } = await import('#/lib/google-drive/runner')
-    expect(Object.keys(createDefaultDriveRunnerDeps().handlers).sort()).toEqual(['HAPUS_FILE', 'HAPUS_TAUTAN', 'SINKRON_TAUTAN'])
+    expect(createDefaultDriveRunnerDeps().handlers).toEqual({})
   })
 })

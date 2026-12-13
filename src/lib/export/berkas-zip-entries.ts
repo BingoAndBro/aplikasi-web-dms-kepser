@@ -3,8 +3,9 @@ import { eq } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { berkasArsipItem } from '#/db/schema/arsip'
-import { buildLaporanZipEntries, buildManualArsipZipEntries, type LaporanZipEntry } from '#/lib/export/laporan-zip-entries'
+import { buildLaporanZipEntries, buildManualArsipZipEntries } from '#/lib/export/laporan-zip-entries'
 import { loadTautanDokumenRows, loadTautanManualRows } from '#/lib/laporan/tautan-repository'
+import type { DokumenZip } from '#/lib/susunan/susunan-zip'
 
 /**
  * Isi ZIP satu berkas arsip. `pilihan` (satu bagian ZIP) hanya menyaring isi berkas:
@@ -13,7 +14,7 @@ import { loadTautanDokumenRows, loadTautanManualRows } from '#/lib/laporan/tauta
 export async function muatEntriZipBerkas(
   berkasId: string,
   pilihan?: { dokumen_ids: readonly string[]; manual_arsip_ids: readonly string[] },
-): Promise<LaporanZipEntry[]> {
+): Promise<DokumenZip[]> {
   const items = await db
     .select({ dokumenId: berkasArsipItem.dokumenId, manualArsipId: berkasArsipItem.manualArsipId })
     .from(berkasArsipItem)

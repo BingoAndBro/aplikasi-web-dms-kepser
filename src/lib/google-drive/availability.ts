@@ -8,6 +8,12 @@ import { muatAkunAktif, type AkunAktif } from '#/lib/google-drive/akun-repositor
 import { isDriveConfigured } from '#/lib/google-drive/config'
 import type { DriveAlasan, GoogleDriveStatusResponse } from '#/lib/google-drive/shared'
 
+/**
+ * Pembuatan tautan Google Drive ditutup sementara: salinan per tautan sudah dilepas, dan
+ * tautan berisi shortcut ke arsip kantor belum ada. Dihapus saat tautan baru siap (Spec A, A6).
+ */
+const TAUTAN_DRIVE_DIBUKA: boolean = false
+
 export type DriveAvailability =
   | { tersedia: true; alasan: null; akunId: string }
   | { tersedia: false; alasan: DriveAlasan }
@@ -15,10 +21,13 @@ export type DriveAvailability =
 export async function getDriveAvailability({
   env = process.env,
   loadAkunAktif = () => muatAkunAktif(),
+  tautanDibuka = TAUTAN_DRIVE_DIBUKA,
 }: {
   env?: NodeJS.ProcessEnv
   loadAkunAktif?: () => Promise<Pick<AkunAktif, 'id' | 'refreshTokenEnc' | 'perluHubungUlangSejak'> | null>
+  tautanDibuka?: boolean
 } = {}): Promise<DriveAvailability> {
+  if (!tautanDibuka) return { tersedia: false, alasan: 'SEDANG_DIPERBARUI' }
   if (!isDriveConfigured(env)) return { tersedia: false, alasan: 'BELUM_DIKONFIGURASI' }
 
   const akun = await loadAkunAktif()

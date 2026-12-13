@@ -24,7 +24,6 @@ import {
   type BerkasArchiveStatus,
   type BerkasStatus,
 } from '#/lib/constants/archive-status'
-import { tandaiFileBerkasDimusnahkan } from '#/lib/google-drive/penghapusan'
 import {
   closeBerkasMetadataSchema,
   type CloseBerkasMetadataInput,
@@ -206,11 +205,11 @@ export type BerkasArsipRepository = OperationalKlasifikasiSelectionRepository & 
   }): Promise<BerkasRow | null>
   appendBerkasActivity(input: AppendBerkasActivityInput): Promise<void>
   /**
-   * Optional hook (section 09 Google Drive): called inside the lifecycle
-   * transaction right after a successful USUL_MUSNAH -> DIMUSNAHKAN update and
-   * before the BERKAS_DIMUSNAHKAN activity, so Drive copies of the berkas
-   * contents are queued for deletion atomically with the status change.
-   * Test fakes may omit it.
+   * Optional hook: called inside the lifecycle transaction right after a
+   * successful USUL_MUSNAH -> DIMUSNAHKAN update and before the
+   * BERKAS_DIMUSNAHKAN activity, so Drive copies can be queued for deletion
+   * atomically with the status change. The Drizzle repository implements it
+   * again once documents are archived in Drive (Spec A, A3).
    */
   onBerkasDimusnahkan?(input: { berkasId: string; now: Date }): Promise<void>
   /**
@@ -803,11 +802,6 @@ function createDrizzleBerkasArsipRepository(
           catatan: normalizeActivityText(input.catatan),
           metadataSnapshot: input.metadataSnapshot ?? null,
         })
-    },
-
-    async onBerkasDimusnahkan(input) {
-      const database = await resolveDatabase()
-      await tandaiFileBerkasDimusnahkan(database, input)
     },
   }
 

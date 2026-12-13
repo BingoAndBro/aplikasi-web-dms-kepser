@@ -5,11 +5,7 @@ import { PassThrough, Readable } from 'node:stream'
 import { ZipArchive } from 'archiver'
 
 import { MAKS_BYTE_PER_ZIP, MAKS_DOKUMEN_PER_ZIP } from '#/lib/export/bagian-zip'
-import {
-  getLocalStorageRoot,
-  resolvePhysicalStoragePath,
-  sanitizeStoragePathSegment,
-} from '#/lib/storage/local-storage-paths'
+import { getLocalStorageRoot, resolvePhysicalStoragePath } from '#/lib/storage/local-storage-paths'
 import {
   NAMA_DAFTAR_ISI,
   susunZip,
@@ -17,28 +13,6 @@ import {
   type DokumenZip,
   type DokumenZipTersusun,
 } from '#/lib/susunan/susunan-zip'
-
-// `DocumentZipEntry`, `buildWorkflowDocumentFolderName`, `buildManualDocumentFolderName`,
-// dan `nextAvailableFileName` adalah bentuk nama lama. ZIP sudah tidak memakainya;
-// tersisa untuk salinan tautan Google Drive (google-drive/rencana-file.ts).
-
-export type DocumentZipFileInput = {
-  namaAman: string
-  logicalPath: string
-  /**
-   * Kunci lampiran stabil (`DOKUMEN:<dokumen_id>:<index>` /
-   * `MANUAL:<manual_arsip_id>:<attachment_id>`) untuk salinan Google Drive.
-   * Tidak dipakai perakit ZIP.
-   */
-  kunci?: string
-}
-
-export type DocumentZipEntry = {
-  folderPath: string
-  files: DocumentZipFileInput[]
-  /** Alasan di daftar isi bila tidak ada file (bawaan: "tanpa lampiran"). */
-  skipReason?: string
-}
 
 export type DocumentZipPlanOptions = {
   requesterLabel: string
@@ -99,33 +73,6 @@ export class DocumentZipTooLargeError extends Error {
     super('Isi ZIP melebihi 2 GB. Unduh per bagian lewat dialog Ekspor ZIP.')
     this.name = 'DocumentZipTooLargeError'
   }
-}
-
-export function buildWorkflowDocumentFolderName({
-  id,
-  judul,
-  tanggal,
-}: {
-  id: string
-  judul: string
-  tanggal: string
-}): string {
-  const datePart = tanggal.slice(0, 10)
-  const judulPart = safeFolderSegment(judul, 'Dokumen')
-
-  return `${datePart}_${judulPart}_${id.slice(0, 8)}`
-}
-
-export function buildManualDocumentFolderName({
-  id,
-  judul,
-}: {
-  id: string
-  judul: string
-}): string {
-  const judulPart = safeFolderSegment(judul, 'Dokumen')
-
-  return `[Manual] ${judulPart}_${id.slice(0, 8)}`
 }
 
 /** Rencana isi ZIP tanpa menyentuh file system: nama final dan dokumen yang dilewati. */
@@ -281,29 +228,6 @@ export async function streamDocumentZip(
 
 function defaultCreateArchive(): DocumentZipArchiveHandle {
   return new ZipArchive({ zlib: { level: 9 } }) as unknown as DocumentZipArchiveHandle
-}
-
-/** Nama unik di dalam satu folder: kemunculan kedua dst. diberi akhiran ` (2)`, ` (3)` sebelum ekstensi. */
-export function nextAvailableFileName(namaAman: string, seen: Map<string, number>): string {
-  const count = seen.get(namaAman) ?? 0
-  seen.set(namaAman, count + 1)
-
-  return count === 0 ? namaAman : insertNameSuffix(namaAman, count + 1)
-}
-
-function insertNameSuffix(name: string, suffix: number): string {
-  const lastDotIndex = name.lastIndexOf('.')
-  if (lastDotIndex <= 0) return `${name} (${suffix})`
-
-  return `${name.slice(0, lastDotIndex)} (${suffix})${name.slice(lastDotIndex)}`
-}
-
-function safeFolderSegment(value: string, fallback: string): string {
-  try {
-    return sanitizeStoragePathSegment(value)
-  } catch {
-    return fallback
-  }
 }
 
 /** `filename` ASCII untuk peramban lama, `filename*` (RFC 5987) untuk nama aslinya. */

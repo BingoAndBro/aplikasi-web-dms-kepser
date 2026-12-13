@@ -15,8 +15,6 @@ import {
   dokumenTransitionConflictResponse,
 } from '#/lib/dokumen/transition-conflict'
 import { transition } from '#/lib/fsm'
-import { tandaiFileDihapusUntukSumber } from '#/lib/google-drive/penghapusan'
-import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { kembalikanKetuaTimSchema } from '#/lib/schemas/dokumen'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 import type { DokumenJalur, StatusDokumen } from '#/lib/types/fsm'
@@ -39,7 +37,7 @@ export class KembalikanKetuaTimError extends Error {
 export async function kembalikanDokumenKetuaTim(
   input: { dokumenId: string; actorUserId: string; peran: PeranPengembali; catatan: string },
   database: Pick<typeof db, 'transaction'> = db,
-): Promise<{ tautanDriveTerdampak: number }> {
+): Promise<void> {
   return database.transaction(async (tx) => {
     // Kunci yang sama dipakai rute klasifikasi, jadi dari dua aksi yang
     // bersamaan hanya satu yang melihat dokumen masih COMPLETED dan belum diberkaskan.
@@ -102,14 +100,6 @@ export async function kembalikanDokumenKetuaTim(
       catatan: input.catatan,
       stepUrutan: hasil.stepUrutan,
     })
-
-    // Isi dokumen akan berubah, jadi salinannya di Google Drive ikut ditarik.
-    const { tautanTerdampak } = await tandaiFileDihapusUntukSumber(tx, {
-      dokumenIds: [input.dokumenId],
-      keterangan: 'DIKEMBALIKAN',
-      now,
-    })
-    return { tautanDriveTerdampak: tautanTerdampak }
   })
 }
 
@@ -145,13 +135,12 @@ export function buatHandlerKembalikanKetuaTim(peran: PeranPengembali) {
     if (!isUuid(params.id)) return Response.json({ error: 'Dokumen tidak ditemukan' }, { status: 404 })
 
     try {
-      const { tautanDriveTerdampak } = await kembalikanDokumenKetuaTim({
+      await kembalikanDokumenKetuaTim({
         dokumenId: params.id,
         actorUserId: session.user.id,
         peran,
         catatan: parsed.data.catatan,
       })
-      if (tautanDriveTerdampak > 0) triggerDriveRunner()
     } catch (err) {
       if (err instanceof DokumenTransitionConflictError) return dokumenTransitionConflictResponse()
       if (err instanceof KembalikanKetuaTimError) {

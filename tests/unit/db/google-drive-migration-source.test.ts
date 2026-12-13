@@ -26,6 +26,10 @@ const dialect = new PgDialect()
 // CHECK yang nilainya diperluas migrasi sesudah 0024: SQL yang berlaku ada di sana.
 const CHECK_DIGANTI: Record<string, string> = {
   laporan_tautan_drive_file_keterangan_hapus_check: 'drizzle/0025_dokumen_jalur_ketua_tim.sql',
+  drive_job_jenis_check: 'drizzle/0027_arsip_drive.sql',
+  drive_job_galat_kategori_check: 'drizzle/0027_arsip_drive.sql',
+  audit_log_entity_type_check: 'drizzle/0027_arsip_drive.sql',
+  audit_log_aksi_check: 'drizzle/0027_arsip_drive.sql',
 }
 
 function readMigration(path = MIGRATION_PATH) {
@@ -114,7 +118,7 @@ describe(`${MIGRATION_TAG} migration`, () => {
   })
 
   it('membuat setiap index, unique, dan foreign key baru dengan nama yang sama persis dengan Drizzle', () => {
-    const sql = readMigration()
+    const sql = readMigration() + readMigration('drizzle/0027_arsip_drive.sql')
     const names: string[] = []
     for (const table of [googleDriveAkun, laporanTautanDriveFile, driveJob]) {
       const config = getTableConfig(table)

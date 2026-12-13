@@ -5,10 +5,8 @@ import { db } from '#/db/client'
 import {
   googleDriveAkun,
   laporanTautan,
-  laporanTautanDriveFile,
   type LaporanTautan,
   type LaporanTautanAkses,
-  type LaporanTautanDriveDilewati,
   type LaporanTautanSumber,
 } from '#/db/schema/app'
 import { manualArsip, manualArsipAttachment } from '#/db/schema/arsip'
@@ -27,9 +25,6 @@ import { manualArsipEffectiveStatusArsip } from '#/lib/archive/manual-arsip-effe
 import { DOC_STATUS } from '#/lib/constants/document-status'
 import { parseLampiranUrls } from '#/lib/dokumen'
 import type { DokumenRow } from '#/lib/dokumen/types'
-import { enqueueDriveJob } from '#/lib/google-drive/jobs'
-import { tandaiTautanDicabut } from '#/lib/google-drive/penghapusan'
-import type { RencanaFileDrive } from '#/lib/google-drive/rencana-file'
 import { LAPORAN_KEGIATAN_SCOPE_STATUSES } from '#/lib/laporan/kegiatan-scope'
 
 /**
@@ -138,7 +133,7 @@ export async function selectExistingManualArsipIds(ids: readonly string[]): Prom
 export async function insertTautan(values: {
   token: string
   sumber: LaporanTautanSumber
-  akses: LaporanTautanAkses
+  akses: Exclude<LaporanTautanAkses, 'DRIVE'>
   judul: string
   keterangan: string | null
   dokumenIds: string[]
@@ -151,71 +146,6 @@ export async function insertTautan(values: {
 
 /** `db` atau transaksi Drizzle; tes integrasi memakai transaksi yang di-rollback. */
 export type TautanRepositoryExecutor = Pick<typeof db, 'select' | 'insert' | 'update' | 'execute' | 'transaction'>
-
-// Batas parameter PostgreSQL 65535; 11 kolom per baris file -> potong per 1000 baris.
-const DRIVE_FILE_INSERT_CHUNK = 1000
-
-/**
- * Tautan akses DRIVE (SPEC 8.1 langkah 4): baris tautan, satu baris per
- * lampiran yang akan disalin, dan job SINKRON_TAUTAN dalam SATU transaksi,
- * supaya tidak pernah ada tautan Drive tanpa pekerjaan (atau sebaliknya).
- */
-export async function insertTautanDrive(
-  {
-    values,
-    files,
-    dilewati,
-    akunId,
-    now,
-  }: {
-    values: {
-      token: string
-      sumber: LaporanTautanSumber
-      judul: string
-      keterangan: string | null
-      dokumenIds: string[]
-      manualArsipIds: string[]
-      createdBy: string
-    }
-    files: RencanaFileDrive[]
-    dilewati: LaporanTautanDriveDilewati[]
-    akunId: string
-    now: Date
-  },
-  executor: TautanRepositoryExecutor = db,
-): Promise<LaporanTautan> {
-  return executor.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(laporanTautan)
-      .values({
-        ...values,
-        akses: 'DRIVE',
-        driveAkunId: akunId,
-        driveStatus: 'MENUNGGU',
-        driveDokumenDilewati: dilewati,
-      })
-      .returning()
-
-    for (let start = 0; start < files.length; start += DRIVE_FILE_INSERT_CHUNK) {
-      await tx.insert(laporanTautanDriveFile).values(files.slice(start, start + DRIVE_FILE_INSERT_CHUNK).map(file => ({
-        tautanId: row.id,
-        sumber: file.sumber,
-        dokumenId: file.dokumenId,
-        lampiranIndex: file.lampiranIndex,
-        manualArsipId: file.manualArsipId,
-        attachmentId: file.attachmentId,
-        kunciLampiran: file.kunci,
-        namaFile: file.namaFile,
-        labelDokumen: file.labelDokumen,
-        urutan: file.urutan,
-        contentType: file.contentType,
-      })))
-    }
-
-    await enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId, tautanId: row.id, now })
-    return row
-  })
-}
 
 export type TautanDriveRingkasan = {
   /** Baris file yang sudah tidak MENUNGGU (terunggah, dilewati, atau sudah ditandai hapus). */
@@ -247,7 +177,7 @@ export async function loadDriveRingkasanByTautanIds(
       )::int`,
       galat: sql<string | null>`(
         SELECT j.galat_pesan FROM app.drive_job j
-         WHERE j.tautan_id = ${laporanTautan.id} AND j.jenis = 'SINKRON_TAUTAN' AND j.status = 'GAGAL'
+         WHERE j.target_id = ${laporanTautan.id} AND j.jenis = 'SINKRON_TAUTAN' AND j.status = 'GAGAL'
          ORDER BY j.selesai_pada DESC NULLS LAST, j.dibuat_pada DESC
          LIMIT 1
       )`,
@@ -322,9 +252,8 @@ export async function findTautanById(id: string): Promise<LaporanTautan | null> 
 
 /**
  * Hanya pembuat yang bisa mencabut; tautan yang sudah dicabut tidak diubah lagi.
- * Satu transaksi (SPEC 9): revoked_at, dan untuk tautan DRIVE sekaligus
- * drive_status MENGHAPUS, job sinkron/hapus-file MENUNGGU dibatalkan, dan job
- * HAPUS_TAUTAN -- supaya tidak ada tautan dicabut yang salinan Drive-nya terlupa.
+ * Belum ada langkah Drive di sini: migrasi 0027 menolak berjalan selama ada tautan DRIVE
+ * yang aktif, dan tautan DRIVE baru belum bisa dibuat (Spec A, A6).
  */
 export async function revokeTautanByCreator(
   id: string,
@@ -332,23 +261,17 @@ export async function revokeTautanByCreator(
   executor: TautanRepositoryExecutor = db,
 ): Promise<'revoked' | 'already_revoked' | 'not_found'> {
   return executor.transaction(async (tx) => {
-    const now = new Date()
     const [updated] = await tx
       .update(laporanTautan)
-      .set({ revokedAt: now, revokedBy: userId })
+      .set({ revokedAt: new Date(), revokedBy: userId })
       .where(and(
         eq(laporanTautan.id, id),
         eq(laporanTautan.createdBy, userId),
         isNull(laporanTautan.revokedAt),
       ))
-      .returning({ id: laporanTautan.id, akses: laporanTautan.akses, driveAkunId: laporanTautan.driveAkunId })
+      .returning({ id: laporanTautan.id })
 
-    if (updated) {
-      if (updated.akses === 'DRIVE' && updated.driveAkunId) {
-        await tandaiTautanDicabut(tx, { tautanId: updated.id, akunId: updated.driveAkunId, now })
-      }
-      return 'revoked'
-    }
+    if (updated) return 'revoked'
 
     const existing = await tx
       .select({ id: laporanTautan.id })

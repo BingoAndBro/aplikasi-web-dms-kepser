@@ -5,13 +5,13 @@
 // Pola injeksi repository meniru `berkas-arsip-physical-destruction.ts`
 // (default lazy `await import('#/db/client')`) agar unit test murni tanpa DB.
 import { and, eq, inArray, notInArray } from 'drizzle-orm'
+import type { db as Database } from '#/db/client'
 import { berkasArsipItem, manualArsipAttachment } from '#/db/schema/arsip'
 import { auditLog } from '#/db/schema/audit'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
 import { parseLampiranUrls } from '#/lib/dokumen/parse'
 import { PEMBERSIHAN_BATCH_LIMIT } from '#/lib/dokumen/pembersihan'
-import { tandaiFileDihapusUntukSumber, type PenghapusanExecutor } from '#/lib/google-drive/penghapusan'
 import {
   assertSafeLogicalStoragePath,
 } from '#/lib/storage/local-storage-paths'
@@ -318,13 +318,12 @@ const defaultPembersihanExecutionRepository: PembersihanExecutionRepository = {
   },
 }
 
-/**
- * Isi transaksi `applyCleanup`: tandai lampiran dibersihkan + audit per dokumen,
- * lalu (section 09 Google Drive) salinan lampiran yang sama di tautan DRIVE
- * ditandai DIBERSIHKAN dan job hapusnya dibuat -- semuanya commit bersama.
- */
+/** `db` atau transaksi Drizzle. */
+export type PembersihanExecutor = Pick<typeof Database, 'select' | 'insert' | 'update'>
+
+/** Isi transaksi `applyCleanup`: tandai lampiran dibersihkan + audit per dokumen. */
 export async function applyCleanupInTransaction(
-  tx: PenghapusanExecutor,
+  tx: PembersihanExecutor,
   {
     actorUserId,
     entries,
@@ -355,17 +354,11 @@ export async function applyCleanupInTransaction(
       metadataSnapshot: entry.metadataSnapshot,
     })
   }
-
-  await tandaiFileDihapusUntukSumber(tx, {
-    dokumenIds: entries.map(entry => entry.dokumenId),
-    keterangan: 'DIBERSIHKAN',
-    now,
-  })
 }
 
 /** Path file yang masih dirujuk dokumen lain atau lampiran arsip manual, jadi tidak boleh dihapus. */
 export async function muatPathLampiranTerlindungi(
-  database: PenghapusanExecutor,
+  database: PembersihanExecutor,
   excludeDokumenIds: string[],
 ): Promise<Set<string>> {
   const protectedPaths = new Set<string>()

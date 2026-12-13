@@ -70,7 +70,7 @@ describe('hubungkanDariAlamat', () => {
 
     const saved = repo.simpanAkunTerhubung.mock.calls[0][0]
     expect(saved).toMatchObject({
-      email: 'admin@example.test', rootFolderId: folders[0].id, mode: 'HUBUNGKAN', akunIdTarget: null,
+      email: 'admin@example.test', akarDriveId: folders[0].id, mode: 'HUBUNGKAN', akunIdTarget: null,
       actorUserId: session.userId, now: NOW,
     })
     expect(saved.refreshTokenEnc).not.toContain(REFRESH)
@@ -82,27 +82,27 @@ describe('hubungkanDariAlamat', () => {
     const drive = new FakeDrive()
     const { id: rootLama } = await drive.createFolder({ name: 'DMS Kepser', appProperties: { dmsJenis: 'AKAR' } })
     const repo = fakeRepo({
-      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, rootFolderId: rootLama })),
+      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, akarDriveId: rootLama })),
     })
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
 
     expect(drive.objects.size).toBe(1)
-    expect(repo.simpanAkunTerhubung.mock.calls[0][0]).toMatchObject({ rootFolderId: rootLama, mode: 'GANTI' })
+    expect(repo.simpanAkunTerhubung.mock.calls[0][0]).toMatchObject({ akarDriveId: rootLama, mode: 'GANTI' })
   })
 
   it('root lama sudah dihapus (404) -> folder akar baru dibuat', async () => {
     const { client, alamat } = await siapkan()
     const drive = new FakeDrive()
     const repo = fakeRepo({
-      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, rootFolderId: 'root-hilang' })),
+      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, akarDriveId: 'root-hilang' })),
     })
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
 
     const [baru] = [...drive.objects.values()]
     expect(baru.name).toBe('DMS Kepser')
-    expect(repo.simpanAkunTerhubung.mock.calls[0][0].rootFolderId).toBe(baru.id)
+    expect(repo.simpanAkunTerhubung.mock.calls[0][0].akarDriveId).toBe(baru.id)
   })
 
   it('HUBUNGKAN_ULANG: memakai akun target dari state; email berbeda -> EMAIL_BERBEDA sebelum menyentuh Drive', async () => {
@@ -110,7 +110,7 @@ describe('hubungkanDariAlamat', () => {
     const drive = new FakeDrive()
     const repo = fakeRepo({
       muatAkunUntukJob: vi.fn(async () => ({
-        id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, refreshTokenEnc: 'x', rootFolderId: 'r', perluHubungUlang: true,
+        id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, refreshTokenEnc: 'x', akarDriveId: 'r', perluHubungUlang: true,
       })),
     })
 
@@ -125,7 +125,7 @@ describe('hubungkanDariAlamat', () => {
     const { client, alamat } = await siapkan('HUBUNGKAN_ULANG', 'Admin@Example.test', AKUN_ID)
     const drive = new FakeDrive()
     const { id: root } = await drive.createFolder({ name: 'DMS Kepser', appProperties: { dmsJenis: 'AKAR' } })
-    const akun = { id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, rootFolderId: root }
+    const akun = { id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, akarDriveId: root }
     const repo = fakeRepo({
       muatAkunUntukJob: vi.fn(async () => ({ ...akun, refreshTokenEnc: null, perluHubungUlang: true })),
       cariAkunBelumDiputus: vi.fn(async () => akun),
@@ -133,12 +133,12 @@ describe('hubungkanDariAlamat', () => {
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
     expect(repo.simpanAkunTerhubung.mock.calls[0][0]).toMatchObject({
-      mode: 'HUBUNGKAN_ULANG', akunIdTarget: AKUN_ID, email: 'admin@example.test', rootFolderId: root,
+      mode: 'HUBUNGKAN_ULANG', akunIdTarget: AKUN_ID, email: 'admin@example.test', akarDriveId: root,
     })
   })
 
   it('HUBUNGKAN_ULANG akun target sudah tidak ada atau DIPUTUS -> AKUN_BERUBAH', async () => {
-    for (const akun of [null, { id: AKUN_ID, email: 'admin@example.test', status: 'DIPUTUS' as const, refreshTokenEnc: null, rootFolderId: null, perluHubungUlang: false }]) {
+    for (const akun of [null, { id: AKUN_ID, email: 'admin@example.test', status: 'DIPUTUS' as const, refreshTokenEnc: null, akarDriveId: null, perluHubungUlang: false }]) {
       resetOAuthStoreForTest()
       const { client, alamat } = await siapkan('HUBUNGKAN_ULANG', 'admin@example.test', AKUN_ID)
       const repo = fakeRepo({ muatAkunUntukJob: vi.fn(async () => akun) })

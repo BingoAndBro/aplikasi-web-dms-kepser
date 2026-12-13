@@ -39,8 +39,8 @@ export type AkunConnectDeps = {
 const defaultRepo: AkunConnectRepo = { cariAkunBelumDiputus, muatAkunUntukJob, simpanAkunTerhubung }
 
 /** Folder akar lama dipakai bila masih ada; selain itu dibuat baru (SPEC 7.1 langkah 5, P5). */
-async function pastikanFolderAkar(drive: DriveClient, rootLama: string | null): Promise<string> {
-  if (rootLama && await drive.fileExists(rootLama)) return rootLama
+async function pastikanFolderAkar(drive: DriveClient, akarLama: string | null): Promise<string> {
+  if (akarLama && await drive.fileExists(akarLama)) return akarLama
   const { id } = await drive.createFolder({ name: DRIVE_ROOT_FOLDER_NAME, appProperties: { dmsJenis: 'AKAR' } })
   return id
 }
@@ -74,12 +74,12 @@ export async function hubungkanDariAlamat({
   const dipakaiUlang = await repo.cariAkunBelumDiputus(email)
   const drive = (deps.driveClientForToken
     ?? ((token: string) => createGoogleDriveClient({ refreshToken: token, config: deps.config })))(refreshToken)
-  const rootFolderId = await pastikanFolderAkar(drive, dipakaiUlang?.rootFolderId ?? null)
+  const akarDriveId = await pastikanFolderAkar(drive, dipakaiUlang?.akarDriveId ?? null)
 
   return repo.simpanAkunTerhubung({
     email,
     refreshTokenEnc: encryptRefreshToken(refreshToken, deps.config.tokenKey),
-    rootFolderId,
+    akarDriveId,
     mode: state.mode,
     akunIdTarget: state.mode === 'HUBUNGKAN_ULANG' ? state.akunId : null,
     actorUserId: session.userId,

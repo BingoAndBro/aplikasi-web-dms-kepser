@@ -50,6 +50,16 @@ describe('classifyDriveError', () => {
     expect(classifyDriveError(gaxiosError(401)).kategori).toBe('TOKEN_TIDAK_VALID')
   })
 
+  it.each([
+    ['400 invalidSharingRequest', driveReason(400, 'invalidSharingRequest')],
+    ['403 cannotInviteNonGoogleUser', driveReason(403, 'cannotInviteNonGoogleUser')],
+  ])('%s -> EMAIL_DITOLAK (kode Google belum dicocokkan dengan akun nyata)', (_label, input) => {
+    expect(classifyDriveError(input)).toMatchObject({
+      kategori: 'EMAIL_DITOLAK',
+      pesan: 'Google menolak email ini — pastikan emailnya akun Google',
+    })
+  })
+
   it.each(['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNABORTED', 'EPIPE'])(
     'galat jaringan %s -> SEMENTARA (langsung maupun terbungkus cause)',
     (code) => {

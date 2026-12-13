@@ -13,6 +13,7 @@ import { OAuth2Client } from 'google-auth-library'
 import {
   DRIVE_FOLDER_MIME_TYPE,
   DRIVE_HTTP_TIMEOUT_MS,
+  DRIVE_SHORTCUT_MIME_TYPE,
   GOOGLE_OAUTH_REDIRECT_URI,
   type DriveConfig,
 } from '#/lib/google-drive/config'
@@ -20,6 +21,23 @@ import { DriveApiError, classifyDriveError } from '#/lib/google-drive/drive-erro
 
 export type DriveAppProperties = Record<string, string>
 export type DriveUploadBody = NodeJS.ReadableStream | Readable | string
+
+/** Satu item buatan DMS di Drive, termasuk yang ada di Sampah. */
+export type DriveItem = {
+  id: string
+  name: string
+  mimeType: string
+  parents: string[]
+  trashed: boolean
+  /** null untuk folder dan shortcut. */
+  md5: string | null
+  /** Tujuan shortcut; null untuk item lain. */
+  targetId: string | null
+  permissionIds: string[]
+  appProperties: DriveAppProperties
+}
+
+export type DrivePermission = { id: string; type: string; role: string; email: string | null }
 
 export interface DriveClient {
   createFolder(input: { name: string; parentId?: string; appProperties: DriveAppProperties }): Promise<{ id: string }>
@@ -35,8 +53,21 @@ export interface DriveClient {
     appProperties: DriveAppProperties
   }): Promise<{ id: string }>
   updateFileContent(input: { fileId: string; mimeType: string; body: DriveUploadBody }): Promise<void>
-  /** Izin "siapa saja yang memegang link" sebagai pembaca. */
-  shareAnyoneReader(fileId: string): Promise<void>
+  /** Ganti nama, pindah folder, atau keluarkan dari Sampah (`trashed: false`). Yang tidak disebut tidak berubah. */
+  updateItem(input: { fileId: string; name?: string; parentId?: string; trashed?: false }): Promise<void>
+  createShortcut(input: {
+    name: string
+    parentId: string
+    targetId: string
+    appProperties: DriveAppProperties
+  }): Promise<{ id: string }>
+  /** Pelihat untuk satu email, tanpa email pemberitahuan dari Google. */
+  createPermission(input: { fileId: string; email: string }): Promise<{ id: string }>
+  listPermissions(fileId: string): Promise<DrivePermission[]>
+  /** 404 (izin atau filenya sudah tidak ada) dilempar sebagai TIDAK_DITEMUKAN; pemanggil memutuskan. */
+  deletePermission(input: { fileId: string; permissionId: string }): Promise<void>
+  /** Semua item buatan DMS, termasuk di Sampah. Satu halaman gagal menggagalkan seluruhnya. */
+  listAll(): Promise<DriveItem[]>
   getWebViewLink(fileId: string): Promise<string>
   /** Hapus permanen (bukan ke tempat sampah). 404 dilempar sebagai TIDAK_DITEMUKAN; pemanggil memutuskan. */
   deleteFile(fileId: string): Promise<void>
@@ -55,6 +86,9 @@ export type GoogleDriveClientDeps = {
 // Nilai yang disisipkan ke kueri files.list hanya id/kunci buatan sistem;
 // karakter lain (terutama ' dan \) ditolak alih-alih di-escape.
 const QUERY_VALUE_PATTERN = /^[A-Za-z0-9:_-]+$/
+
+const LIST_ALL_PAGE_SIZE = 1000
+const PERMISSION_PAGE_SIZE = 100
 
 async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -147,12 +181,109 @@ export function createGoogleDriveClient({
       await api.files.update({ fileId, media: { mimeType, body }, fields: 'id' })
     }),
 
-    shareAnyoneReader: (fileId) => guarded(async () => {
-      await api.permissions.create({
+    updateItem: ({ fileId, name, parentId, trashed }) => guarded(async () => {
+      let pindah: { addParents?: string; removeParents?: string } = {}
+      if (parentId !== undefined) {
+        // Induk dibaca dari Drive, bukan dari catatan DMS: itemnya bisa sudah dipindah orang.
+        const { data } = await api.files.get({ fileId, fields: 'parents' })
+        const lama = data.parents ?? []
+        const dilepas = lama.filter((id) => id !== parentId)
+        pindah = {
+          ...(lama.includes(parentId) ? {} : { addParents: parentId }),
+          ...(dilepas.length > 0 ? { removeParents: dilepas.join(',') } : {}),
+        }
+      }
+      await api.files.update({
         fileId,
-        requestBody: { type: 'anyone', role: 'reader' },
+        requestBody: {
+          ...(name === undefined ? {} : { name }),
+          ...(trashed === undefined ? {} : { trashed }),
+        },
+        ...pindah,
         fields: 'id',
       })
+    }),
+
+    createShortcut: ({ name, parentId, targetId, appProperties }) => guarded(async () => {
+      const response = await api.files.create({
+        requestBody: {
+          name,
+          mimeType: DRIVE_SHORTCUT_MIME_TYPE,
+          parents: [parentId],
+          shortcutDetails: { targetId },
+          appProperties,
+        },
+        fields: 'id',
+      })
+      return { id: requireId(response.data.id) }
+    }),
+
+    createPermission: ({ fileId, email }) => guarded(async () => {
+      const response = await api.permissions.create({
+        fileId,
+        requestBody: { type: 'user', role: 'reader', emailAddress: email },
+        sendNotificationEmail: false,
+        fields: 'id',
+      })
+      return { id: requireId(response.data.id) }
+    }),
+
+    listPermissions: (fileId) => guarded(async () => {
+      const hasil: DrivePermission[] = []
+      let pageToken: string | undefined
+      do {
+        const { data }: { data: drive_v3.Schema$PermissionList } = await api.permissions.list({
+          fileId,
+          fields: 'nextPageToken, permissions(id, type, role, emailAddress)',
+          pageSize: PERMISSION_PAGE_SIZE,
+          pageToken,
+        })
+        for (const izin of data.permissions ?? []) {
+          hasil.push({
+            id: requireId(izin.id),
+            type: izin.type ?? '',
+            role: izin.role ?? '',
+            email: izin.emailAddress?.toLowerCase() ?? null,
+          })
+        }
+        pageToken = data.nextPageToken ?? undefined
+      } while (pageToken)
+      return hasil
+    }),
+
+    deletePermission: ({ fileId, permissionId }) => guarded(async () => {
+      await api.permissions.delete({ fileId, permissionId })
+    }),
+
+    listAll: () => guarded(async () => {
+      const hasil: DriveItem[] = []
+      let pageToken: string | undefined
+      do {
+        // Tanpa `q`: scope drive.file sudah membatasi ke buatan DMS, dan isi Sampah ikut terbaca.
+        const { data }: { data: drive_v3.Schema$FileList } = await api.files.list({
+          fields: 'nextPageToken, incompleteSearch, files(id, name, mimeType, parents, trashed, md5Checksum, shortcutDetails(targetId), permissionIds, appProperties)',
+          pageSize: LIST_ALL_PAGE_SIZE,
+          pageToken,
+          spaces: 'drive',
+        })
+        // Daftar yang tidak lengkap bisa terbaca sebagai "file hilang", jadi dicoba lagi nanti.
+        if (data.incompleteSearch) throw new DriveApiError('SEMENTARA')
+        for (const file of data.files ?? []) {
+          hasil.push({
+            id: requireId(file.id),
+            name: file.name ?? '',
+            mimeType: file.mimeType ?? '',
+            parents: file.parents ?? [],
+            trashed: file.trashed === true,
+            md5: file.md5Checksum ?? null,
+            targetId: file.shortcutDetails?.targetId ?? null,
+            permissionIds: file.permissionIds ?? [],
+            appProperties: file.appProperties ?? {},
+          })
+        }
+        pageToken = data.nextPageToken ?? undefined
+      } while (pageToken)
+      return hasil
     }),
 
     getWebViewLink: (fileId) => guarded(async () => {

@@ -7,8 +7,8 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 
 | # | Bagian | Bergantung pada | Status |
 |---|---|---|---|
-| A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai, menunggu commit dan uji coba di aplikasi |
-| A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | belum |
+| A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai (`6574876`) |
+| A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai, menunggu commit; `0027` belum dijalankan di basis data pengembangan (S3) |
 | A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | belum |
 | A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | belum |
 | A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | belum |
@@ -25,7 +25,7 @@ A1 boleh dipasang sendiri. A2–A8 dipasang sekaligus dengan urutan di §13.
 | # | Kapan | Yang dibutuhkan |
 |---|---|---|
 | S1 | Sebelum A2 | Semua tautan Google Drive lama sudah dicabut, statusnya sudah **terhapus**, dan daftar "Perlu dihapus manual di Drive" kosong. Akun jangan diputus sebelum itu selesai. **Terpenuhi 13 Des 2026** di basis data pengembangan (2 tautan) |
-| S2 | Sebelum A2 | Izin menjalankan tes integrasi di basis data **sementara** (0.3) |
+| S2 | Sebelum A2 | Izin menjalankan tes integrasi di basis data **sementara** (0.3). **Terpenuhi 13 Des 2026** |
 | S3 | Akhir A2 | Izin menjalankan migrasi `0027` di basis data pengembangan, sesudah dicadangkan. Tanpa ini kode A2 ke atas tidak bisa dicoba di `pnpm dev` |
 | S4 | Sebelum A3 | Akun Google di basis data pengembangan **diputus** (0.2) |
 | S5 | Sebelum uji §12 | Akun Google percobaan dan izin memakainya |
@@ -133,6 +133,18 @@ dari sekitar 5 detik, kuerinya digabung. Kueri baru tidak punya tes integrasi di
 - Tes integrasi: migrasi dari `0026` berisi data lama, dijalankan dua kali, dua penjaga berhenti dengan pesan jelas, dua runner tidak
   mengambil target yang sama. Unit: antrean, runner, klien, galat.
 - **Jeda yang disengaja:** antara A2 dan A3 belum ada kode yang menghapus salinan di Drive. Karena itu S1 wajib.
+
+Hasil dan catatan pelaksanaan:
+- **Klaim lebih ketat dari §6.** Job dilewati bila targetnya sedang `PROSES` oleh job **jenis apa pun**, bukan hanya yang sejenis.
+  Ini menggantikan penundaan 30 detik lama antara `SINKRON_TAUTAN` dan `HAPUS_TAUTAN` untuk tautan yang sama.
+- **Klaim bergiliran.** Dua proses (server dan `pnpm drive:sync`) yang mengklaim pada saat yang sama bisa mengambil dua job untuk satu
+  target, karena `PROSES` milik yang satu belum tersimpan. `claimNextDriveJob` memakai kunci transaksi PostgreSQL untuk menutupnya.
+- **Job hapus versi lama yang gagal tidak dicoba ulang** oleh tombol ADMIN, karena pemrosesnya sudah tidak ada. Job itu tetap tampil di
+  "Perlu dihapus manual di Drive" sampai `0028`.
+- `onBerkasDimusnahkan` tetap ada sebagai titik sambung opsional di layanan berkas; isinya dipasang lagi di A3.
+- Pemicu `triggerDriveRunner()` di rute dokumen dan berkas dilepas bersama kode lamanya, dan dipasang lagi di A3 sesuai C3.
+- `google_drive_akun.root_folder_id` tidak dibaca atau ditulis lagi; folder akar dicatat di `drive_folder` kunci `AKAR`.
+- Berkas tes integrasi berjalan bergantian (`fileParallelism: false`), karena semuanya memakai satu basis data.
 
 ## 3. A3 — Sinkron dokumen dan folder
 

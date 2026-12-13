@@ -176,31 +176,6 @@ describe('POST /api/laporan/tautan', () => {
 describe('POST /api/laporan/tautan — akses DRIVE', () => {
   const post = handler(TautanRoute, 'POST')
 
-  it('creates a DRIVE tautan: 201 without a DMS path, drive_status MENUNGGU, runner triggered', async () => {
-    mocks.createTautanForSession.mockResolvedValue({
-      ok: true,
-      tautan: { id: TAUTAN_ID, token: TOKEN, sumber: 'LAPORAN_SAYA', akses: 'DRIVE', driveStatus: 'MENUNGGU', dokumenIds: [DOC_A], manualArsipIds: [] },
-      jumlahDiabaikan: 0,
-    })
-
-    const response = await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, akses: 'DRIVE' }) })
-
-    expect(response.status).toBe(201)
-    expect(mocks.createTautanForSession).toHaveBeenCalledWith(session, expect.objectContaining({ akses: 'DRIVE' }))
-    const body = await response.json()
-    expect(body).toEqual({
-      id: TAUTAN_ID,
-      akses: 'DRIVE',
-      path: null,
-      drive_status: 'MENUNGGU',
-      public_base_url: null,
-      jumlah_dokumen: 1,
-      jumlah_diabaikan: 0,
-    })
-    expect(JSON.stringify(body)).not.toContain(TOKEN)
-    expect(mocks.triggerDriveRunner).toHaveBeenCalledTimes(1)
-  })
-
   it('does not trigger the runner for LOGIN / PUBLIK tautan', async () => {
     mocks.createTautanForSession.mockResolvedValue({
       ok: true,
@@ -215,15 +190,15 @@ describe('POST /api/laporan/tautan — akses DRIVE', () => {
 
   it('maps Drive unavailability to 409 with the reason code, without triggering the runner', async () => {
     mocks.createTautanForSession.mockResolvedValue({
-      ok: false, status: 409, error: 'Belum ada akun Google Drive terhubung — hubungi Admin', kode: 'BELUM_ADA_AKUN',
+      ok: false, status: 409, error: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai', kode: 'SEDANG_DIPERBARUI',
     })
 
     const response = await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, akses: 'DRIVE' }) })
 
     expect(response.status).toBe(409)
     await expect(response.json()).resolves.toEqual({
-      error: 'Belum ada akun Google Drive terhubung — hubungi Admin',
-      kode: 'BELUM_ADA_AKUN',
+      error: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
+      kode: 'SEDANG_DIPERBARUI',
     })
     expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
   })
@@ -231,14 +206,14 @@ describe('POST /api/laporan/tautan — akses DRIVE', () => {
   it('logs only ids, sumber, akses, and count — never the token', async () => {
     mocks.createTautanForSession.mockResolvedValue({
       ok: true,
-      tautan: { id: TAUTAN_ID, token: TOKEN, sumber: 'LAPORAN_SAYA', akses: 'DRIVE', driveStatus: 'MENUNGGU', dokumenIds: [DOC_A], manualArsipIds: [] },
+      tautan: { id: TAUTAN_ID, token: TOKEN, sumber: 'LAPORAN_SAYA', akses: 'PUBLIK', dokumenIds: [DOC_A], manualArsipIds: [] },
       jumlahDiabaikan: 0,
     })
 
-    await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, akses: 'DRIVE' }) })
+    await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, akses: 'PUBLIK' }) })
 
     const logged = JSON.stringify(vi.mocked(console.info).mock.calls)
-    expect(logged).toContain('DRIVE')
+    expect(logged).toContain('PUBLIK')
     expect(logged).not.toContain(TOKEN)
   })
 
@@ -336,41 +311,6 @@ describe('POST /api/laporan/tautan/$id/revoke', () => {
     })
 
     expect(response.status).toBe(200)
-  })
-})
-
-describe('POST /api/laporan/tautan/$id/revoke — pemicu runner (section 09)', () => {
-  const post = handler(RevokeRoute, 'POST')
-  const call = (origin = 'http://localhost') => post({
-    request: postRequest(`http://localhost/api/laporan/tautan/${TAUTAN_ID}/revoke`, {}, origin),
-    params: { id: TAUTAN_ID },
-  })
-
-  it('revoked -> runner dipicu (job HAPUS_TAUTAN lahir di transaksi cabut); respons tidak berubah', async () => {
-    mocks.revokeTautanByCreator.mockResolvedValue('revoked')
-
-    const response = await call()
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ success: true })
-    expect(mocks.triggerDriveRunner).toHaveBeenCalledTimes(1)
-  })
-
-  it.each(['already_revoked', 'not_found'] as const)('%s -> runner tidak dipicu', async (result) => {
-    mocks.revokeTautanByCreator.mockResolvedValue(result)
-
-    await call()
-
-    expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
-  })
-
-  it('beda origin (403), tanpa sesi (401), galat (500) -> tidak memicu runner', async () => {
-    expect((await call('https://evil.example')).status).toBe(403)
-    mocks.getLocalServerSession.mockResolvedValueOnce(null)
-    expect((await call()).status).toBe(401)
-    mocks.revokeTautanByCreator.mockRejectedValueOnce(new Error('db'))
-    expect((await call()).status).toBe(500)
-    expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
   })
 })
 

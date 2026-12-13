@@ -100,7 +100,7 @@ beforeEach(() => {
   mocks.muatRingkasanAdmin.mockResolvedValue({ akun_aktif: akunSummary, akun_lain: [], perlu_hapus_manual: [] })
   mocks.muatAkunUntukJob.mockResolvedValue({
     id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF',
-    refreshTokenEnc: encryptRefreshToken('1//refresh', TOKEN_KEY), rootFolderId: 'root', perluHubungUlang: true,
+    refreshTokenEnc: encryptRefreshToken('1//refresh', TOKEN_KEY), perluHubungUlang: true,
   })
   mocks.mulaiHubung.mockResolvedValue({ authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' })
   mocks.hubungkanDariAlamat.mockResolvedValue({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' })
