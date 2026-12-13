@@ -7,9 +7,8 @@
 // Galat handler tidak pernah menghentikan loop dan tidak pernah dilempar ke
 // pemicu; log hanya berisi jenis job + kategori galat.
 import type { DriveGalatKategori, DriveJobJenis } from '#/db/schema/app/drive-job'
-import { tandaiPerluHubungUlang, type AkunUntukJob } from '#/lib/google-drive/akun-repository'
-import { isDriveConfigured, readDriveConfig } from '#/lib/google-drive/config'
-import { createGoogleDriveClient, type DriveClient } from '#/lib/google-drive/drive-client'
+import { tandaiPerluHubungUlang } from '#/lib/google-drive/akun-repository'
+import { isDriveConfigured } from '#/lib/google-drive/config'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
 import {
   claimNextDriveJob,
@@ -18,8 +17,9 @@ import {
   nextScheduledAt,
   type DriveJob,
 } from '#/lib/google-drive/jobs'
+import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
+import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
 import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
-import { decryptRefreshToken } from '#/lib/google-drive/token-crypto'
 
 export const DRIVE_RUNNER_ANGGARAN_MS = 5 * 60_000
 export const DRIVE_RUNNER_TIMER_MAKS_MS = 60 * 60_000
@@ -44,6 +44,8 @@ export type DriveRunnerDeps = {
   tandaiPerluHubungUlang(akunId: string, now: Date): Promise<unknown>
   /** drive_status tautan -> GAGAL (bersyarat belum dicabut). */
   tandaiTautanGagal(tautanId: string): Promise<unknown>
+  /** Status arsip dokumen -> GAGAL. */
+  tandaiArsipGagal(arsipDokumenId: string): Promise<unknown>
 }
 
 export type DriveRunnerRingkasan = {
@@ -56,20 +58,6 @@ export type DriveRunnerRingkasan = {
   anggaranHabis: boolean
 }
 
-/** DriveClient dari refresh token akun; galat dekripsi -> TOKEN_TIDAK_VALID. */
-export async function defaultDriveClientFor(akun: AkunUntukJob): Promise<DriveClient> {
-  const config = readDriveConfig()
-  if (!config.ok) throw new DriveApiError('PERMANEN')
-  if (!akun.refreshTokenEnc) throw new DriveApiError('AKUN_DIPUTUS')
-  let refreshToken: string
-  try {
-    refreshToken = decryptRefreshToken(akun.refreshTokenEnc, config.config.tokenKey)
-  } catch {
-    throw new DriveApiError('TOKEN_TIDAK_VALID')
-  }
-  return createGoogleDriveClient({ refreshToken, config: config.config })
-}
-
 export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
   return {
     isConfigured: () => isDriveConfigured(),
@@ -79,10 +67,13 @@ export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
       fail: (id, input) => failDriveJob(id, input),
       nextScheduledAt: () => nextScheduledAt(),
     },
-    // Handler arsip didaftarkan mulai A3 (docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md).
-    handlers: {},
+    handlers: {
+      SINKRON_DOKUMEN: buatHandlerSinkronDokumen(),
+      SINKRON_FOLDER: buatHandlerSinkronFolder(),
+    },
     tandaiPerluHubungUlang: (akunId, now) => tandaiPerluHubungUlang(akunId, now),
     tandaiTautanGagal: (tautanId) => tandaiTautanGagal(tautanId),
+    tandaiArsipGagal: (arsipDokumenId) => tandaiArsipGagal(arsipDokumenId),
   }
 }
 
@@ -134,6 +125,7 @@ export async function runDriveRunnerOnce({
       if (nasib === 'GAGAL') {
         ringkasan.gagal += 1
         if (job.jenis === 'SINKRON_TAUTAN') await deps.tandaiTautanGagal(job.targetId)
+        if (job.jenis === 'SINKRON_DOKUMEN') await deps.tandaiArsipGagal(job.targetId)
       }
     }
   }
@@ -189,7 +181,7 @@ async function putaran(): Promise<void> {
   if (segera || state.ulangi) setImmediate(triggerDriveRunner)
 }
 
-/** Pemicu tanpa menunggu: tautan dibuat/dicabut/coba lagi, hubungkan akun, timer. Tidak pernah melempar. */
+/** Pemicu tanpa menunggu, dipanggil SETELAH commit: dokumen berubah, tautan, hubungkan akun, timer. Tidak pernah melempar. */
 export function triggerDriveRunner(): void {
   if (state.berjalan) {
     state.ulangi = true

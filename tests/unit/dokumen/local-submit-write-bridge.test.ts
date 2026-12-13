@@ -381,6 +381,35 @@ describe('local submit write bridge helper foundation', () => {
     expectNoSensitiveOrPhysicalData(result)
   })
 
+  it('antrekan ke arsip Drive hanya dokumen non-material, sesudah log dan sebelum commit', async () => {
+    const repository = createRepository()
+    const actor = expectActor(createLocalSubmitActorFromSession(session()))
+    const prepared = await prepareLocalSubmitWriteBridge({
+      actor,
+      payload: {
+        ...materialPayload(),
+        isKetuaTim: false,
+        is_non_material: true,
+        nominal_realisasi: null,
+        namaDokumen: 'Notulen',
+        komponenId: undefined,
+        jenisPermintaanId: undefined,
+        kategoriPermintaanId: undefined,
+        detailPermintaanId: undefined,
+      },
+      repository,
+      now: () => NOW,
+    })
+    if (!prepared.ok) throw new Error(prepared.issue.message)
+
+    await executeLocalSubmitWritePlan(repository, prepared.plan)
+
+    expect(repository.txCalls.map(call => (call as unknown[])[0])).toEqual([
+      'begin', 'createDokumen', 'updateDokumenStatus', 'appendLog', 'tandaiDokumenBerubah', 'commit',
+    ])
+    expect(repository.txCalls).toContainEqual(['tandaiDokumenBerubah', DOKUMEN_ID])
+  })
+
   it('keeps write failures transaction-scoped and does not append audit after status failure', async () => {
     const repository = createRepository({ failStatusUpdate: true })
     const actor = expectActor(createLocalSubmitActorFromSession(session()))
@@ -482,6 +511,9 @@ function createRepository(options: {
     }),
     appendLog: vi.fn(async (payload) => {
       txCalls.push(['appendLog', payload])
+    }),
+    tandaiDokumenBerubah: vi.fn(async (dokumenId: string) => {
+      txCalls.push(['tandaiDokumenBerubah', dokumenId])
     }),
   }
 

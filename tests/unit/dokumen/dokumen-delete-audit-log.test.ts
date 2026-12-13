@@ -18,6 +18,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({ tandaiDokumenBerubah: vi.fn() }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({
   db: {
     select: mocks.dbSelect,
@@ -25,6 +27,8 @@ vi.mock('#/db/client', () => ({
   },
 }))
 
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { Route as DokumenIdRoute } from '#/routes/api/dokumen.$id'
 
 type RouteDeleteHandler = (args: { request: Request; params: Record<string, string> }) => Promise<Response>
@@ -132,6 +136,14 @@ describe('DELETE /api/dokumen/$id -- hard delete audit trail', () => {
     const auditInsertOrder = mocks.txInsert.mock.invocationCallOrder[0]
     const deleteOrder = mocks.txDelete.mock.invocationCallOrder[0]
     expect(auditInsertOrder).toBeLessThan(deleteOrder)
+
+    // Salinannya di arsip Drive diantrekan sesudah barisnya hilang, di transaksi yang sama.
+    expect(tandaiDokumenBerubah).toHaveBeenCalledWith(
+      expect.objectContaining({ delete: mocks.txDelete }),
+      expect.objectContaining({ dokumenIds: [DOKUMEN_ID] }),
+    )
+    expect(deleteOrder).toBeLessThan(vi.mocked(tandaiDokumenBerubah).mock.invocationCallOrder[0])
+    expect(triggerDriveRunner).toHaveBeenCalled()
   })
 
   it('rejects deletion (and writes no audit row) for a document that is not pure non-material TERSIMPAN', async () => {

@@ -120,6 +120,7 @@ export type LocalSubmitRepositoryTransactionAdapter = {
     values: LocalSubmitDokumenStatusUpdate,
   ): Promise<void>
   insertLog(values: LocalSubmitLogInsert): Promise<void>
+  tandaiDokumenBerubah(dokumenId: string): Promise<void>
 }
 
 export type LocalSubmitRepositoryAdapter = {
@@ -305,6 +306,7 @@ function createBridgeTransaction(
     async appendLog(payload) {
       await tx.insertLog(mapLocalSubmitAuditToInsert(payload))
     },
+    tandaiDokumenBerubah: dokumenId => tx.tandaiDokumenBerubah(dokumenId),
   }
 }
 

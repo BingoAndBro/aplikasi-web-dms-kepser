@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { ROLES } from '#/lib/constants/roles'
 import { PenambahanDokumenError, tambahDokumenKetuaTim } from '#/lib/dokumen/penambahan-ketua-tim'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { penambahanDokumenSchema } from '#/lib/schemas/penambahan-dokumen'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
@@ -41,6 +42,7 @@ export const Route = createFileRoute('/api/pegawai/penambahan-dokumen')({
 
         try {
           const dokumen = await tambahDokumenKetuaTim(session.user.id, parsed.data)
+          triggerDriveRunner()
           return Response.json({ success: true, dokumen }, { status: 201 })
         } catch (err) {
           if (err instanceof PenambahanDokumenError) {

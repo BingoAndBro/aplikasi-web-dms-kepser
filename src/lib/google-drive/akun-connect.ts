@@ -6,7 +6,7 @@
 // dalam satu transaksi (akun-repository.ts). Refresh token hanya keluar dari
 // modul ini dalam bentuk terenkripsi.
 import {
-  cariAkunBelumDiputus,
+  cariAkunMenurutEmail,
   muatAkunUntukJob,
   simpanAkunTerhubung,
   AkunDriveError,
@@ -14,6 +14,7 @@ import {
 } from '#/lib/google-drive/akun-repository'
 import { DRIVE_ROOT_FOLDER_NAME, type DriveConfig } from '#/lib/google-drive/config'
 import { createGoogleDriveClient, type DriveClient } from '#/lib/google-drive/drive-client'
+import { isDriveNotFound } from '#/lib/google-drive/drive-errors'
 import {
   OAuthFlowError,
   ambilState,
@@ -24,7 +25,7 @@ import {
 import { encryptRefreshToken } from '#/lib/google-drive/token-crypto'
 
 export type AkunConnectRepo = {
-  cariAkunBelumDiputus: typeof cariAkunBelumDiputus
+  cariAkunMenurutEmail: typeof cariAkunMenurutEmail
   muatAkunUntukJob: typeof muatAkunUntukJob
   simpanAkunTerhubung: typeof simpanAkunTerhubung
 }
@@ -36,11 +37,21 @@ export type AkunConnectDeps = {
   repo?: AkunConnectRepo
 }
 
-const defaultRepo: AkunConnectRepo = { cariAkunBelumDiputus, muatAkunUntukJob, simpanAkunTerhubung }
+const defaultRepo: AkunConnectRepo = { cariAkunMenurutEmail, muatAkunUntukJob, simpanAkunTerhubung }
 
-/** Folder akar lama dipakai bila masih ada; selain itu dibuat baru (SPEC 7.1 langkah 5, P5). */
+/**
+ * Folder akar lama dipakai bila masih ada, termasuk yang ada di Sampah: seluruh arsip ada di
+ * dalamnya. Selain itu dibuat baru (SPEC 7.1 langkah 5, P5).
+ */
 async function pastikanFolderAkar(drive: DriveClient, akarLama: string | null): Promise<string> {
-  if (akarLama && await drive.fileExists(akarLama)) return akarLama
+  if (akarLama) {
+    try {
+      await drive.updateItem({ fileId: akarLama, trashed: false })
+      return akarLama
+    } catch (error) {
+      if (!isDriveNotFound(error)) throw error
+    }
+  }
   const { id } = await drive.createFolder({ name: DRIVE_ROOT_FOLDER_NAME, appProperties: { dmsJenis: 'AKAR' } })
   return id
 }
@@ -71,7 +82,7 @@ export async function hubungkanDariAlamat({
     if (target.email !== email) throw new AkunDriveError('EMAIL_BERBEDA')
   }
 
-  const dipakaiUlang = await repo.cariAkunBelumDiputus(email)
+  const dipakaiUlang = await repo.cariAkunMenurutEmail(email)
   const drive = (deps.driveClientForToken
     ?? ((token: string) => createGoogleDriveClient({ refreshToken: token, config: deps.config })))(refreshToken)
   const akarDriveId = await pastikanFolderAkar(drive, dipakaiUlang?.akarDriveId ?? null)

@@ -1,6 +1,13 @@
-// Isi transaksi Pembersihan Dokumen: tiap dokumen ditandai lalu dicatat di audit.
+// Isi transaksi Pembersihan Dokumen: tiap dokumen ditandai lalu dicatat di audit,
+// kemudian semuanya diantrekan untuk dihapus dari arsip Drive.
 import { getTableName, type Table } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({
+  tandaiDokumenBerubah: vi.fn(async (_tx: unknown, { dokumenIds }: { dokumenIds: string[] }) => {
+    order.push(`tandai:${dokumenIds.length}`)
+  }),
+}))
 
 import { applyCleanupInTransaction, type PembersihanExecutor } from '#/lib/dokumen/pembersihan-service'
 
@@ -48,6 +55,7 @@ describe('applyCleanupInTransaction', () => {
       'insert:audit_log',
       'update:dokumen_transaksi',
       'insert:audit_log',
+      'tandai:2',
     ])
   })
 

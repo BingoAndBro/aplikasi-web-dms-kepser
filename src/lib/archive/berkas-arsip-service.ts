@@ -15,6 +15,7 @@ import {
   type OperationalKlasifikasiSelectionRepository,
 } from '#/lib/archive/berkas-klasifikasi-eligibility'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { calculateBerkasDueDate } from '#/lib/archive/retention'
 import {
   ARCHIVE_SOURCE_TYPE,
@@ -207,9 +208,9 @@ export type BerkasArsipRepository = OperationalKlasifikasiSelectionRepository & 
   /**
    * Optional hook: called inside the lifecycle transaction right after a
    * successful USUL_MUSNAH -> DIMUSNAHKAN update and before the
-   * BERKAS_DIMUSNAHKAN activity, so Drive copies can be queued for deletion
-   * atomically with the status change. The Drizzle repository implements it
-   * again once documents are archived in Drive (Spec A, A3).
+   * BERKAS_DIMUSNAHKAN activity, so the Drive archive folders of every
+   * document in the berkas are queued for deletion atomically with the status
+   * change.
    */
   onBerkasDimusnahkan?(input: { berkasId: string; now: Date }): Promise<void>
   /**
@@ -802,6 +803,19 @@ function createDrizzleBerkasArsipRepository(
           catatan: normalizeActivityText(input.catatan),
           metadataSnapshot: input.metadataSnapshot ?? null,
         })
+    },
+
+    async onBerkasDimusnahkan({ berkasId, now }) {
+      const database = await resolveDatabase()
+      const items = await database
+        .select({ dokumenId: berkasArsipItem.dokumenId, manualArsipId: berkasArsipItem.manualArsipId })
+        .from(berkasArsipItem)
+        .where(eq(berkasArsipItem.berkasId, berkasId))
+      await tandaiDokumenBerubah(database, {
+        dokumenIds: items.flatMap(item => item.dokumenId ?? []),
+        manualArsipIds: items.flatMap(item => item.manualArsipId ?? []),
+        now,
+      })
     },
   }
 

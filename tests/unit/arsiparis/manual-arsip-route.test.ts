@@ -45,6 +45,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
     roles.some((role) => session.roles.includes(role)),
 }))
 
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({ tandaiDokumenBerubah: vi.fn() }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({
   db: {
     select: mocks.dbSelect,
@@ -901,7 +903,7 @@ describe('manual arsip API foundation routes', () => {
     const body = await response.json()
 
     expect(response.status).toBe(200)
-    expect(mocks.dbTransaction).not.toHaveBeenCalled()
+    expect(mocks.dbTransaction).toHaveBeenCalledOnce()
     expect(mocks.updateSet).toHaveBeenCalledWith(expect.objectContaining({
       nama: 'Arsip manual diperbarui',
       tanggal: '2026-05-24',
@@ -998,7 +1000,7 @@ describe('manual arsip API foundation routes', () => {
     const body = await response.json()
 
     expect(response.status).toBe(200)
-    expect(mocks.dbTransaction).not.toHaveBeenCalled()
+    expect(mocks.dbTransaction).toHaveBeenCalledOnce()
     expect(mocks.dbUpdate).toHaveBeenCalledOnce()
     expect(mocks.txInsert).not.toHaveBeenCalled()
     expect(mocks.txUpdate).not.toHaveBeenCalled()
@@ -1907,6 +1909,9 @@ function queueUpdateResult(result: unknown[]) {
   })
 
   mocks.dbUpdate.mockReturnValue(updateQuery)
+  // Edit dan penandaan arsip Drive berada di satu transaksi.
+  mocks.dbTransaction.mockImplementation(async (operation: (tx: unknown) => Promise<unknown>) =>
+    operation({ update: mocks.dbUpdate }))
 }
 
 function queueTransactionInsertResult(result: unknown[]) {

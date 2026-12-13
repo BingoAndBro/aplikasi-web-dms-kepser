@@ -7,7 +7,7 @@
 // hanya terlanggar bila dua ADMIN menghubungkan bersamaan (-> AKUN_BERUBAH).
 // Audit hanya memuat email + mode / jumlah tautan -- tidak pernah token.
 // `db` dimuat malas (pola jobs.ts) agar modul bisa diimpor tanpa DATABASE_URL.
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { db as Database } from '#/db/client'
 import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
 import { driveJob } from '#/db/schema/app/drive-job'
@@ -72,12 +72,12 @@ function isUniqueViolation(error: unknown): boolean {
 
 export type AkunTerhubung = { id: string; email: string; status: GoogleDriveAkunStatus }
 
-export async function cariAkunBelumDiputus(
-  email: string,
-  { executor }: { executor?: AkunExecutor } = {},
-): Promise<(AkunTerhubung & { akarDriveId: string | null }) | null> {
-  const run = executor ?? await getDatabase()
-  const [row] = await run
+/**
+ * Baris yang dipakai bila email ini dihubungkan: yang belum DIPUTUS (paling banyak satu), atau
+ * baris DIPUTUS terakhirnya. Catatan foldernya ikut terpakai, jadi arsip tidak diunggah ulang.
+ */
+function pilihBarisAkun(run: Pick<AkunExecutor, 'select'>, email: string) {
+  return run
     .select({
       id: googleDriveAkun.id,
       email: googleDriveAkun.email,
@@ -86,14 +86,22 @@ export async function cariAkunBelumDiputus(
     })
     .from(googleDriveAkun)
     .leftJoin(driveFolder, and(eq(driveFolder.akunId, googleDriveAkun.id), eq(driveFolder.kunci, KUNCI_FOLDER_AKAR)))
-    .where(and(eq(googleDriveAkun.email, normalizeEmail(email)), ne(googleDriveAkun.status, 'DIPUTUS')))
+    .where(eq(googleDriveAkun.email, normalizeEmail(email)))
+    .orderBy(sql`${googleDriveAkun.status} = 'DIPUTUS'`, desc(googleDriveAkun.diputusPada), desc(googleDriveAkun.dihubungkanPada))
     .limit(1)
+}
+
+export async function cariAkunMenurutEmail(
+  email: string,
+  { executor }: { executor?: AkunExecutor } = {},
+): Promise<(AkunTerhubung & { akarDriveId: string | null }) | null> {
+  const [row] = await pilihBarisAkun(executor ?? await getDatabase(), email)
   return row ?? null
 }
 
 /**
- * Simpan hasil hubungkan (SPEC 7.1 langkah 6 + 7.2). Email yang belum DIPUTUS
- * memakai baris yang sama; HUBUNGKAN_ULANG mempertahankan status dan wajib
+ * Simpan hasil hubungkan (SPEC 7.1 langkah 6 + 7.2). Email yang pernah dihubungkan
+ * memakai baris yang sama, termasuk yang sudah DIPUTUS (Spec A 9.7); HUBUNGKAN_ULANG mempertahankan status dan wajib
  * email yang sama dengan akun target; HUBUNGKAN/GANTI menjadikan email itu
  * AKTIF dan akun AKTIF sebelumnya NONAKTIF. Folder akarnya dicatat di drive_folder
  * (kunci AKAR). Job MENUNGGU akun target dijadwalkan `now` supaya runner segera
@@ -126,11 +134,7 @@ export async function simpanAkunTerhubung(input: {
           entityType: 'GOOGLE_DRIVE_AKUN', entityId, aksi, actorUserId, metadataSnapshot: { email: auditEmail, mode }, createdAt: now,
         })
 
-      const [existing] = await tx
-        .select({ id: googleDriveAkun.id, status: googleDriveAkun.status })
-        .from(googleDriveAkun)
-        .where(and(eq(googleDriveAkun.email, email), ne(googleDriveAkun.status, 'DIPUTUS')))
-        .limit(1)
+      const [existing] = await pilihBarisAkun(tx, email)
 
       let target: AkunTerhubung
       if (mode === 'HUBUNGKAN_ULANG') {
@@ -170,8 +174,8 @@ export async function simpanAkunTerhubung(input: {
         if (existing) {
           const updated = await tx
             .update(googleDriveAkun)
-            .set({ ...tersambung, status: 'AKTIF', dinonaktifkanPada: null })
-            .where(and(eq(googleDriveAkun.id, existing.id), eq(googleDriveAkun.status, 'NONAKTIF')))
+            .set({ ...tersambung, status: 'AKTIF', dinonaktifkanPada: null, diputusOleh: null, diputusPada: null })
+            .where(and(eq(googleDriveAkun.id, existing.id), eq(googleDriveAkun.status, existing.status)))
             .returning({ id: googleDriveAkun.id })
           if (updated.length === 0) throw new AkunDriveError('AKUN_BERUBAH')
           target = { id: existing.id, email, status: 'AKTIF' }

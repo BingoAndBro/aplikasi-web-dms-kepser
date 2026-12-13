@@ -19,6 +19,7 @@ import {
   masterKelengkapanDokumen,
   masterKomponen,
 } from '#/db/schema'
+import { tandaiDokumenBerubah, type TandaiExecutor } from '#/lib/google-drive/tandai-perubahan'
 import type {
   LocalSubmitDokumenRow,
   LocalSubmitKegiatanRow,
@@ -245,6 +246,10 @@ function createTransactionAdapter(
       if (rows.length === 0) {
         throw new LocalSubmitDrizzleAdapterError('audit-insert-returned-no-row')
       }
+    },
+
+    async tandaiDokumenBerubah(dokumenId) {
+      await tandaiDokumenBerubah(tx as unknown as TandaiExecutor, { dokumenIds: [dokumenId], now: new Date() })
     },
   }
 }

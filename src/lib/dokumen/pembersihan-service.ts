@@ -12,6 +12,7 @@ import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
 import { parseLampiranUrls } from '#/lib/dokumen/parse'
 import { PEMBERSIHAN_BATCH_LIMIT } from '#/lib/dokumen/pembersihan'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import {
   assertSafeLogicalStoragePath,
 } from '#/lib/storage/local-storage-paths'
@@ -321,7 +322,7 @@ const defaultPembersihanExecutionRepository: PembersihanExecutionRepository = {
 /** `db` atau transaksi Drizzle. */
 export type PembersihanExecutor = Pick<typeof Database, 'select' | 'insert' | 'update'>
 
-/** Isi transaksi `applyCleanup`: tandai lampiran dibersihkan + audit per dokumen. */
+/** Isi transaksi `applyCleanup`: tandai lampiran dibersihkan + audit per dokumen + hapus dari arsip Drive. */
 export async function applyCleanupInTransaction(
   tx: PembersihanExecutor,
   {
@@ -354,6 +355,7 @@ export async function applyCleanupInTransaction(
       metadataSnapshot: entry.metadataSnapshot,
     })
   }
+  await tandaiDokumenBerubah(tx, { dokumenIds: entries.map((entry) => entry.dokumenId), now })
 }
 
 /** Path file yang masih dirujuk dokumen lain atau lampiran arsip manual, jadi tidak boleh dihapus. */

@@ -12,6 +12,7 @@ import {
   dokumenTransitionConflictResponse,
 } from '#/lib/dokumen/transition-conflict'
 import { transition } from '#/lib/fsm'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { batalkanDokumenSchema } from '#/lib/schemas/dokumen'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 import type { DokumenJalur, StatusDokumen } from '#/lib/types/fsm'
@@ -148,6 +149,7 @@ export const Route = createFileRoute('/api/dokumen/$id/batalkan')({
           return Response.json({ error: 'Gagal membatalkan dokumen' }, { status: 500 })
         }
 
+        triggerDriveRunner()
         return Response.json({ success: true })
       },
     },

@@ -290,30 +290,36 @@ describe('simpanAkunTerhubung', () => {
     })
   })
 
-  it('email yang pernah DIPUTUS dihubungkan lagi -> baris baru, baris lama tetap DIPUTUS', async () => {
+  it('email yang pernah DIPUTUS dihubungkan lagi -> baris terakhirnya dipakai beserta catatan foldernya', async () => {
     await inRollback(async (tx) => {
       const putus = await insertAkun(tx, { status: 'DIPUTUS', akarDriveId: 'root-diputus' })
+      await tx.update(app.googleDriveAkun)
+        .set({ diputusOleh: userId, diputusPada: NOW }).where(eq(app.googleDriveAkun.id, putus.id))
+      const lebihLama = await insertAkun(tx, { email: putus.email, status: 'DIPUTUS' })
+      await tx.update(app.googleDriveAkun).set({ diputusPada: at(-MENIT) }).where(eq(app.googleDriveAkun.id, lebihLama.id))
       const result = await repo.simpanAkunTerhubung({
-        email: putus.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-baru', mode: 'HUBUNGKAN',
+        email: putus.email, refreshTokenEnc: TOKEN_BARU, akarDriveId: 'root-diputus', mode: 'HUBUNGKAN',
         akunIdTarget: null, actorUserId: userId, now: NOW, executor: tx,
       })
-      expect(result.id).not.toBe(putus.id)
-      expect(await loadAkun(tx, putus.id)).toMatchObject({ status: 'DIPUTUS' })
-      expect((await loadAkar(tx, putus.id)).driveId).toBe('root-diputus')
-      expect(await loadAkun(tx, result.id)).toMatchObject({ status: 'AKTIF' })
-      expect((await loadAkar(tx, result.id)).driveId).toBe('root-baru')
+      expect(result).toMatchObject({ id: putus.id, status: 'AKTIF' })
+      expect(await loadAkun(tx, putus.id)).toMatchObject({
+        status: 'AKTIF', refreshTokenEnc: TOKEN_BARU, diputusOleh: null, diputusPada: null,
+      })
+      expect(await loadAkar(tx, putus.id)).toMatchObject({ driveId: 'root-diputus', dibuatUlangPada: null })
+      expect((await loadAkun(tx, lebihLama.id)).status).toBe('DIPUTUS')
     })
   })
 
-  it('cariAkunBelumDiputus menemukan baris email (huruf kecil) yang belum DIPUTUS', async () => {
+  it('cariAkunMenurutEmail mendahulukan baris yang belum DIPUTUS, lalu yang terakhir diputus', async () => {
     await inRollback(async (tx) => {
       const putus = await insertAkun(tx, { status: 'DIPUTUS' })
       const nonaktif = await insertAkun(tx, { status: 'NONAKTIF' })
-      expect(await repo.cariAkunBelumDiputus(putus.email, { executor: tx })).toBeNull()
-      expect(await repo.cariAkunBelumDiputus(nonaktif.email.toUpperCase(), { executor: tx }))
+      expect(await repo.cariAkunMenurutEmail(putus.email, { executor: tx })).toMatchObject({ id: putus.id, status: 'DIPUTUS' })
+      expect(await repo.cariAkunMenurutEmail('belum-pernah@example.test', { executor: tx })).toBeNull()
+      expect(await repo.cariAkunMenurutEmail(nonaktif.email.toUpperCase(), { executor: tx }))
         .toEqual({ id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF', akarDriveId: 'root-lama' })
       const tanpaAkar = await insertAkun(tx, { status: 'NONAKTIF', akarDriveId: null })
-      expect(await repo.cariAkunBelumDiputus(tanpaAkar.email, { executor: tx })).toMatchObject({ id: tanpaAkar.id, akarDriveId: null })
+      expect(await repo.cariAkunMenurutEmail(tanpaAkar.email, { executor: tx })).toMatchObject({ id: tanpaAkar.id, akarDriveId: null })
     })
   })
 })

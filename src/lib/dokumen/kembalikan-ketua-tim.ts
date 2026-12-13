@@ -15,6 +15,8 @@ import {
   dokumenTransitionConflictResponse,
 } from '#/lib/dokumen/transition-conflict'
 import { transition } from '#/lib/fsm'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { kembalikanKetuaTimSchema } from '#/lib/schemas/dokumen'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 import type { DokumenJalur, StatusDokumen } from '#/lib/types/fsm'
@@ -100,6 +102,7 @@ export async function kembalikanDokumenKetuaTim(
       catatan: input.catatan,
       stepUrutan: hasil.stepUrutan,
     })
+    await tandaiDokumenBerubah(tx, { dokumenIds: [input.dokumenId], now })
   })
 }
 
@@ -150,6 +153,7 @@ export function buatHandlerKembalikanKetuaTim(peran: PeranPengembali) {
       return Response.json({ error: 'Gagal mengembalikan dokumen' }, { status: 500 })
     }
 
+    triggerDriveRunner()
     return Response.json({ success: true, message: 'Dokumen dikembalikan ke PJ Kegiatan' })
   }
 }

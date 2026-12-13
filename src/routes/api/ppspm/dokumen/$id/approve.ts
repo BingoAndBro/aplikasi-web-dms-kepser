@@ -6,6 +6,8 @@ import { dokumenTransaksi, logAktivitas } from '#/db/schema/dokumen'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
 import { approveDokumenSchema } from '#/lib/schemas/dokumen'
 import { transition } from '#/lib/fsm'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import type { StatusDokumen } from '#/lib/types/fsm'
 import {
   DokumenTransitionConflictError,
@@ -83,6 +85,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id/approve')({
 
         try {
           await db.transaction(async (tx) => {
+            const now = new Date()
             const updatedRows = await tx
               .update(dokumenTransaksi)
               .set({
@@ -90,7 +93,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id/approve')({
                 currentStep: result.newCurrentStep,
                 revisionTarget: result.newRevisionTarget,
                 revisionNotes: null,
-                updatedAt: new Date(),
+                updatedAt: now,
               })
               // Atomic double-approval guard: only the request that still sees
               // IN_PPSPM_APPROVAL moves the row; the loser gets 409 and no log.
@@ -110,6 +113,8 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id/approve')({
               aksi: 'PPSPM_APPROVE',
               stepUrutan: result.stepUrutan ?? 2,
             })
+
+            await tandaiDokumenBerubah(tx, { dokumenIds: [params.id], now })
           })
         } catch (err) {
           if (err instanceof DokumenTransitionConflictError) return dokumenTransitionConflictResponse()
@@ -117,6 +122,7 @@ export const Route = createFileRoute('/api/ppspm/dokumen/$id/approve')({
           return Response.json({ error: 'Gagal memperbarui status dokumen' }, { status: 500 })
         }
 
+        triggerDriveRunner()
         return Response.json({ success: true, message: 'Dokumen disetujui', redirectTo: '/ppspm/selesai' })
       },
     },

@@ -21,6 +21,7 @@ import {
   BERKAS_STATUS,
 } from '#/lib/constants/archive-status'
 import { ROLES } from '#/lib/constants/roles'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import {
   addManualDocumentToOpenBerkas,
   BerkasArsipServiceError,
@@ -354,6 +355,7 @@ export async function createManualArsipRecord(
         manualArsipId: source.id,
         actorUserId: createdBy,
       }, { repository: berkasRepository })
+      await tandaiDokumenBerubah(tx, { manualArsipIds: [source.id], now: new Date() })
 
       if (preparedAttachments.length === 0) {
         return { source, attachments: [] }
@@ -799,9 +801,10 @@ export async function updateManualArsipRecord(
     updatedAt: new Date(),
   }
 
-  const updated = await updateManualArsipSourceRecord({
-    id,
-    updateValues,
+  const updated = await db.transaction(async (tx) => {
+    const row = await updateManualArsipSourceRecord(tx, { id, updateValues })
+    if (row) await tandaiDokumenBerubah(tx, { manualArsipIds: [id], now: new Date() })
+    return row
   })
 
   if (!updated) {
@@ -814,14 +817,14 @@ export async function updateManualArsipRecord(
   }
 }
 
-async function updateManualArsipSourceRecord({
+async function updateManualArsipSourceRecord(tx: ManualArsipTransaction, {
   id,
   updateValues,
 }: {
   id: string
   updateValues: ManualArsipPatchUpdateValues
 }): Promise<ManualArsipPatchUpdatedRow | null> {
-  const [updated] = await db
+  const [updated] = await tx
     .update(manualArsip)
     .set(updateValues)
     .where(and(

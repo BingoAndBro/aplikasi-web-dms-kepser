@@ -30,9 +30,9 @@ function oauthClient(email = 'admin@example.test') {
   return { client, getState: () => state }
 }
 
-function fakeRepo(overrides: Partial<Pick<AkunConnectRepo, 'cariAkunBelumDiputus' | 'muatAkunUntukJob'>> = {}) {
+function fakeRepo(overrides: Partial<Pick<AkunConnectRepo, 'cariAkunMenurutEmail' | 'muatAkunUntukJob'>> = {}) {
   return {
-    cariAkunBelumDiputus: vi.fn<AkunConnectRepo['cariAkunBelumDiputus']>(async () => null),
+    cariAkunMenurutEmail: vi.fn<AkunConnectRepo['cariAkunMenurutEmail']>(async () => null),
     muatAkunUntukJob: vi.fn<AkunConnectRepo['muatAkunUntukJob']>(async () => null),
     simpanAkunTerhubung: vi.fn<AkunConnectRepo['simpanAkunTerhubung']>(async (input) => ({
       id: input.akunIdTarget ?? AKUN_ID, email: input.email, status: 'AKTIF',
@@ -82,7 +82,7 @@ describe('hubungkanDariAlamat', () => {
     const drive = new FakeDrive()
     const { id: rootLama } = await drive.createFolder({ name: 'DMS Kepser', appProperties: { dmsJenis: 'AKAR' } })
     const repo = fakeRepo({
-      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, akarDriveId: rootLama })),
+      cariAkunMenurutEmail: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, akarDriveId: rootLama })),
     })
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
@@ -91,11 +91,26 @@ describe('hubungkanDariAlamat', () => {
     expect(repo.simpanAkunTerhubung.mock.calls[0][0]).toMatchObject({ akarDriveId: rootLama, mode: 'GANTI' })
   })
 
+  it('akun yang pernah DIPUTUS: folder akarnya dipakai lagi, juga bila ada di Sampah', async () => {
+    const { client, alamat } = await siapkan()
+    const drive = new FakeDrive()
+    const { id: rootLama } = await drive.createFolder({ name: 'DMS Kepser', appProperties: { dmsJenis: 'AKAR' } })
+    drive.objects.get(rootLama)!.trashed = true
+    const repo = fakeRepo({
+      cariAkunMenurutEmail: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'DIPUTUS' as const, akarDriveId: rootLama })),
+    })
+
+    await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
+
+    expect([...drive.objects.values()]).toEqual([expect.objectContaining({ id: rootLama, trashed: false })])
+    expect(repo.simpanAkunTerhubung.mock.calls[0][0].akarDriveId).toBe(rootLama)
+  })
+
   it('root lama sudah dihapus (404) -> folder akar baru dibuat', async () => {
     const { client, alamat } = await siapkan()
     const drive = new FakeDrive()
     const repo = fakeRepo({
-      cariAkunBelumDiputus: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, akarDriveId: 'root-hilang' })),
+      cariAkunMenurutEmail: vi.fn(async () => ({ id: AKUN_ID, email: 'admin@example.test', status: 'AKTIF' as const, akarDriveId: 'root-hilang' })),
     })
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })
@@ -128,7 +143,7 @@ describe('hubungkanDariAlamat', () => {
     const akun = { id: AKUN_ID, email: 'admin@example.test', status: 'NONAKTIF' as const, akarDriveId: root }
     const repo = fakeRepo({
       muatAkunUntukJob: vi.fn(async () => ({ ...akun, refreshTokenEnc: null, perluHubungUlang: true })),
-      cariAkunBelumDiputus: vi.fn(async () => akun),
+      cariAkunMenurutEmail: vi.fn(async () => akun),
     })
 
     await hubungkanDariAlamat({ alamat, session, now: NOW, deps: { config, createOAuthClient: () => client, driveClientForToken: () => drive, repo } })

@@ -69,6 +69,7 @@ class FakeJobs {
 
 let jobs: FakeJobs
 let tautanGagal: string[]
+let arsipGagal: string[]
 let perluHubungUlang: string[]
 
 function deps(handlers: DriveRunnerDeps['handlers'], overrides: Partial<DriveRunnerDeps> = {}): DriveRunnerDeps {
@@ -78,6 +79,7 @@ function deps(handlers: DriveRunnerDeps['handlers'], overrides: Partial<DriveRun
     handlers,
     tandaiPerluHubungUlang: async (akunId) => { perluHubungUlang.push(akunId) },
     tandaiTautanGagal: async (tautanId) => { tautanGagal.push(tautanId) },
+    tandaiArsipGagal: async (arsipDokumenId) => { arsipGagal.push(arsipDokumenId) },
     ...overrides,
   }
 }
@@ -88,6 +90,7 @@ const throws = (error: unknown): DriveJobHandler => async () => { throw error }
 beforeEach(() => {
   jobs = new FakeJobs()
   tautanGagal = []
+  arsipGagal = []
   perluHubungUlang = []
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
@@ -165,6 +168,19 @@ describe('runDriveRunnerOnce', () => {
     })
     expect(jobs.failed.map((f) => f.kategori)).toEqual(['AKUN_DIPUTUS', 'AKUN_DIPUTUS'])
     expect(tautanGagal).toEqual([TAUTAN_ID])
+  })
+
+  it('SINKRON_DOKUMEN yang GAGAL menandai dokumen arsipnya, bukan tautan; yang masih dicoba tidak ditandai', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    jobs.add('SINKRON_DOKUMEN', { targetId: 'arsip-1' })
+    await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_DOKUMEN: throws(new DriveApiError('KUOTA_PENUH')) }) })
+    expect(arsipGagal).toEqual(['arsip-1'])
+    expect(tautanGagal).toEqual([])
+
+    jobs.nasib = () => 'MENUNGGU'
+    jobs.add('SINKRON_DOKUMEN', { targetId: 'arsip-2' })
+    await runDriveRunnerOnce({ now: () => NOW, deps: deps({ SINKRON_DOKUMEN: throws(new DriveApiError('SEMENTARA')) }) })
+    expect(arsipGagal).toEqual(['arsip-1'])
   })
 
   it('galat non-Drive -> PERMANEN pesan umum, runner lanjut ke job berikutnya, tidak melempar, log tanpa objek galat', async () => {
@@ -332,8 +348,8 @@ describe('nasib job selain SELESAI', () => {
     expect(tautanGagal).toEqual([])
   })
 
-  it('deps bawaan belum punya handler: salinan per tautan sudah dilepas, arsip mulai A3', async () => {
+  it('deps bawaan punya handler arsip dokumen dan folder', async () => {
     const { createDefaultDriveRunnerDeps } = await import('#/lib/google-drive/runner')
-    expect(createDefaultDriveRunnerDeps().handlers).toEqual({})
+    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER'])
   })
 })

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { requireSameOrigin } from '#/lib/security/same-origin'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import {
   ManualArsipApiError,
   getManualArsipDetail,
@@ -49,6 +50,7 @@ export const Route = createFileRoute('/api/kasubag/manual-arsip/$id')({
 
         try {
           const manual_arsip = await updateManualArsipRecord(params.id, body)
+          triggerDriveRunner()
           return Response.json({ manual_arsip })
         } catch (err) {
           if (err instanceof ManualArsipApiError) {

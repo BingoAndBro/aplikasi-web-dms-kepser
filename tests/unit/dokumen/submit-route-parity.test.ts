@@ -32,6 +32,7 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.getLocalServerSession,
 }))
 
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/lib/dokumen/submit-disk-preflight-checker', () => ({
   createSubmitDiskPreflightChecker: mocks.createSubmitDiskPreflightChecker,
 }))
@@ -319,6 +320,7 @@ describe('/api/dokumen/submit local default parity', () => {
       aksi: 'STORE',
       stepUrutan: 1,
     })])
+    expect(localSubmitAdapterCalls).toContainEqual(['tandaiDokumenBerubah', DOKUMEN_ID])
     expectNoLegacySubmitCalls()
   })
 
@@ -834,6 +836,9 @@ function createLocalSubmitTransactionAdapter(options: {
       if (options.failAuditInsert) {
         throw new Error('audit insert failed with secret' + '-token and storage ' + 'root')
       }
+    },
+    async tandaiDokumenBerubah(dokumenId: string) {
+      localSubmitAdapterCalls.push(['tandaiDokumenBerubah', dokumenId])
     },
   }
 }

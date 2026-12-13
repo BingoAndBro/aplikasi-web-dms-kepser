@@ -42,6 +42,8 @@ import {
   type LocalAttachmentReplacementIssue,
 } from '#/lib/storage/local-attachment-replacement'
 import { DOC_STATUS, DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { ambilPengembalianTerakhir } from '#/lib/dokumen/daftar-ketua-tim'
 import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
@@ -631,6 +633,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
                 aksi: 'UPDATE',
                 stepUrutan: null,
               })
+              await tandaiDokumenBerubah(tx, { dokumenIds: [params.id], now: new Date() })
             }
           })
         } catch (err) {
@@ -648,6 +651,7 @@ export const Route = createFileRoute('/api/dokumen/$id')({
           if (isConflict) return dokumenTransitionConflictResponse()
           return Response.json({ error: 'Gagal memperbarui dokumen' }, { status: 500 })
         }
+        if (isNonMaterial) triggerDriveRunner()
 
         if (parsed.data.lampiranUrls !== undefined) {
           await cleanupUnreferencedReplacedLocalAttachments({
@@ -853,11 +857,13 @@ export const Route = createFileRoute('/api/dokumen/$id')({
             if (deletedRows.length === 0) {
               throw new Error('DOCUMENT_DELETE_NOT_FOUND')
             }
+            await tandaiDokumenBerubah(tx, { dokumenIds: [params.id], now: new Date() })
           })
         } catch (err) {
           console.error('[API/dokumen/:id] DELETE local DB error:', err)
           return Response.json({ error: 'Gagal menghapus dokumen' }, { status: 500 })
         }
+        triggerDriveRunner()
 
         let deleteResult: LocalDeleteExecutionResult
         try {

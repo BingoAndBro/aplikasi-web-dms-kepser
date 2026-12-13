@@ -4,6 +4,8 @@ import { and, eq, ne } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { masterFungsi } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiFolderBergantiNama } from '#/lib/google-drive/tandai-perubahan'
 import { updateFungsiSchema } from '#/lib/schemas/master-data'
 
 async function requireAdmin(request: Request, action: 'mengubah' | 'menghapus') {
@@ -72,22 +74,29 @@ export const Route = createFileRoute('/api/master-fungsi/$id')({
           if (result.data.nama !== undefined) updateData.nama = result.data.nama
           if (result.data.deskripsi !== undefined) updateData.deskripsi = result.data.deskripsi
 
-          const [data] = await db
-            .update(masterFungsi)
-            .set(updateData)
-            .where(eq(masterFungsi.id, id))
-            .returning({
-              id: masterFungsi.id,
-              nama: masterFungsi.nama,
-              deskripsi: masterFungsi.deskripsi,
-              is_active: masterFungsi.isActive,
-              created_at: masterFungsi.createdAt,
-              updated_at: masterFungsi.updatedAt,
-            })
+          const data = await db.transaction(async (tx) => {
+            const [diubah] = await tx
+              .update(masterFungsi)
+              .set(updateData)
+              .where(eq(masterFungsi.id, id))
+              .returning({
+                id: masterFungsi.id,
+                nama: masterFungsi.nama,
+                deskripsi: masterFungsi.deskripsi,
+                is_active: masterFungsi.isActive,
+                created_at: masterFungsi.createdAt,
+                updated_at: masterFungsi.updatedAt,
+              })
+            if (diubah && updateData.nama !== undefined) {
+              await tandaiFolderBergantiNama(tx, { jenis: 'FUNGSI', id, now: new Date() })
+            }
+            return diubah
+          })
 
           if (!data) {
             return Response.json({ error: 'Gagal mengupdate fungsi' }, { status: 500 })
           }
+          triggerDriveRunner()
 
           return Response.json(data, { status: 200 })
         } catch (err) {

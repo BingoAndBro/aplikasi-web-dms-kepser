@@ -8,8 +8,8 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 | # | Bagian | Bergantung pada | Status |
 |---|---|---|---|
 | A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai (`6574876`) |
-| A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai, menunggu commit; `0027` belum dijalankan di basis data pengembangan (S3) |
-| A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | belum |
+| A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai (`e260a0b`); `0027` sudah dijalankan di basis data pengembangan |
+| A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai, menunggu commit |
 | A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | belum |
 | A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | belum |
 | A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | belum |
@@ -26,8 +26,8 @@ A1 boleh dipasang sendiri. A2–A8 dipasang sekaligus dengan urutan di §13.
 |---|---|---|
 | S1 | Sebelum A2 | Semua tautan Google Drive lama sudah dicabut, statusnya sudah **terhapus**, dan daftar "Perlu dihapus manual di Drive" kosong. Akun jangan diputus sebelum itu selesai. **Terpenuhi 13 Des 2026** di basis data pengembangan (2 tautan) |
 | S2 | Sebelum A2 | Izin menjalankan tes integrasi di basis data **sementara** (0.3). **Terpenuhi 13 Des 2026** |
-| S3 | Akhir A2 | Izin menjalankan migrasi `0027` di basis data pengembangan, sesudah dicadangkan. Tanpa ini kode A2 ke atas tidak bisa dicoba di `pnpm dev` |
-| S4 | Sebelum A3 | Akun Google di basis data pengembangan **diputus** (0.2) |
+| S3 | Akhir A2 | Izin menjalankan migrasi `0027` di basis data pengembangan, sesudah dicadangkan. Tanpa ini kode A2 ke atas tidak bisa dicoba di `pnpm dev`. **Terpenuhi 13 Des 2026** |
+| S4 | Sebelum A3 | Akun Google di basis data pengembangan **diputus** (0.2). **Terpenuhi 13 Des 2026** |
 | S5 | Sebelum uji §12 | Akun Google percobaan dan izin memakainya |
 
 ### 0.2 Mengapa akun di pengembangan harus diputus sebelum A3
@@ -159,6 +159,17 @@ Hasil dan catatan pelaksanaan:
 - Tes FakeDrive: tiap keadaan §4, putus di tengah lalu diulang, dikembalikan saat diunggah, pindah triwulan dengan link tetap, akun
   `NONAKTIF` hanya menerima penghapusan, file hilang atau > 5 MB menjadi `TIDAK_TERSEDIA`.
 - Tes integrasi: tiap pemicu menulis satu job dalam transaksinya dan hilang saat rollback; tanpa akun, transaksi tetap berhasil.
+
+Hasil dan catatan pelaksanaan:
+- **Selangkah demi selangkah.** Handler mengulang "baca keadaan → satu perubahan di Drive". Keadaan jadi selalu dibaca ulang sebelum tiap
+  file, dan irisan 60 detik bisa berhenti di antara langkah mana pun.
+- **Folder yang hilang permanen.** Folder satu dokumen dibuat ulang beserta isinya selama folder induknya masih ada. Folder bersama (fungsi,
+  kegiatan, periode, `Arsip`) tidak: job-nya gagal dan menunggu pemeriksaan serta rem pengaman A4, karena itu tanda kerusakan besar.
+- **Folder akar di Sampah** dikeluarkan lagi saat akun dihubungkan; hanya yang hilang permanen yang dibuat baru.
+- **Nama fungsi dan kegiatan** ditandai di semua akun, tetapi yang diantrekan hanya akun `AKTIF`.
+- **Belum ada di A3, dikerjakan A4:** mengisi dokumen lama, mengganti isi file yang MD5-nya berbeda, dan mengantrekan ulang job `GAGAL`.
+- Tes pemicu ada di `tests/integration/arsip-drive-pemicu.test.ts`: 15 aksi lewat rute aslinya, masing-masing diuji berhasil, batal tepat
+  sebelum commit, dan tanpa akun.
 
 ## 4. A4 — Pemeriksaan harian dan kartu ADMIN
 

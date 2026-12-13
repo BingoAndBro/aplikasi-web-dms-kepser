@@ -1,6 +1,5 @@
-// Menjalankan satu putaran antrean Google Drive (unggah/hapus salinan tautan laporan).
-// Server sudah menjalankan runner otomatis saat dipicu (buat tautan, riwayat, coba lagi,
-// cabut, pemusnahan, dst.); skrip ini untuk penjadwal (mis. Windows Task Scheduler) atau
+// Menjalankan satu putaran antrean Google Drive (menyamakan arsip dengan isi database).
+// Server sudah menjalankan runner otomatis setiap kali dokumen berubah; skrip ini untuk penjadwal (mis. Windows Task Scheduler) atau
 // dijalankan manual, misalnya untuk memproses antrean saat server aplikasi mati.
 //
 //   pnpm drive:sync

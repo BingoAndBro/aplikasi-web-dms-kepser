@@ -17,6 +17,8 @@ import {
 } from '#/lib/dokumen/transition-conflict'
 import type { LampiranUrl } from '#/lib/dokumen/types'
 import { transition } from '#/lib/fsm'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { perbaikanDokumenKetuaTimSchema, type PerbaikanDokumenKetuaTimInput } from '#/lib/schemas/penambahan-dokumen'
 import { cleanupUnreferencedReplacedLocalAttachments } from '#/lib/storage/local-attachment-reference-cleanup'
 import {
@@ -104,6 +106,7 @@ export async function kirimUlangDokumenKetuaTim({
       }
       lampiranBaru = rencanaFile.plannedAttachments
 
+      const now = new Date()
       const diubah = await tx
         .update(dokumenTransaksi)
         .set({
@@ -119,7 +122,7 @@ export async function kirimUlangDokumenKetuaTim({
           currentStep: hasil.newCurrentStep,
           revisionTarget: hasil.newRevisionTarget,
           revisionNotes: null,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .where(and(
           eq(dokumenTransaksi.id, dokumenId),
@@ -136,6 +139,7 @@ export async function kirimUlangDokumenKetuaTim({
         aksi: FSM_ACTIONS.RESUBMIT_KETUA_TIM,
         stepUrutan: hasil.stepUrutan,
       })
+      await tandaiDokumenBerubah(tx, { dokumenIds: [dokumenId], now })
 
       // Sama dengan penambahan: file dipindah sebelum commit supaya kegagalan membatalkan semuanya.
       const pindah = await executeLocalAttachmentMovements({
@@ -198,5 +202,6 @@ export async function tanganiKirimUlangKetuaTim(
     return Response.json({ error: GAGAL_MENGIRIM }, { status: 500 })
   }
 
+  triggerDriveRunner()
   return Response.json({ success: true })
 }

@@ -16,6 +16,7 @@ import {
 import { createLocalSubmitBridgeRepository } from '#/lib/dokumen/local-submit-repository'
 import { createLiveLocalSubmitDrizzleAdapter } from '#/lib/dokumen/local-submit-drizzle-adapter'
 import type { LampiranUrl } from '#/lib/dokumen/types'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import {
   createAndSubmitDokumenSchema,
   getDokumenValidationErrorMessage,
@@ -121,6 +122,7 @@ async function handleLocalDbSubmit(
     return Response.json({ error: 'Gagal mengajukan dokumen' }, { status: 500 })
   }
 
+  triggerDriveRunner()
   return Response.json({ success: true, dokumen: result.dokumen }, { status: 201 })
 }
 

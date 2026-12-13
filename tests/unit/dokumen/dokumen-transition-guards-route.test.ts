@@ -47,6 +47,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({ tandaiDokumenBerubah: vi.fn() }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({
   db: {
     select: mocks.dbSelect,
@@ -54,6 +56,8 @@ vi.mock('#/db/client', () => ({
   },
 }))
 
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { Route as PpspmApproveRoute } from '#/routes/api/ppspm/dokumen/$id/approve'
 import { Route as PpspmRejectRoute } from '#/routes/api/ppspm/dokumen/$id/reject'
 import { Route as PpkApproveRoute } from '#/routes/api/ppk/dokumen/$id/approve'
@@ -122,6 +126,8 @@ describe('PPSPM approve — atomic double-approval guard', () => {
     expect(query.sql).toContain('"status" = $')
     expect(query.params).toEqual([DOCUMENT_ID, 'IN_PPSPM_APPROVAL'])
     expect(mocks.txInsertValues).toHaveBeenCalledWith(expect.objectContaining({ aksi: 'PPSPM_APPROVE' }))
+    expect(tandaiDokumenBerubah).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dokumenIds: [DOCUMENT_ID] }))
+    expect(triggerDriveRunner).toHaveBeenCalledTimes(1)
   })
 
   it('returns 409 and writes no log when a concurrent approval already moved the row', async () => {
@@ -134,6 +140,8 @@ describe('PPSPM approve — atomic double-approval guard', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ error: DOKUMEN_TRANSITION_CONFLICT_MESSAGE })
     expect(mocks.txInsertValues).not.toHaveBeenCalled()
+    expect(tandaiDokumenBerubah).not.toHaveBeenCalled()
+    expect(triggerDriveRunner).not.toHaveBeenCalled()
   })
 })
 

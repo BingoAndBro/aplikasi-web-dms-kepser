@@ -182,6 +182,8 @@ export type LocalSubmitBridgeTransaction = {
   ): Promise<LocalSubmitCreatedDocument>
   updateDokumenStatus(payload: LocalSubmitStatusUpdatePayload): Promise<void>
   appendLog(payload: LocalSubmitAuditPayload): Promise<void>
+  /** Antrekan dokumen yang sudah final ke arsip Google Drive, dalam transaksi yang sama. */
+  tandaiDokumenBerubah(dokumenId: string): Promise<void>
 }
 
 export type LocalSubmitTransitionPlan = {
@@ -382,6 +384,7 @@ export async function executeLocalSubmitWritePlan(
       ...plan.auditPayload,
     }
     await tx.appendLog(auditPayload)
+    if (statusUpdatePayload.status === DOC_STATUS.TERSIMPAN) await tx.tandaiDokumenBerubah(created.id)
 
     await options.afterWrites?.()
 

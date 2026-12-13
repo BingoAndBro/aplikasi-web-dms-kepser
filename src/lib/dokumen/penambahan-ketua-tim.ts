@@ -10,6 +10,7 @@ import { ketuaTimAssignments, masterFungsi, masterKegiatan, masterKomponen } fro
 import { DOC_STATUS, DOKUMEN_JALUR, FSM_ACTIONS } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
 import { transition } from '#/lib/fsm'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import type { PenambahanDokumenInput } from '#/lib/schemas/penambahan-dokumen'
 import {
   executeLocalAttachmentMovements,
@@ -115,6 +116,7 @@ export async function tambahDokumenKetuaTim(
         aksi: FSM_ACTIONS.TAMBAH_KETUA_TIM,
         stepUrutan: hasil.stepUrutan,
       })
+      await tandaiDokumenBerubah(tx, { dokumenIds: [dokumenId], now: new Date() })
 
       // File dipindah setelah baris ditulis dan sebelum commit: pindah gagal ->
       // transaksi batal. Fungsi ini sendiri mengembalikan file yang sempat pindah.

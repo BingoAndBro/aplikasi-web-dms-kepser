@@ -230,6 +230,9 @@ function createAdapter(): LocalSubmitRepositoryAdapter & { calls: unknown[] } {
     insertLog: vi.fn(async (values) => {
       calls.push(['insertLog', values])
     }),
+    tandaiDokumenBerubah: vi.fn(async (dokumenId: string) => {
+      calls.push(['tandaiDokumenBerubah', dokumenId])
+    }),
   }
 
   return {

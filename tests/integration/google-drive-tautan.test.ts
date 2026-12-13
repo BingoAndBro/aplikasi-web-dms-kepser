@@ -154,6 +154,7 @@ describe('runner dengan antrean asli', () => {
       handlers,
       tandaiPerluHubungUlang: (id, now) => akunMod.tandaiPerluHubungUlang(id, now, { executor: tx }),
       tandaiTautanGagal: (id) => driveRepo.tandaiTautanGagal(id, tx),
+      tandaiArsipGagal: async () => undefined,
     }
   }
 

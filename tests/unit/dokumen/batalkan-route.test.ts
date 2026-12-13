@@ -22,6 +22,7 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.getLocalServerSession,
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({ db: { select: mocks.dbSelect, transaction: mocks.dbTransaction } }))
 vi.mock('#/lib/dokumen/hapus-lampiran-batal', async (importOriginal) => ({
   ...await importOriginal<typeof import('#/lib/dokumen/hapus-lampiran-batal')>(),

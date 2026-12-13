@@ -28,6 +28,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({ tandaiDokumenBerubah: vi.fn() }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({
   db: {
     select: mocks.dbSelect,
@@ -35,6 +37,8 @@ vi.mock('#/db/client', () => ({
   },
 }))
 
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { Route as DokumenIdRoute } from '#/routes/api/dokumen.$id'
 
 type Handler = (args: { request: Request; params: Record<string, string> }) => Promise<Response>
@@ -162,6 +166,8 @@ describe('PATCH /api/dokumen/$id — only UI-used fields accepted (D-24)', () =>
     })
 
     expect(response.status).toBe(200)
+    expect(tandaiDokumenBerubah).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dokumenIds: [nonMaterialRow().id] }))
+    expect(triggerDriveRunner).toHaveBeenCalled()
   })
 
   // D-12: kegiatanId is rejected outright now, so is_ketua_tim can never be

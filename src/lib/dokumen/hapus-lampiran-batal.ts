@@ -5,6 +5,7 @@ import { auditLog } from '#/db/schema/audit'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { parseLampiranUrls } from '#/lib/dokumen/parse'
 import { muatPathLampiranTerlindungi, type PembersihanExecutor } from '#/lib/dokumen/pembersihan-service'
+import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { deleteLogicalFilesSafely } from '#/lib/storage/logical-file-deletion'
 
 export class HapusLampiranBatalError extends Error {}
@@ -24,6 +25,9 @@ export async function hapusLampiranDokumenBatal(
     now: Date
   },
 ): Promise<void> {
+  // Sebelum pemeriksaan lampiran: foldernya di Drive bisa ada walau sudah kosong.
+  await tandaiDokumenBerubah(tx, { dokumenIds: [dokumen.id], now })
+
   const lampiran = parseLampiranUrls(dokumen.lampiranUrls)
   if (lampiran.length === 0) return
 

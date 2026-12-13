@@ -9,6 +9,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.session,
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
+vi.mock('#/lib/google-drive/tandai-perubahan', () => ({ tandaiDokumenBerubah: vi.fn() }))
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({ db: { transaction: mocks.transaction, select: mocks.select } }))
 
 import { DokumenTransitionConflictError } from '#/lib/dokumen/transition-conflict'

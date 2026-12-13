@@ -104,10 +104,11 @@ Aturan:
 Modul `src/lib/google-drive/`.
 
 > **Sedang dibangun ulang** menjadi arsip kantor (spec `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`, rencana
-> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A2: penyalinan lampiran per tautan dan semua
-> pemicu hapusnya **sudah dilepas**, tautan DRIVE baru ditolak (409 `SEDANG_DIPERBARUI`), antrean belum punya pemroses (job yang
-> diklaim menjadi `DIBATALKAN`), dan pengelolaan akun tetap berjalan. Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE
-> aktif. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
+> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A3: setiap dokumen yang selesai otomatis
+> disalin ke arsip di akun `AKTIF`, dan dihapus dari sana saat dokumennya dikembalikan, dibatalkan, dibersihkan, dimusnahkan, atau
+> dihapus. Dokumen lama belum diisikan (A4), belum ada yang diberi akses ke arsipnya (A5), dan tautan DRIVE baru masih ditolak (409
+> `SEDANG_DIPERBARUI`, A6). Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE aktif.
+> **Jangan menghubungkan akun Google asli di komputer pengembangan**: dokumen uji akan terunggah ke sana. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
 > sampai A8 sebagai acuan.
 
 **Tabel** (skema `app`, migrasi `0024` dan `0027`):
@@ -118,7 +119,19 @@ Modul `src/lib/google-drive/`.
 | `laporan_tautan` (kolom `drive_*`) | Folder tautan di Drive, link folder, ID `DAFTAR_ISI.txt` | `drive_status`: `MENUNGGU` → `MENGUNGGAH` → `SIAP` / `GAGAL`; setelah dicabut `MENGHAPUS` → `DIHAPUS` |
 | `laporan_tautan_drive_file` † | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`, `DIKEMBALIKAN`) |
 | `drive_job` | Antrean umum: `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `SINKRON_TAUTAN`, `HAPUS_TAUTAN`, `PERIKSA_ARSIP` (`HAPUS_FILE` hanya riwayat). `target_id` menunjuk dokumen arsip, folder, tautan, atau akun, tanpa FK | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (akun, jenis, target); satu target tidak pernah `PROSES` di dua job |
-| `drive_folder`, `drive_arsip_dokumen`, `drive_arsip_file`, `drive_izin`, `drive_akses_pegawai`, `laporan_tautan_item`, `laporan_tautan_email` | Arsip kantor dan tautan baru; baru tabelnya. `drive_folder` kunci `AKAR` sudah dipakai sebagai folder akar akun | lihat spec §5 |
+| `drive_folder` | Folder buatan DMS per akun, dikenali lewat `kunci` (`AKAR`, `ARSIP`, `FUNGSI:…`, `KEGIATAN:…`, `PERIODE:…`, `DOKUMEN:…`, `MANUAL:…`) | `selaras = false`: perlu disamakan; `drive_id` `NULL`: belum dibuat |
+| `drive_arsip_dokumen`, `drive_arsip_file` | Satu dokumen (`DOKUMEN` atau `MANUAL_ARSIP`) dan file-filenya di arsip satu akun | dokumen: `MENUNGGU` → `LENGKAP` / `KOSONG` / `DIHAPUS` / `GAGAL`; file: `MENUNGGU` → `TERUNGGAH` / `TIDAK_TERSEDIA` |
+| `drive_izin`, `drive_akses_pegawai`, `laporan_tautan_item`, `laporan_tautan_email` | Izin pegawai dan tautan baru; baru tabelnya (A5, A6) | lihat spec §5 |
+
+**Arsip dokumen.** Susunan: `DMS Kepser/Arsip/<fungsi>/<kegiatan>/<periode>/<tanggal nama dokumen>/<lampiran>` (aturan nama di
+`src/lib/susunan/nama-arsip.ts`). Yang seharusnya ada di Drive ditentukan **satu fungsi**, `putuskanKeadaanArsip()` di
+`keadaan-arsip.ts`: dokumen `COMPLETED`/`TERSIMPAN` dan dokumen Kasubag berisi; status lain filenya dihapus tetapi foldernya tetap;
+dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus permanen (audit `DRIVE_ARSIP_DIHAPUS`).
+- Kode yang mengubah status, lampiran, atau nama dokumen memanggil `tandaiDokumenBerubah(tx, …)` di `tandai-perubahan.ts` **di dalam
+  transaksinya, sesudah perubahannya ditulis**, lalu rutenya memanggil `triggerDriveRunner()` setelah commit. Ganti nama fungsi atau
+  kegiatan memakai `tandaiFolderBergantiNama`. Tanpa akun Drive keduanya tidak melakukan apa-apa.
+- Handler `SINKRON_DOKUMEN` dan `SINKRON_FOLDER` membaca keadaan terkini sendiri, jadi job ganda atau terlambat aman.
+- Akun `NONAKTIF` hanya menerima penghapusan. Email yang pernah diputus memakai baris akun dan catatan foldernya yang lama.
 
 **Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
 `/lampiran/...` menjawab 404 identik untuk tautan DRIVE. Riwayat mengembalikan `path: null`; satu-satunya jalan buka adalah
@@ -141,7 +154,7 @@ maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
 di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
 
 **Runner.** Single-flight di proses server, dipicu oleh: buat tautan DRIVE, GET riwayat, coba lagi, cabut, pemusnahan,
-pembersihan, hapus permanen (yang menyangkut tautan dan dokumen †), hubungkan akun, plus timer ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
+pembersihan, hapus permanen (yang menyangkut tautan †), setiap aksi yang memanggil `tandaiDokumenBerubah`, hubungkan akun, plus timer ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
 Saat server mati atau sebagai penjadwal: `pnpm drive:sync` (Windows Task Scheduler). Jeda coba ulang `SEMENTARA`:
 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j → `GAGAL`. `TOKEN_TIDAK_VALID` menjeda job sampai akun dihubungkan ulang.
 
@@ -195,7 +208,8 @@ src/routes/api/...                rute API (pola: same-origin -> sesi -> peran -
 src/routes/tautan.$token.tsx      halaman tautan laporan (LOGIN/PUBLIK; DRIVE selalu 404)
 src/routes/api/laporan/tautan*.ts rute buat/riwayat/cabut/coba lagi tautan laporan
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
-src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner
+src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner,
+                                  tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip
 src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx  UI tautan dan pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
 src/lib/fsm.ts                    transisi status dokumen
@@ -226,8 +240,8 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - **Rute** → `routes.ts`, `navigation.ts`; `src/routeTree.gen.ts` dibuat ulang otomatis oleh `pnpm dev`/`pnpm build`, jangan diedit manual.
 - **Hak akses** → periksa rute API terkait dan `document-file-access.ts`, lalu tambah tes negatif (`401`/`403`).
 - **File/penyimpanan** → tetap lewat `src/lib/storage/*`, cek `DIMUSNAHKAN`, jangan bocorkan path/token.
-- **Menghapus/menyembunyikan file atau dokumen** (pemusnahan, pembersihan, hapus permanen, cabut tautan) → pastikan salinan
-  Google Drive ikut diantrekan untuk dihapus di transaksi yang sama (dilepas di A2, dipasang lagi di A3; lihat §3A).
+- **Status, lampiran, nama, tanggal, atau penghapusan dokumen** (termasuk dokumen Kasubag) → panggil `tandaiDokumenBerubah` di transaksi
+  yang sama dan `triggerDriveRunner()` setelah commit (§3A), lalu tambah aksinya di `tests/integration/arsip-drive-pemicu.test.ts`.
 
 ---
 

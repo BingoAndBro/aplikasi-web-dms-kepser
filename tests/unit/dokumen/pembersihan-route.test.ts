@@ -18,6 +18,7 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),
 }))
 
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
 vi.mock('#/db/client', () => ({
   db: { select: mocks.dbSelect },
 }))

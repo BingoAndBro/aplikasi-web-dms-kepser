@@ -4,6 +4,8 @@ import { and, eq, ne } from 'drizzle-orm'
 import { db } from '#/db/client'
 import { masterFungsi, masterKegiatan } from '#/db/schema/master'
 import { getLocalServerSession, hasLocalRole } from '#/lib/auth/local-server-auth'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { tandaiFolderBergantiNama } from '#/lib/google-drive/tandai-perubahan'
 import { updateKegiatanSchema } from '#/lib/schemas/master-data'
 
 async function requireAdmin(request: Request, action: 'mengubah' | 'menghapus') {
@@ -94,23 +96,30 @@ export const Route = createFileRoute('/api/master-kegiatan/$id')({
           if (result.data.nama !== undefined) updateData.nama = result.data.nama
           if (result.data.deskripsi !== undefined) updateData.deskripsi = result.data.deskripsi
 
-          const [row] = await db
-            .update(masterKegiatan)
-            .set(updateData)
-            .where(eq(masterKegiatan.id, id))
-            .returning({
-              id: masterKegiatan.id,
-              fungsi_id: masterKegiatan.fungsiId,
-              nama: masterKegiatan.nama,
-              deskripsi: masterKegiatan.deskripsi,
-              is_active: masterKegiatan.isActive,
-              created_at: masterKegiatan.createdAt,
-              updated_at: masterKegiatan.updatedAt,
-            })
+          const row = await db.transaction(async (tx) => {
+            const [diubah] = await tx
+              .update(masterKegiatan)
+              .set(updateData)
+              .where(eq(masterKegiatan.id, id))
+              .returning({
+                id: masterKegiatan.id,
+                fungsi_id: masterKegiatan.fungsiId,
+                nama: masterKegiatan.nama,
+                deskripsi: masterKegiatan.deskripsi,
+                is_active: masterKegiatan.isActive,
+                created_at: masterKegiatan.createdAt,
+                updated_at: masterKegiatan.updatedAt,
+              })
+            if (diubah && updateData.nama !== undefined) {
+              await tandaiFolderBergantiNama(tx, { jenis: 'KEGIATAN', id, now: new Date() })
+            }
+            return diubah
+          })
 
           if (!row) {
             return Response.json({ error: 'Gagal mengupdate kegiatan' }, { status: 500 })
           }
+          triggerDriveRunner()
 
           const [fungsi] = await db
             .select({ nama: masterFungsi.nama })
