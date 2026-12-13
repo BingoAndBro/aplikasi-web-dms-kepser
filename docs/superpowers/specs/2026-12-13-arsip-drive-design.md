@@ -37,7 +37,7 @@ Di luar cakupan: susunan penyimpanan lokal di server (tetap acak), OneDrive, sin
 | K8 | Email luar (Pelihat) paling banyak 10 per tautan | Izin diberikan satu per satu untuk tiap dokumen |
 | K9 | Mencabut tautan tidak menghapus file di arsip | Arsip milik kantor, bukan milik tautan |
 | K10 | Dokumen dibersihkan, dimusnahkan, dibatalkan, atau dihapus permanen → **folder dan file** di Drive dihapus permanen | Aturan pemusnahan; folder kosong tidak menumpuk |
-| K11 | Pemeriksaan harian pukul 19.00 WIB memulihkan yang berubah tanpa lewat DMS | Pengaman salah hapus |
+| K11 | Pemeriksaan harian pukul 15.00 WIB memulihkan yang berubah tanpa lewat DMS | Pengaman salah hapus |
 | K12 | Tautan `LOGIN`, `PUBLIK`, dan `DRIVE` dipertahankan; hanya labelnya yang diganti | Kode, data, dan tautan DMS lama tetap berlaku |
 | K13 | Tautan Drive lama dicabut semua sebelum versi ini dipasang | Semuanya masih percobaan; tidak ada lagi link publik dan kode lama bisa dihapus |
 | K14 | Tautan dari akun nonaktif dibiarkan hidup; ADMIN bisa melihat dan mencabutnya | Link di KIPAPP tidak mati; tetap ada yang bisa membereskan |
@@ -236,7 +236,9 @@ transaksi milik:
 
 ## 7. Pemeriksaan harian dan pengisian arsip
 
-`PERIKSA_ARSIP` dijadwalkan pukul **19.00 WIB**. Setelah selesai **atau gagal**, job berikutnya dibuat untuk besok pukul 19.00. Bila server mati,
+`PERIKSA_ARSIP` dijadwalkan pukul **15.00 WIB**, satu jam sebelum pulang kantor (semula 19.00; diubah pemilik repo 13 Des 2026 karena server
+bisa sudah mati). Setelah selesai **atau gagal**, job berikutnya dibuat untuk pukul 15.00 terdekat: hari itu juga, atau besok bila sudah
+lewat. Bila server mati,
 jadwalnya sudah lewat saat server menyala, sehingga langsung diproses. Plugin Nitro kecil memicu runner sekali saat server
 menyala dan memastikan akun `AKTIF` selalu punya satu jadwal pemeriksaan. Bila plugin tidak berjalan di versi Nitro yang
 terpasang, pemicunya dipindah ke permintaan sesi pertama.
@@ -422,7 +424,7 @@ Log hanya memuat jenis job dan kategori galat. Nama dokumen, email, link, dan pa
 ## 12. Pengujian
 
 - **Unit:** nama (karakter terlarang, emoji, nama Windows, nama sama beda huruf besar, batas path 260), pembagian ZIP, keadaan arsip
-  per status, email seharusnya per folder, jadwal 19.00 WIB, rem pengaman.
+  per status, email seharusnya per folder, jadwal 15.00 WIB, rem pengaman.
 - **Unit dengan FakeDrive:** tiap handler, putus di tengah lalu diulang, dokumen dikembalikan saat diunggah, folder di Sampah, folder
   hilang, pemeriksaan batal karena halaman gagal, izin asing dicabut.
 - **Integrasi (PostgreSQL):** migrasi `0027` termasuk penjaganya dan dijalankan dua kali, pemicu di tiap transaksi termasuk rollback,

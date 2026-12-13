@@ -106,7 +106,7 @@ export function ArsipDriveCard({
       <div>
         <p className={adminFormLabelClassName}>Arsip dokumen</p>
         <p className="text-xs font-medium text-text-muted">
-          Dokumen yang selesai disalin otomatis ke akun ini dan diperiksa setiap hari pukul 19.00 WIB.
+          Dokumen yang selesai disalin otomatis ke akun ini dan diperiksa setiap hari pukul 15.00 WIB.
         </p>
       </div>
 

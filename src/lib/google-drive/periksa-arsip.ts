@@ -66,7 +66,7 @@ export function buatHandlerPeriksaArsip(sambungan: SambunganDrive = {}): DriveJo
 }
 
 /**
- * Akun AKTIF selalu punya satu jadwal pemeriksaan: besok pukul 19.00 WIB setelah yang terakhir
+ * Akun AKTIF selalu punya satu jadwal pemeriksaan: pukul 15.00 WIB terdekat setelah yang terakhir
  * selesai atau gagal, atau sekarang bila belum pernah. true bila jadwalnya baru dibuat.
  */
 export async function pastikanJadwalPemeriksaan(

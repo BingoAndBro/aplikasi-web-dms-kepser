@@ -131,7 +131,7 @@ dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus per
   transaksinya, sesudah perubahannya ditulis**, lalu rutenya memanggil `triggerDriveRunner()` setelah commit. Ganti nama fungsi atau
   kegiatan memakai `tandaiFolderBergantiNama`. Tanpa akun Drive keduanya tidak melakukan apa-apa.
 - Handler `SINKRON_DOKUMEN` dan `SINKRON_FOLDER` membaca keadaan terkini sendiri, jadi job ganda atau terlambat aman.
-- **Pemeriksaan harian** (`PERIKSA_ARSIP`, `periksa-arsip.ts`) pukul 19.00 WIB: mengantrekan dokumen yang belum ada atau tertinggal,
+- **Pemeriksaan harian** (`PERIKSA_ARSIP`, `periksa-arsip.ts`) pukul 15.00 WIB: mengantrekan dokumen yang belum ada atau tertinggal,
   lalu membandingkan seluruh isi Drive dengan catatan DMS. Pemeriksa hanya membaca Drive; perbaikannya dikerjakan dua handler tadi.
   Jadwal yang terlewat dikerjakan saat server menyala; menghubungkan akun langsung memulai pemeriksaan.
 - **Rem pengaman** (`rem-pengaman.ts`): bila yang hilang lebih dari 20 item **dan** lebih dari 10%, tidak ada yang dibuat ulang sampai

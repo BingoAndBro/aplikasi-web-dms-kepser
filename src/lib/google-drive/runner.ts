@@ -110,7 +110,7 @@ export async function runDriveRunnerOnce({
     }
     const job = await deps.jobs.claim({ now: now() })
     if (!job) {
-      // Termasuk jadwal besok setelah pemeriksaan selesai atau gagal, dan akun yang belum pernah diperiksa.
+      // Termasuk jadwal berikutnya setelah pemeriksaan selesai atau gagal, dan akun yang belum pernah diperiksa.
       if (await deps.pastikanJadwalPemeriksaan(now())) continue
       break
     }

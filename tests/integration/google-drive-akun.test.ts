@@ -155,7 +155,7 @@ describe('simpanAkunTerhubung', () => {
       })
       expect(JSON.stringify(rows)).not.toContain(TOKEN_BARU)
 
-      // Dokumen lama langsung dikejar, tanpa menunggu pukul 19.00.
+      // Dokumen lama langsung dikejar, tanpa menunggu pukul 15.00.
       const job = await tx.select().from(app.driveJob).where(eq(app.driveJob.akunId, result.id))
       expect(job).toHaveLength(1)
       expect(job[0]).toMatchObject({ jenis: 'PERIKSA_ARSIP', targetId: result.id, status: 'MENUNGGU', jadwalBerikut: NOW })

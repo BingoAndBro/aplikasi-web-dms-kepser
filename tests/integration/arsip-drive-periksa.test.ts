@@ -320,7 +320,7 @@ describe('rem pengaman', () => {
 })
 
 describe('jadwal pemeriksaan', () => {
-  it('akun AKTIF selalu punya satu jadwal: sekarang bila belum pernah diperiksa, lalu besok 19.00 WIB', async () => {
+  it('akun AKTIF selalu punya satu jadwal: sekarang bila belum pernah diperiksa, lalu 15.00 WIB terdekat', async () => {
     await uji(async (d) => {
       d.jadwalOtomatis = true
       const id = await d.dokumen([])
@@ -328,18 +328,18 @@ describe('jadwal pemeriksaan', () => {
       expect((await d.arsip(id)).status).toBe('LENGKAP')
       const job = await jobPemeriksaan(d)
       expect(job.map(item => item.status).sort()).toEqual(['MENUNGGU', 'SELESAI'])
-      expect(job.find(item => item.status === 'MENUNGGU')!.jadwalBerikut).toEqual(new Date('2026-12-14T19:00:00+07:00'))
+      expect(job.find(item => item.status === 'MENUNGGU')!.jadwalBerikut).toEqual(new Date('2026-12-13T15:00:00+07:00'))
       expect(await pastikanJadwalPemeriksaan({ now: d.sekarang, executor: d.tx })).toBe(false)
     })
   })
 
-  it('gagal pun tetap dijadwalkan besok; jadwal yang terlewat langsung diproses', async () => {
+  it('gagal pun tetap dijadwalkan lagi; jadwal yang terlewat langsung diproses', async () => {
     await uji(async (d) => {
       d.jadwalOtomatis = true
       d.drive.failNext('listAll', 'PERMANEN')
       expect(await d.jalankan()).toMatchObject({ gagal: 1 })
       expect((await jobPemeriksaan(d)).find(item => item.status === 'MENUNGGU')!.jadwalBerikut)
-        .toEqual(new Date('2026-12-14T19:00:00+07:00'))
+        .toEqual(new Date('2026-12-13T15:00:00+07:00'))
       // Server mati dua hari.
       d.majuMenit(2 * 24 * 60)
       await d.jalankan()
@@ -361,7 +361,7 @@ describe('aksi dan ringkasan ADMIN', () => {
   it('Periksa sekarang memajukan jadwal yang sudah ada, tidak menambah job', async () => {
     await uji(async (d) => {
       await enqueueDriveJob(d.tx, {
-        jenis: 'PERIKSA_ARSIP', akunId: d.akunId, targetId: d.akunId, now: d.sekarang, jadwal: new Date('2026-12-13T19:00:00+07:00'),
+        jenis: 'PERIKSA_ARSIP', akunId: d.akunId, targetId: d.akunId, now: d.sekarang, jadwal: new Date('2026-12-13T15:00:00+07:00'),
       })
       await mintaPemeriksaan({ akunId: d.akunId, now: d.sekarang, executor: d.tx })
       expect((await jobPemeriksaan(d)).map(job => job.jadwalBerikut)).toEqual([d.sekarang])

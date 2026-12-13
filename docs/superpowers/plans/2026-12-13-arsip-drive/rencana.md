@@ -10,7 +10,7 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 | A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai (`6574876`) |
 | A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai (`e260a0b`); `0027` sudah dijalankan di basis data pengembangan |
 | A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai (`50616d9`) |
-| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai, menunggu commit |
+| A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai (`a766192`), jadwal 15.00 menunggu commit |
 | A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | belum |
 | A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | belum |
 | A7 | Halaman ADMIN Tautan Dibagikan | A6 | belum |
@@ -173,7 +173,7 @@ Hasil dan catatan pelaksanaan:
 
 ## 4. A4 — Pemeriksaan harian dan kartu ADMIN
 
-- `jadwal-pemeriksaan.ts` (19.00 WIB, murni), `periksa-arsip.ts` (langkah §7), `rem-pengaman.ts` (murni: > 20 item **dan** > 10%).
+- `jadwal-pemeriksaan.ts` (15.00 WIB, murni), `periksa-arsip.ts` (langkah §7), `rem-pengaman.ts` (murni: > 20 item **dan** > 10%).
 - Pemeriksa hanya membaca Drive; hasilnya `selaras = false` atau `drive_id = NULL`, dikerjakan handler A3.
 - Plugin Nitro `src/server/plugins/drive-runner.ts`, didaftarkan lewat `nitro({ plugins: [...] })` di `vite.config.ts`. Versi
   terpasang (3.0.1 nightly) punya kode pemuat plugin, tetapi **belum dibuktikan jalan** di `pnpm dev` maupun hasil `pnpm build`;
@@ -193,8 +193,8 @@ Hasil dan catatan pelaksanaan:
 - **Perubahan selama akun terputus** dikejar lewat `updated_at` dokumen yang lebih baru dari catatan arsipnya.
 - **Folder bersama yang hilang** kini dibuat ulang dari atas ke bawah, setelah lolos rem pengaman (di A3 job-nya masih gagal).
 - **Persetujuan "Buat ulang"** disimpan sebagai jumlah yang disetujui. Bila yang hilang bertambah sesudahnya, rem aktif lagi.
-- **Jadwal "besok pukul 19.00" ditulis persis seperti §7.** Bila server kantor mati tiap pukul 19.00, pemeriksaan yang terlambat berjalan
-  paginya, lalu yang berikutnya baru besok malam, sehingga pemeriksaan jadi dua hari sekali. Menunggu keputusan pemilik repo.
+- **Jadwal diubah dari "besok pukul 19.00" menjadi "pukul 15.00 terdekat"** (keputusan pemilik repo, 13 Des 2026). Kantor pulang pukul
+  16.00; dengan aturan lama, server yang mati tiap malam membuat pemeriksaan berjalan dua hari sekali.
 - **Dipindah ke A5:** langkah 4 §7 (izin yang tidak dikenal → `SINKRON_IZIN`) dan mengantrekan ulang job izin yang gagal, karena
   handlernya baru ada di sana. **Dipindah ke A6:** mengantrekan ulang job tautan yang gagal.
 
