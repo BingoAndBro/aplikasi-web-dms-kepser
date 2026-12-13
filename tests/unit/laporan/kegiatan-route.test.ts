@@ -48,7 +48,14 @@ vi.mock('#/lib/export/document-zip', async (importOriginal) => ({
 vi.mock('#/lib/export/laporan-zip-entries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#/lib/export/laporan-zip-entries')>()),
   buildLaporanZipEntries: async (rows: Array<{ id: string }>) =>
-    rows.map((row) => ({ folderPath: `workflow-${row.id}`, files: [] })),
+    rows.map((row) => ({
+      dokumen: {
+        sumber: 'DOKUMEN', id: row.id, asal: 'PENGAJUAN', fungsiId: 'f', fungsiNama: 'F',
+        kegiatanId: 'k', kegiatanNama: 'K', tanggal: '2026-08-10', nama: 'Dokumen',
+      },
+      folderPath: `workflow-${row.id}`,
+      files: [],
+    })),
 }))
 
 vi.mock('#/lib/auth/local-server-auth', () => ({

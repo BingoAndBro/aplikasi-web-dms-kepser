@@ -33,6 +33,7 @@ import {
   ArchiveTabs,
 } from '#/components/archive/ArchivePagePrimitives'
 import { PageLayout } from '#/components/dashboard/PageLayout'
+import { ExportZipDialog } from '#/components/laporan/ExportZipDialog'
 import {
   WorkflowSearchPanel,
   WorkflowStatusSelect,
@@ -940,11 +941,20 @@ function FolderActionPanel({
         />
       )}
 
-      <ExportBerkasZipDialog
+      <ExportZipDialog
         open={exportZipDialogOpen}
-        detail={detail}
         onOpenChange={setExportZipDialogOpen}
-      />
+        endpoint={buildBerkasExportZipUrl(detail.berkas_id)}
+        title="Ekspor ZIP Berkas"
+        description="Unduh seluruh lampiran dokumen dalam berkas ini."
+      >
+        <div className="space-y-1.5 rounded-xl border border-brand-border bg-bg-surface px-4 py-3 text-sm">
+          <p><span className="font-bold text-zinc-700">Nomor SPM:</span> {detail.nomor_spm ?? '-'}</p>
+          <p><span className="font-bold text-zinc-700">Klasifikasi:</span> {formatKlasifikasiLabel(detail.klasifikasi_kode_snapshot, detail.klasifikasi_nama_snapshot)}</p>
+          <p><span className="font-bold text-zinc-700">Tahun Anggaran:</span> {detail.tahun_anggaran}</p>
+          <p><span className="font-bold text-zinc-700">Jumlah Dokumen:</span> {detail.item_count}</p>
+        </div>
+      </ExportZipDialog>
 
       {lifecycleAction?.action === 'approve_destruction' && (
         <ConfirmDialog
@@ -1003,47 +1013,6 @@ function LifecycleConfirmationDialog({
       pending={pending}
       onConfirm={onConfirm}
     />
-  )
-}
-
-function ExportBerkasZipDialog({
-  open,
-  detail,
-  onOpenChange,
-}: {
-  open: boolean
-  detail: BerkasDetail
-  onOpenChange: (open: boolean) => void
-}) {
-  const [preparing, setPreparing] = useState(false)
-
-  function handleExport() {
-    setPreparing(true)
-    window.location.href = buildBerkasExportZipUrl(detail.berkas_id)
-    window.setTimeout(() => {
-      setPreparing(false)
-      onOpenChange(false)
-    }, 800)
-  }
-
-  return (
-    <ConfirmDialog
-      open={open}
-      onOpenChange={(nextOpen) => { if (!preparing) onOpenChange(nextOpen) }}
-      tone="primary"
-      title="Ekspor ZIP Berkas"
-      description="Unduh seluruh lampiran dokumen dalam berkas ini sebagai satu berkas ZIP."
-      confirmLabel={preparing ? 'Menyiapkan unduhan...' : 'Ekspor Sekarang'}
-      pending={preparing}
-      onConfirm={handleExport}
-    >
-      <div className="space-y-1.5 rounded-xl border border-brand-border bg-bg-surface px-4 py-3 text-sm">
-        <p><span className="font-bold text-zinc-700">Nomor SPM:</span> {detail.nomor_spm ?? '-'}</p>
-        <p><span className="font-bold text-zinc-700">Klasifikasi:</span> {formatKlasifikasiLabel(detail.klasifikasi_kode_snapshot, detail.klasifikasi_nama_snapshot)}</p>
-        <p><span className="font-bold text-zinc-700">Tahun Anggaran:</span> {detail.tahun_anggaran}</p>
-        <p><span className="font-bold text-zinc-700">Jumlah Dokumen:</span> {detail.item_count}</p>
-      </div>
-    </ConfirmDialog>
   )
 }
 

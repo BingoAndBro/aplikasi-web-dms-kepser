@@ -7,10 +7,16 @@
  * tidak melihat daftar dokumen: yang tampil hanya judul tautan, nama folder,
  * dan email akun.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { CloudUpload, ExternalLink, Loader2, RefreshCw, Unplug } from 'lucide-react'
 
 import {
+  adminDialogBodyClassName,
+  adminDialogCancelButtonClassName,
+  adminDialogContentClassName,
+  adminDialogFooterClassName,
+  adminDialogHeaderClassName,
+  adminDialogSubmitButtonClassName,
   adminFormLabelClassName,
   adminPrimaryActionClassName,
   adminTextareaClassName,
@@ -18,6 +24,14 @@ import {
 } from '#/components/admin/AdminPagePrimitives'
 import { useAppToast } from '#/components/ui/AppToast'
 import { Button } from '#/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import { apiMutation } from '#/lib/api-mutation'
@@ -67,6 +81,7 @@ export function GoogleDriveSettings() {
   const [panelError, setPanelError] = useState('')
   const [mulaiPending, setMulaiPending] = useState(false)
   const [simpanPending, setSimpanPending] = useState(false)
+  const alamatRef = useRef<HTMLTextAreaElement>(null)
 
   const [putusTarget, setPutusTarget] = useState<PutusTarget | null>(null)
   const [putusPending, setPutusPending] = useState(false)
@@ -120,6 +135,8 @@ export function GoogleDriveSettings() {
           : { mode: panel.mode },
       })
       setAuthUrl(auth_url)
+      // Saat ADMIN kembali dari tab Google, kursor sudah di kolom tempel.
+      alamatRef.current?.focus()
       window.open(auth_url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       setPanelError(errorMessage(err, 'Gagal membuka halaman login Google'))
@@ -220,7 +237,6 @@ export function GoogleDriveSettings() {
           {data.akun_aktif ? (
             <AkunAktifRow
               akun={data.akun_aktif}
-              disabled={panel !== null}
               onGanti={() => openPanel({ mode: 'GANTI' })}
               onHubungkanUlang={(akun) => openPanel({ mode: 'HUBUNGKAN_ULANG', akunId: akun.id, email: akun.email })}
               onPutuskan={(akun) => setPutusTarget({ akun, permanen: false })}
@@ -231,94 +247,10 @@ export function GoogleDriveSettings() {
               <Button
                 type="button"
                 className={adminPrimaryActionClassName}
-                disabled={panel !== null}
                 onClick={() => openPanel({ mode: 'HUBUNGKAN' })}
               >
                 Hubungkan akun Google
               </Button>
-            </div>
-          )}
-
-          {panel && (
-            <div className="space-y-4 rounded-[14px] border border-brand-border bg-brand-surface/40 px-4 py-4">
-              <p className="text-sm font-extrabold text-text-strong">
-                {MODE_JUDUL[panel.mode]}{panel.email ? ` — ${panel.email}` : ''}
-              </p>
-
-              <div className="space-y-2">
-                <p className={adminFormLabelClassName}>Langkah 1</p>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={SECONDARY_BUTTON_CLASS}
-                    disabled={mulaiPending || simpanPending}
-                    onClick={() => { void handleMulai() }}
-                  >
-                    {mulaiPending ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
-                    Buka halaman login Google
-                  </Button>
-                  {authUrl && (
-                    <a
-                      href={authUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-semibold text-brand-text underline underline-offset-2"
-                    >
-                      Tab tidak terbuka? Klik di sini.
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="google-drive-alamat" className={adminFormLabelClassName}>
-                  Langkah 2 · Tempel alamat dari tab yang gagal dimuat
-                </label>
-                <textarea
-                  id="google-drive-alamat"
-                  value={alamat}
-                  onChange={(event) => setAlamat(event.target.value)}
-                  maxLength={2048}
-                  rows={3}
-                  spellCheck={false}
-                  autoComplete="off"
-                  placeholder="http://127.0.0.1:53682/?state=...&code=..."
-                  className={cn(adminTextareaClassName, 'font-mono text-xs')}
-                  disabled={simpanPending}
-                />
-                <p className="text-[11px] font-medium text-text-muted">
-                  Setelah klik Izinkan, tab Google akan menampilkan halaman gagal dimuat (alamat diawali http://127.0.0.1:53682).
-                  Itu normal — salin seluruh alamatnya ke sini.
-                </p>
-              </div>
-
-              {panelError && (
-                <p className="rounded-[14px] border border-danger-border bg-danger-surface px-4 py-2.5 text-sm font-semibold text-danger-text">
-                  {panelError}
-                </p>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={SECONDARY_BUTTON_CLASS}
-                  disabled={mulaiPending || simpanPending}
-                  onClick={closePanel}
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="button"
-                  className={adminPrimaryActionClassName}
-                  disabled={!alamat.trim() || simpanPending || mulaiPending}
-                  onClick={() => { void handleSimpan() }}
-                >
-                  {simpanPending && <Loader2 size={14} className="animate-spin" />}
-                  Simpan
-                </Button>
-              </div>
             </div>
           )}
 
@@ -358,6 +290,105 @@ export function GoogleDriveSettings() {
         </div>
       ) : null}
 
+      {panel && (
+        // Dialog, bukan panel di bawah tombol: langkahnya langsung terlihat dan tetap
+        // terbuka saat ADMIN berpindah ke tab Google dan kembali.
+        <Dialog open onOpenChange={(open) => { if (!open) closePanel() }} disablePointerDismissal>
+          <DialogContent className={cn(adminDialogContentClassName, 'overflow-y-auto sm:max-w-[560px]')}>
+            <DialogHeader className={adminDialogHeaderClassName}>
+              <DialogTitle>{MODE_JUDUL[panel.mode]}</DialogTitle>
+              <DialogDescription>Ikuti tiga langkah berikut. Jendela ini tetap terbuka saat Anda pindah tab.</DialogDescription>
+            </DialogHeader>
+
+            <div className={adminDialogBodyClassName}>
+              <ol className="space-y-5">
+                <Langkah nomor={1} judul="Login ke Google">
+                  <p className="text-xs font-medium text-text-muted">
+                    {panel.email
+                      ? <>Pilih akun <strong className="break-all text-text-strong">{panel.email}</strong>, akun yang sama seperti sebelumnya.</>
+                      : 'Pilih akun Google yang akan menyimpan salinan dokumen.'}
+                  </p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Button
+                      type="button"
+                      variant={authUrl ? 'outline' : 'default'}
+                      className={authUrl ? SECONDARY_BUTTON_CLASS : adminDialogSubmitButtonClassName}
+                      disabled={mulaiPending || simpanPending}
+                      onClick={() => { void handleMulai() }}
+                    >
+                      {mulaiPending ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
+                      Buka halaman login Google
+                    </Button>
+                    {authUrl && (
+                      <a
+                        href={authUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-brand-text underline underline-offset-2"
+                      >
+                        Tab tidak terbuka? Klik di sini.
+                      </a>
+                    )}
+                  </div>
+                </Langkah>
+
+                <Langkah nomor={2} judul="Klik Izinkan, lalu salin alamatnya">
+                  <p className="text-xs font-medium text-text-muted">
+                    Setelah itu tab Google akan menampilkan halaman <strong className="text-text-strong">gagal dimuat</strong>. Itu normal.
+                    Salin seluruh alamat di bagian atas peramban, yang diawali{' '}
+                    <code className="font-mono">http://127.0.0.1:53682</code>.
+                  </p>
+                </Langkah>
+
+                <Langkah nomor={3} judul="Tempel alamat di sini">
+                  <label htmlFor="google-drive-alamat" className="sr-only">Tempel alamat dari tab yang gagal dimuat</label>
+                  <textarea
+                    ref={alamatRef}
+                    id="google-drive-alamat"
+                    value={alamat}
+                    onChange={(event) => setAlamat(event.target.value)}
+                    maxLength={2048}
+                    rows={3}
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="http://127.0.0.1:53682/?state=...&code=..."
+                    className={cn(adminTextareaClassName, 'font-mono text-xs')}
+                    disabled={simpanPending}
+                  />
+                </Langkah>
+              </ol>
+
+              {panelError && (
+                <p role="alert" className="rounded-[14px] border border-danger-border bg-danger-surface px-4 py-2.5 text-sm font-semibold text-danger-text">
+                  {panelError}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter className={adminDialogFooterClassName}>
+              <Button
+                type="button"
+                variant="outline"
+                className={adminDialogCancelButtonClassName}
+                disabled={mulaiPending || simpanPending}
+                onClick={closePanel}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                className={adminDialogSubmitButtonClassName}
+                disabled={!alamat.trim() || simpanPending || mulaiPending}
+                onClick={() => { void handleSimpan() }}
+              >
+                {simpanPending && <Loader2 size={14} className="animate-spin" />}
+                {simpanPending ? 'Menghubungkan...' : 'Hubungkan'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
       <AdminConfirmationDialog
         open={putusTarget !== null}
         onOpenChange={(open) => { if (!open && !putusPending) setPutusTarget(null) }}
@@ -385,15 +416,30 @@ export function GoogleDriveSettings() {
   )
 }
 
+function Langkah({ nomor, judul, children }: { nomor: number; judul: string; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-surface text-xs font-extrabold text-brand-text"
+      >
+        {nomor}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="text-sm font-extrabold leading-6 text-text-strong">{judul}</p>
+        {children}
+      </div>
+    </li>
+  )
+}
+
 function AkunAktifRow({
   akun,
-  disabled,
   onGanti,
   onHubungkanUlang,
   onPutuskan,
 }: {
   akun: GoogleDriveAkunSummary
-  disabled: boolean
   onGanti: () => void
   onHubungkanUlang: (akun: GoogleDriveAkunSummary) => void
   onPutuskan: (akun: GoogleDriveAkunSummary) => void
@@ -417,16 +463,15 @@ function AkunAktifRow({
           <Button
             type="button"
             className={adminPrimaryActionClassName}
-            disabled={disabled}
             onClick={() => onHubungkanUlang(akun)}
           >
             Hubungkan ulang
           </Button>
         )}
-        <Button type="button" variant="outline" className={SECONDARY_BUTTON_CLASS} disabled={disabled} onClick={onGanti}>
+        <Button type="button" variant="outline" className={SECONDARY_BUTTON_CLASS} onClick={onGanti}>
           Ganti akun
         </Button>
-        <Button type="button" variant="outline" className={DANGER_BUTTON_CLASS} disabled={disabled} onClick={() => onPutuskan(akun)}>
+        <Button type="button" variant="outline" className={DANGER_BUTTON_CLASS} onClick={() => onPutuskan(akun)}>
           <Unplug size={14} />
           Putuskan
         </Button>

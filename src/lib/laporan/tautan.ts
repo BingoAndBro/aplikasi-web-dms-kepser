@@ -9,12 +9,17 @@ import {
 } from '#/lib/auth/local-server-auth'
 import { ARCHIVE_STATUS } from '#/lib/constants/archive-status'
 import { ROLES } from '#/lib/constants/roles'
-import { DocumentZipTooManyEntriesError, streamDocumentZip } from '#/lib/export/document-zip'
+import { buildLaporanZipEntries, buildManualArsipZipEntries } from '#/lib/export/laporan-zip-entries'
 import {
-  buildLaporanExportZipFilename,
-  buildLaporanZipEntries,
-  buildManualArsipZipEntries,
-} from '#/lib/export/laporan-zip-entries'
+  ambilTiketZip,
+  bacaModeZip,
+  responsGalatZip,
+  responsRencanaZip,
+  responsTiketKedaluwarsa,
+  responsTiketZip,
+  responsUnduhZip,
+  type SumberZip,
+} from '#/lib/export/unduh-zip'
 import { buildFormalFilename } from '#/lib/file-helpers'
 import { getDriveAvailability } from '#/lib/google-drive/availability'
 import { rencanakanFileDrive } from '#/lib/google-drive/rencana-file'
@@ -43,7 +48,9 @@ import {
   type TautanListItem,
 } from '#/lib/laporan/tautan-shared'
 import { createManualArsipAttachmentFileResponse, isUuid } from '#/lib/manual-arsip'
+import { bagianZipRequestSchema, type BagianZipRequest } from '#/lib/schemas/export'
 import type { CreateTautanRequest } from '#/lib/schemas/tautan'
+import { requireSameOrigin } from '#/lib/security/same-origin'
 import { resolveDocumentLampiranLogicalPathForExport } from '#/lib/storage/document-file-access'
 import { createLogicalPathFileResponse } from '#/lib/storage/internal-file-access'
 
@@ -656,42 +663,88 @@ export function resetAnonymousZipThrottleForTest() {
   anonymousZipLastAt.clear()
 }
 
-export async function createTautanZipResponse(
-  session: LocalServerSession | null,
-  tautan: repository.TautanWithCreator,
-): Promise<Response> {
-  if (!session) {
-    const retryAfter = takeAnonymousZipSlot(tautan.id)
-    if (retryAfter > 0) {
-      return Response.json(
-        { error: `Unduhan ZIP sedang disiapkan. Coba lagi dalam ${retryAfter} detik.` },
-        { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
-      )
-    }
+type TautanViewer = { session: LocalServerSession | null; tautan: repository.TautanWithCreator }
+
+/** `pilihan` (satu bagian ZIP) hanya menyaring snapshot: ID di luar tautan ini diabaikan. */
+async function muatSumberZipTautan({ session, tautan }: TautanViewer, pilihan?: BagianZipRequest): Promise<SumberZip> {
+  const [dokumenRows, manualRows] = await Promise.all([
+    repository.loadTautanDokumenRows(pilihan ? keepInOrder(tautan.dokumenIds, pilihan.dokumen_ids) : tautan.dokumenIds),
+    repository.loadTautanManualRows(
+      pilihan ? keepInOrder(tautan.manualArsipIds, pilihan.manual_arsip_ids) : tautan.manualArsipIds,
+    ),
+  ])
+
+  return {
+    daftar: [...await buildLaporanZipEntries(dokumenRows), ...await buildManualArsipZipEntries(manualRows)],
+    awalan: `Tautan ${tautan.judul}`,
+    // Judul tautan biasanya sudah menyebut periodenya.
+    akhiran: '',
+    requesterLabel: session ? (session.user.displayName ?? session.user.username) : 'Pengunjung tautan publik',
+    requesterRole: session ? session.activeRole : 'PUBLIK',
+    sourceDescription: `Tautan ${TAUTAN_SUMBER_LABEL[tautan.sumber]} "${tautan.judul}" (dibagikan oleh ${creatorName(tautan)})`,
   }
+}
+
+/** Pengunjung tanpa akun tidak punya ID pengguna; tiketnya terikat ke tautannya. */
+function identitasTiketTautan({ session, tautan }: TautanViewer) {
+  return { pemilik: session?.user.id ?? `anonim:${tautan.id}`, kind: `tautan:${tautan.id}` }
+}
+
+/** POST /api/tautan/$token/export-zip: `?mode=rencana` atau `?mode=ticket`. */
+export async function handleTautanZipPost(request: Request, token: string | undefined): Promise<Response> {
+  const sameOriginError = requireSameOrigin(request)
+  if (sameOriginError) return sameOriginError
 
   try {
-    const [dokumenRows, manualRows] = await Promise.all([
-      repository.loadTautanDokumenRows(tautan.dokumenIds),
-      repository.loadTautanManualRows(tautan.manualArsipIds),
-    ])
-    const entries = [
-      ...await buildLaporanZipEntries(dokumenRows),
-      ...await buildManualArsipZipEntries(manualRows),
-    ]
+    const viewer = await requireTautanViewer(request, token)
+    if (viewer instanceof Response) return viewer
 
-    return await streamDocumentZip(entries, {
-      requesterLabel: session ? (session.user.displayName ?? session.user.username) : 'Pengunjung tautan publik',
-      requesterRole: session ? session.activeRole : 'PUBLIK',
-      sourceDescription: `Tautan ${TAUTAN_SUMBER_LABEL[tautan.sumber]} "${tautan.judul}" (dibagikan oleh ${creatorName(tautan)})`,
-      filename: buildLaporanExportZipFilename('Tautan', tautan.judul),
-    })
-  } catch (error) {
-    if (error instanceof DocumentZipTooManyEntriesError) {
-      return Response.json({ error: error.message }, { status: 413 })
+    const mode = bacaModeZip(request)
+    if (mode === 'rencana') return await responsRencanaZip(await muatSumberZipTautan(viewer))
+    if (mode !== 'ticket') return Response.json({ error: 'Permintaan tidak dikenal' }, { status: 400 })
+
+    const parsed = bagianZipRequestSchema.safeParse(await request.json().catch(() => null))
+    if (!parsed.success) {
+      return Response.json({ error: parsed.error.issues[0]?.message ?? 'Daftar dokumen tidak valid' }, { status: 400 })
     }
 
-    console.error('[tautan.export-zip] zip stream error')
-    return Response.json({ error: 'Gagal membuat ekspor ZIP' }, { status: 500 })
+    if (!viewer.session) {
+      const retryAfter = takeAnonymousZipSlot(viewer.tautan.id)
+      if (retryAfter > 0) {
+        return Response.json(
+          { error: `Unduhan ZIP sedang disiapkan. Coba lagi dalam ${retryAfter} detik.` },
+          { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
+        )
+      }
+    }
+
+    return await responsTiketZip({
+      request,
+      sumber: await muatSumberZipTautan(viewer, parsed.data),
+      ...identitasTiketTautan(viewer),
+      payload: parsed.data,
+    })
+  } catch (error) {
+    return responsGalatZip(error, 'tautan/$token/export-zip')
+  }
+}
+
+/** GET /api/tautan/$token/export-zip?ticket=... (navigasi peramban). */
+export async function handleTautanZipDownload(request: Request, token: string | undefined): Promise<Response> {
+  try {
+    const viewer = await requireTautanViewer(request, token)
+    if (viewer instanceof Response) return viewer
+
+    const parsed = bagianZipRequestSchema.safeParse(ambilTiketZip(request, identitasTiketTautan(viewer)))
+    if (!parsed.success) return responsTiketKedaluwarsa()
+
+    const response = await responsUnduhZip(await muatSumberZipTautan(viewer, parsed.data), parsed.data.nomor)
+    console.info('[tautan/$token/export-zip] export completed', {
+      actor: viewer.session?.user.id ?? 'anonymous',
+      tautanId: viewer.tautan.id,
+    })
+    return response
+  } catch (error) {
+    return responsGalatZip(error, 'tautan/$token/export-zip')
   }
 }

@@ -66,13 +66,12 @@ vi.mock('#/lib/manual-arsip', () => ({
 }))
 
 vi.mock('#/lib/export/laporan-zip-entries', () => ({
-  buildLaporanExportZipFilename: (prefix: string) => `${prefix}.zip`,
   buildLaporanZipEntries: vi.fn(async () => []),
   buildManualArsipZipEntries: vi.fn(async () => []),
 }))
 
-vi.mock('#/lib/export/document-zip', () => ({
-  DocumentZipTooManyEntriesError: class extends Error {},
+vi.mock('#/lib/export/document-zip', async (importOriginal) => ({
+  ...await importOriginal<typeof import('#/lib/export/document-zip')>(),
   streamDocumentZip: vi.fn(async () => new Response('zip')),
 }))
 
@@ -81,16 +80,18 @@ import {
   createTautanDokumenFileResponse,
   createTautanForSession,
   createTautanManualFileResponse,
-  createTautanZipResponse,
   generateTautanToken,
   getTautanPublicBaseUrl,
   handleTautanDokumenFileRequest,
   handleTautanLampiranRequest,
+  handleTautanZipDownload,
+  handleTautanZipPost,
   requireTautanViewer,
   resetAnonymousZipThrottleForTest,
   resolveActiveTautan,
   toTautanListItem,
 } from '#/lib/laporan/tautan'
+import { streamDocumentZip } from '#/lib/export/document-zip'
 import { buildLaporanZipEntries, buildManualArsipZipEntries } from '#/lib/export/laporan-zip-entries'
 import { buildTautanLampiranLinkPath } from '#/lib/laporan/tautan-lampiran-link'
 import type { CreateTautanRequest } from '#/lib/schemas/tautan'
@@ -490,25 +491,125 @@ describe('tautan akses', () => {
     expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
   })
 
-  it('throttles ZIP exports per tautan for anonymous visitors only', async () => {
-    mocks.repository.loadTautanDokumenRows.mockResolvedValue([])
-    mocks.repository.loadTautanManualRows.mockResolvedValue([])
+})
+
+describe('ZIP tautan (rencana, tiket, unduh)', () => {
+  const URL_ZIP = `http://localhost/api/tautan/${TOKEN}/export-zip`
+  const SEMUA = { dokumen_ids: [DOC_A], manual_arsip_ids: [MANUAL_A] }
+
+  function post(mode: string, body: unknown = {}, origin = 'http://localhost') {
+    return handleTautanZipPost(new Request(`${URL_ZIP}${mode}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify(body),
+    }), TOKEN)
+  }
+  const unduh = (url: string) => handleTautanZipDownload(new Request(`http://localhost${url}`), TOKEN)
+  const tiket = async () => (await (await post('?mode=ticket', SEMUA)).json()).download_url as string
+
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    mocks.getLocalServerSession.mockResolvedValue(session())
+    mocks.repository.findTautanByToken.mockResolvedValue(tautanRow())
+    const keBaris = async (ids: readonly string[]) => ids.map(id => ({ id }))
+    mocks.repository.loadTautanDokumenRows.mockImplementation(keBaris)
+    mocks.repository.loadTautanManualRows.mockImplementation(keBaris)
+    const keEntri = (sumber: string) => async (rows: Array<{ id: string }>) => rows.map(({ id }) => ({
+      dokumen: {
+        sumber, id, asal: 'PENGAJUAN', fungsiId: 'f1', fungsiNama: 'Sosial',
+        kegiatanId: 'k1', kegiatanNama: 'Susenas', tanggal: '2026-05-01', nama: 'Dokumen',
+      },
+      files: [],
+    }))
+    vi.mocked(buildLaporanZipEntries).mockImplementation(keEntri('DOKUMEN') as never)
+    vi.mocked(buildManualArsipZipEntries).mockImplementation(keEntri('MANUAL_ARSIP') as never)
+  })
+
+  it('rencana memuat snapshot tautan, dinamai dari judulnya', async () => {
+    const response = await post('?mode=rencana')
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).bagian).toEqual([expect.objectContaining({
+      dokumen_ids: [DOC_A], manual_arsip_ids: [MANUAL_A], nama_berkas: 'Tautan Laporan Kegiatan X.zip',
+    })])
+  })
+
+  it('ID di luar tautan diabaikan saat tiket dan saat unduh', async () => {
+    const response = await post('?mode=ticket', { dokumen_ids: [DOC_A, DOC_OUTSIDE], manual_arsip_ids: [DOC_OUTSIDE] })
+    const { download_url } = await response.json()
+    expect((await unduh(download_url)).status).toBe(200)
+
+    for (const [ids] of mocks.repository.loadTautanDokumenRows.mock.calls) expect(ids).toEqual([DOC_A])
+    for (const [ids] of mocks.repository.loadTautanManualRows.mock.calls) expect(ids).toEqual([])
+    const [daftar] = vi.mocked(streamDocumentZip).mock.calls[0]
+    expect(daftar.map(({ dokumen }) => dokumen.id)).toEqual([DOC_A])
+  })
+
+  it('tiket sekali pakai; tanpa tiket 410', async () => {
+    const url = await tiket()
+
+    expect((await unduh(url)).status).toBe(200)
+    expect((await unduh(url)).status).toBe(410)
+    expect((await unduh(`/api/tautan/${TOKEN}/export-zip`)).status).toBe(410)
+  })
+
+  it('tautan yang dicabut setelah tiket dibuat tidak bisa diunduh', async () => {
+    const url = await tiket()
+    mocks.repository.findTautanByToken.mockResolvedValue(tautanRow({ revokedAt: new Date() }))
+
+    expect((await unduh(url)).status).toBe(410)
+    expect(streamDocumentZip).not.toHaveBeenCalled()
+  })
+
+  it('tautan LOGIN menolak pengunjung tanpa sesi (401) di ketiga langkah', async () => {
+    const url = await tiket()
+    mocks.getLocalServerSession.mockResolvedValue(null)
+
+    expect((await post('?mode=rencana')).status).toBe(401)
+    expect((await post('?mode=ticket', SEMUA)).status).toBe(401)
+    expect((await unduh(url)).status).toBe(401)
+    expect(streamDocumentZip).not.toHaveBeenCalled()
+  })
+
+  it('tiket tautan lain atau pengguna lain ditolak', async () => {
+    const url = await tiket()
+
+    mocks.repository.findTautanByToken.mockResolvedValue(tautanRow({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }))
+    expect((await unduh(url)).status).toBe(410)
+
+    mocks.repository.findTautanByToken.mockResolvedValue(tautanRow())
+    mocks.getLocalServerSession.mockResolvedValue({ ...session(), user: { ...session().user, id: DOC_B } })
+    expect((await unduh(url)).status).toBe(410)
+    expect(streamDocumentZip).not.toHaveBeenCalled()
+  })
+
+  it('menolak asal permintaan lain (403), mode tak dikenal dan isi tidak sah (400)', async () => {
+    expect((await post('?mode=rencana', {}, 'http://evil.test')).status).toBe(403)
+    expect((await post('')).status).toBe(400)
+    expect((await post('?mode=ticket', { dokumen_ids: [] })).status).toBe(400)
+    expect((await post('?mode=ticket', { dokumen_ids: ['bukan-uuid'] })).status).toBe(400)
+  })
+
+  it('pengunjung tanpa akun: bisa mengunduh, tiket baru dibatasi per tautan', async () => {
     const publik = tautanRow({ akses: 'PUBLIK' })
+    mocks.repository.findTautanByToken.mockResolvedValue(publik)
+    mocks.getLocalServerSession.mockResolvedValue(null)
 
-    const first = await createTautanZipResponse(null, publik)
-    const second = await createTautanZipResponse(null, publik)
-    const otherTautan = await createTautanZipResponse(null, tautanRow({ akses: 'PUBLIK', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }))
+    expect((await unduh(await tiket())).status).toBe(200)
 
-    expect(first.status).toBe(200)
-    expect(second.status).toBe(429)
-    expect(Number(second.headers.get('Retry-After'))).toBeGreaterThan(0)
-    expect(otherTautan.status).toBe(200)
+    const kedua = await post('?mode=ticket', SEMUA)
+    expect(kedua.status).toBe(429)
+    expect(Number(kedua.headers.get('Retry-After'))).toBeGreaterThan(0)
+    expect((await post('?mode=rencana')).status).toBe(200)
 
-    // Logged-in users are never throttled, even on the same tautan.
-    const loggedInA = await createTautanZipResponse(session(), publik)
-    const loggedInB = await createTautanZipResponse(session(), publik)
-    expect(loggedInA.status).toBe(200)
-    expect(loggedInB.status).toBe(200)
+    mocks.repository.findTautanByToken.mockResolvedValue({ ...publik, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })
+    expect((await post('?mode=ticket', SEMUA)).status).toBe(200)
+
+    // Pengguna yang masuk tidak pernah dibatasi.
+    mocks.repository.findTautanByToken.mockResolvedValue(publik)
+    mocks.getLocalServerSession.mockResolvedValue(session())
+    expect((await post('?mode=ticket', SEMUA)).status).toBe(200)
+    expect((await post('?mode=ticket', SEMUA)).status).toBe(200)
   })
 })
 

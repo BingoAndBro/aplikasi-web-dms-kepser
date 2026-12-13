@@ -48,7 +48,7 @@ function pad2(value: number): string {
   return value < 10 ? `0${value}` : String(value)
 }
 
-function triwulanFromMonth(month: number): 1 | 2 | 3 | 4 {
+export function triwulanFromMonth(month: number): 1 | 2 | 3 | 4 {
   if (month <= 3) return 1
   if (month <= 6) return 2
   if (month <= 9) return 3

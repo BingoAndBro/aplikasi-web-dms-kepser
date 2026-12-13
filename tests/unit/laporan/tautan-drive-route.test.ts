@@ -62,7 +62,6 @@ vi.mock('#/lib/laporan/manual-realisasi', () => ({
 }))
 
 vi.mock('#/lib/export/laporan-zip-entries', () => ({
-  buildLaporanExportZipFilename: (prefix: string) => `${prefix}.zip`,
   buildLaporanZipEntries: vi.fn(async () => []),
   buildManualArsipZipEntries: vi.fn(async () => []),
 }))
@@ -256,6 +255,27 @@ describe('DMS openers never serve a DRIVE tautan', () => {
       expect(mocks.streamDocumentZip).not.toHaveBeenCalled()
     })
   }
+
+  it('POST export-zip (rencana dan tiket): 404 yang sama untuk tautan DRIVE', async () => {
+    const post = handler(ExportZipRoute, 'POST')
+
+    for (const mode of ['rencana', 'ticket']) {
+      for (const [driveStatus, revokedAt] of states) {
+        mocks.findTautanByToken.mockResolvedValue(tautanRow({ driveStatus, revokedAt }))
+        const response = await post({
+          request: new Request(`http://localhost/api/tautan/${TOKEN}/export-zip?mode=${mode}`, {
+            method: 'POST',
+            headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dokumen_ids: [DOC_A] }),
+          }),
+          params: { token: TOKEN },
+        })
+        expect(response.status).toBe(404)
+        await expect(response.json()).resolves.toEqual(NOT_FOUND)
+      }
+    }
+    expect(mocks.loadTautanDokumenRows).not.toHaveBeenCalled()
+  })
 
   it('/lampiran/...: 404 page identical to an unknown tautan for every DRIVE state', async () => {
     const get = handler(LampiranRoute, 'GET')

@@ -36,7 +36,6 @@ import {
 } from '#/components/ui/table'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import type { DokumenLaporanRow } from '#/lib/dokumen-helpers'
-import { startZipDownload } from '#/lib/file-helpers'
 import {
   getPosisiDokumen,
   POSISI_DOKUMEN_LABEL,
@@ -141,8 +140,6 @@ function MonitoringDokumenTimPage() {
   const [sortBy, setSortBy] = useState<SortMode>('activity_desc')
   const [detailId, setDetailId] = useState<string | null>(null)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
-  const [exportPending, setExportPending] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   useEffect(() => {
     async function load() {
@@ -209,25 +206,6 @@ function MonitoringDokumenTimPage() {
 
   function togglePosisi(posisi: PosisiFilter) {
     setFilter(current => ({ ...current, posisi: current.posisi === posisi ? undefined : posisi }))
-  }
-
-  async function handleExportZip() {
-    if (visibleDocuments.length === 0 || visibleDocuments.length > 500) return
-
-    setExportPending(true)
-    setExportError('')
-
-    try {
-      await startZipDownload('/api/laporan/kegiatan/export-zip', {
-        dokumen_ids: visibleDocuments.map(dok => dok.id),
-        scope: 'monitoring',
-      })
-      setExportDialogOpen(false)
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Gagal membuat ekspor ZIP')
-    } finally {
-      setExportPending(false)
-    }
   }
 
   return (
@@ -328,11 +306,9 @@ function MonitoringDokumenTimPage() {
             <ExportZipDialog
               open={exportDialogOpen}
               onOpenChange={setExportDialogOpen}
-              documentCount={visibleDocuments.length}
+              endpoint="/api/laporan/kegiatan/export-zip"
+              body={{ dokumen_ids: visibleDocuments.map(dok => dok.id), scope: 'monitoring' }}
               description="Mengikuti dokumen yang sedang ditampilkan. Dokumen yang masih diproses ikut disertakan dan ditandai MASIH DIPROSES di daftar isi ZIP."
-              pending={exportPending}
-              error={exportError}
-              onConfirm={handleExportZip}
             />
 
             {loading && <LoadingState variant="list" rows={4} label="Memuat dokumen tim" />}

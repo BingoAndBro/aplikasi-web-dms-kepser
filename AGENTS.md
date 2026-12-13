@@ -165,7 +165,7 @@ memaksa logout seperti simpan tema/identitas.
 | Batas | Nilai | Lokasi |
 |---|---|---|
 | Ukuran unggahan per file | 5 MB | `src/lib/upload/document-upload-policy.ts` |
-| Ekspor ZIP | 500 dokumen | `src/lib/export/document-zip.ts` |
+| Ekspor ZIP | 500 dokumen dan 2 GB per ZIP; selebihnya dibagi per triwulan, per fungsi, lalu bernomor. Maks 2.000 dokumen sekali ekspor | `src/lib/export/bagian-zip.ts`, `src/lib/schemas/export.ts` |
 | Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
 | Lampiran per dokumen di Penambahan Dokumen (PJ Kegiatan dan Kepala Sub Bagian Umum) | 1–20 file; pengajuan biasa tanpa batas | `src/lib/upload/document-upload-policy.ts` |
@@ -173,7 +173,9 @@ memaksa logout seperti simpan tema/identitas.
 | Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
 
-Ekspor ZIP hanya membungkus file yang sudah boleh dibuka peminta satu per satu, dan `DAFTAR_ISI.txt` tidak memuat path.
+Ekspor ZIP hanya membungkus file yang sudah boleh dibuka peminta satu per satu, dan `DAFTAR_ISI.txt` tidak memuat path penyimpanan.
+Semua endpoint ekspor memakai `src/lib/export/unduh-zip.ts`: `POST ?mode=rencana` → `POST ?mode=ticket` untuk satu bagian → `GET ?ticket=`.
+Hak akses dan status diperiksa ulang di setiap langkah.
 
 ---
 
@@ -195,7 +197,8 @@ src/lib/guards.ts                 guard rute klien (kenyamanan, bukan keamanan)
 src/lib/storage/                  unggah, pindah, hapus, akses file bertoken
 src/lib/archive/                  berkas arsip, klasifikasi, pemusnahan fisik
 src/lib/laporan/                  laporan, periode, tautan laporan
-src/lib/export/document-zip.ts    satu-satunya perakit ZIP
+src/lib/susunan/                  aturan nama dan susunan folder arsip (murni; dipakai ZIP)
+src/lib/export/document-zip.ts    satu-satunya perakit ZIP (bagian-zip.ts pembagi, unduh-zip.ts alur unduh)
 src/lib/dokumen/                  submit, penambahan PJ Kegiatan, revisi, pembersihan, konflik transisi
 src/db/schema/                    skema Drizzle: auth, master, dokumen, arsip, audit, app
 src/config/navigation.ts          menu per peran

@@ -433,20 +433,6 @@ function createRepository(options: RepositoryOptions = {}): BerkasArsipFileAcces
 
       return { id: MANUAL_ATTACHMENT_ID }
     },
-    async getManualAttachmentsForItem(manualArsipId) {
-      if (manualArsipId !== MANUAL_ARSIP_ID) return []
-
-      return (options.manualAttachments ?? [
-        { logicalPath: 'owner-user/manual/lampiran.pdf', judulLampiran: 'Lampiran Manual' },
-      ]).map(row => ({
-        originalFilename: null,
-        contentType: null,
-        manualNama: null,
-        manualTanggal: null,
-        komponenNama: null,
-        ...row,
-      }))
-    },
   }
 }
 

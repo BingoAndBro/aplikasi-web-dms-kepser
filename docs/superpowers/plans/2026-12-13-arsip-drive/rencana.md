@@ -7,7 +7,7 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 
 | # | Bagian | Bergantung pada | Status |
 |---|---|---|---|
-| A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | belum |
+| A1 | Modul nama, susunan ZIP baru, pembagian ZIP | — | selesai, menunggu commit dan uji coba di aplikasi |
 | A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | belum |
 | A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | belum |
 | A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | belum |
@@ -24,7 +24,7 @@ A1 boleh dipasang sendiri. A2–A8 dipasang sekaligus dengan urutan di §13.
 
 | # | Kapan | Yang dibutuhkan |
 |---|---|---|
-| S1 | Sebelum A2 | Semua tautan Google Drive lama sudah dicabut, statusnya sudah **terhapus**, dan daftar "Perlu dihapus manual di Drive" kosong. Akun jangan diputus sebelum itu selesai |
+| S1 | Sebelum A2 | Semua tautan Google Drive lama sudah dicabut, statusnya sudah **terhapus**, dan daftar "Perlu dihapus manual di Drive" kosong. Akun jangan diputus sebelum itu selesai. **Terpenuhi 13 Des 2026** di basis data pengembangan (2 tautan) |
 | S2 | Sebelum A2 | Izin menjalankan tes integrasi di basis data **sementara** (0.3) |
 | S3 | Akhir A2 | Izin menjalankan migrasi `0027` di basis data pengembangan, sesudah dicadangkan. Tanpa ini kode A2 ke atas tidak bisa dicoba di `pnpm dev` |
 | S4 | Sebelum A3 | Akun Google di basis data pengembangan **diputus** (0.2) |

@@ -3,14 +3,15 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  buildBerkasParentFolderName,
   buildManualDocumentFolderName,
   buildWorkflowDocumentFolderName,
   buildZipPlan,
+  DocumentZipTooLargeError,
   DocumentZipTooManyEntriesError,
+  hitungUkuranDokumen,
   streamDocumentZip,
-  type DocumentZipEntry,
 } from '#/lib/export/document-zip'
+import type { DokumenArsip, DokumenZip, LampiranZip } from '#/lib/susunan/susunan-zip'
 
 const BASE_OPTIONS = {
   requesterLabel: 'Budi Santoso',
@@ -19,164 +20,140 @@ const BASE_OPTIONS = {
   generatedAt: new Date('2026-05-29T03:04:05.000Z'),
 }
 
-describe('buildZipPlan (pure, no filesystem)', () => {
-  it('produces folder + final file names unchanged for entries without collisions', () => {
-    const entries: DocumentZipEntry[] = [
-      {
-        folderPath: 'folder-a',
-        files: [{ namaAman: 'File Satu.pdf', logicalPath: 'user/doc-a/1.pdf' }],
-      },
-      {
-        folderPath: 'folder-b',
-        files: [
-          { namaAman: 'File Dua.pdf', logicalPath: 'user/doc-b/1.pdf' },
-          { namaAman: 'File Tiga.pdf', logicalPath: 'user/doc-b/2.pdf' },
-        ],
-      },
-    ]
+function lampiran(nama: string, logicalPath: string, ekstensi = 'pdf'): LampiranZip {
+  return { nama, ekstensi, logicalPath }
+}
 
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
+function dokumenZip(files: LampiranZip[], dokumen: Partial<DokumenArsip> = {}, skipReason?: string): DokumenZip {
+  return {
+    dokumen: {
+      sumber: 'DOKUMEN',
+      id: 'doc-a',
+      asal: 'PENGAJUAN',
+      fungsiId: 'f1',
+      fungsiNama: 'Sosial',
+      kegiatanId: 'k1',
+      kegiatanNama: 'Susenas',
+      tanggal: '2026-05-29',
+      nama: 'Dokumen A',
+      ...dokumen,
+    },
+    files,
+    skipReason,
+  }
+}
 
-    expect(plan.includedFolders).toEqual([
-      { folderPath: 'folder-a', files: [{ finalName: 'File Satu.pdf', logicalPath: 'user/doc-a/1.pdf' }] },
-      {
-        folderPath: 'folder-b',
-        files: [
-          { finalName: 'File Dua.pdf', logicalPath: 'user/doc-b/1.pdf' },
-          { finalName: 'File Tiga.pdf', logicalPath: 'user/doc-b/2.pdf' },
-        ],
-      },
+const FOLDER_A = 'Sosial/Susenas/2026 Triwulan 2/2026-05-29 Dokumen A'
+
+describe('buildZipPlan (murni, tanpa file system)', () => {
+  it('menyusun Fungsi/Kegiatan/Periode/Dokumen dan menomori nama lampiran yang sama', () => {
+    const plan = buildZipPlan([
+      dokumenZip([lampiran('Kuitansi', 'u/1.pdf'), lampiran('kuitansi', 'u/2.pdf')]),
+    ], BASE_OPTIONS)
+
+    expect(plan.includedFolders[0].folderPath).toBe(FOLDER_A)
+    expect(plan.includedFolders[0].files.map(file => [file.namaFile, file.logicalPath])).toEqual([
+      ['Kuitansi.pdf', 'u/1.pdf'],
+      ['kuitansi (2).pdf', 'u/2.pdf'],
     ])
     expect(plan.skipped).toEqual([])
+    // Nomor (2) bukan pemotongan, jadi tidak perlu catatan nama lengkap.
+    expect(plan.daftarIsiText).not.toContain('nama lengkap')
   })
 
-  it('renders DAFTAR_ISI.txt text with timestamp, requester, source, included docs, and empty skip section', () => {
-    const entries: DocumentZipEntry[] = [
-      { folderPath: 'folder-a', files: [{ namaAman: 'a.pdf', logicalPath: 'u/a.pdf' }] },
-    ]
+  it('tanpa folder periode untuk ZIP berkas arsip', () => {
+    const plan = buildZipPlan([dokumenZip([lampiran('a', 'u/a.pdf')])], { ...BASE_OPTIONS, denganPeriode: false })
 
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
-
-    expect(plan.daftarIsiText).toContain('2026-05-29T03:04:05.000Z')
-    expect(plan.daftarIsiText).toContain('Budi Santoso')
-    expect(plan.daftarIsiText).toContain('PEGAWAI')
-    expect(plan.daftarIsiText).toContain('Laporan Saya (filter aktif klien)')
-    expect(plan.daftarIsiText).toContain('folder-a (1 file)')
-    expect(plan.daftarIsiText).toMatch(/Dokumen dilewati \(0\):\n\(tidak ada\)/)
+    expect(plan.includedFolders[0].folderPath).toBe('Sosial/Susenas/2026-05-29 Dokumen A')
   })
 
-  it('builds RP-05 style flat folder structure and RP-02 style nested folder structure from the same contract', () => {
-    const entries: DocumentZipEntry[] = [
-      { folderPath: 'dokumen-folder', files: [{ namaAman: 'x.pdf', logicalPath: 'u/x.pdf' }] },
-      { folderPath: 'berkas-folder/dokumen-folder-2', files: [{ namaAman: 'y.pdf', logicalPath: 'u/y.pdf' }] },
-    ]
+  it('daftar isi memuat peminta, sumber, fungsi, kegiatan, asal, folder, dan file', () => {
+    const { daftarIsiText } = buildZipPlan([
+      dokumenZip([lampiran('a', 'u/a.pdf')], { asal: 'KETUA_TIM' }),
+    ], BASE_OPTIONS)
 
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
-
-    expect(plan.includedFolders[0].folderPath).toBe('dokumen-folder')
-    expect(plan.includedFolders[1].folderPath).toBe('berkas-folder/dokumen-folder-2')
+    expect(daftarIsiText).toContain('2026-05-29T03:04:05.000Z')
+    expect(daftarIsiText).toContain('Diminta oleh: Budi Santoso (PEGAWAI)')
+    expect(daftarIsiText).toContain('Sumber: Laporan Saya (filter aktif klien)')
+    expect(daftarIsiText).toContain('1. 2026-05-29 Dokumen A')
+    expect(daftarIsiText).toContain('Fungsi: Sosial')
+    expect(daftarIsiText).toContain('Kegiatan: Susenas')
+    expect(daftarIsiText).toContain('Asal: PJ Kegiatan')
+    expect(daftarIsiText).toContain(`Folder: ${FOLDER_A} (1 file)`)
+    expect(daftarIsiText).toContain('- a.pdf\n')
+    expect(daftarIsiText).toMatch(/Dokumen dilewati \(0\):\n\(tidak ada\)/)
   })
 
-  it('builds WORKFLOW folder name with YYYY-MM-DD date prefix and 8-char id suffix', () => {
-    const name = buildWorkflowDocumentFolderName({
-      id: 'abcdefgh-1111-2222-3333-444444444444',
-      judul: 'Judul Dokumen',
-      tanggal: '2026-05-29T10:00:00.000Z',
-    })
+  it('nama yang terpotong di ZIP tetap tertulis lengkap di daftar isi', () => {
+    const namaDokumen = `Laporan ${'panjang '.repeat(12)}akhir dokumen`
+    const namaFile = `Lampiran ${'rinci '.repeat(14)}akhir file`
+    const { daftarIsiText, includedFolders } = buildZipPlan([
+      dokumenZip([lampiran(namaFile, 'u/a.pdf')], { nama: namaDokumen }),
+    ], BASE_OPTIONS)
 
-    expect(name).toBe('2026-05-29_Judul_Dokumen_abcdefgh')
+    expect(includedFolders[0].folderPath).not.toContain('akhir dokumen')
+    expect(includedFolders[0].files[0].namaFile).not.toContain('akhir file')
+    expect(daftarIsiText).toContain(`1. 2026-05-29 ${namaDokumen}`)
+    expect(daftarIsiText).toContain(`(nama lengkap: ${namaFile})`)
   })
 
-  it('builds MANUAL folder name with [Manual] prefix and 8-char id suffix', () => {
-    const name = buildManualDocumentFolderName({
-      id: 'zzzzzzzz-1111-2222-3333-444444444444',
-      judul: 'Judul Manual',
-    })
+  it('dokumen tanpa file dicatat beserta alasannya', () => {
+    const { includedFolders, skipped, daftarIsiText } = buildZipPlan([
+      dokumenZip([lampiran('a', 'u/a.pdf')]),
+      dokumenZip([], { id: 'b', nama: 'Kosong' }),
+      dokumenZip([], { id: 'c', nama: 'Lama' }, 'lampiran sudah dibersihkan'),
+    ], BASE_OPTIONS)
 
-    expect(name).toBe('[Manual] Judul_Manual_zzzzzzzz')
-  })
-
-  it('builds the RP-02 parent folder name as "<nomor spm> - <klasifikasi> - TA <tahun>"', () => {
-    const name = buildBerkasParentFolderName({ nomorSpm: 'SPM-001', klasifikasiNama: 'Klasifikasi A', tahunAnggaran: 2026 })
-
-    expect(name).toBe('SPM-001 - Klasifikasi_A - TA 2026')
-  })
-
-  it('falls back to "[Tanpa Nomor SPM]" when nomorSpm is null or empty', () => {
-    expect(buildBerkasParentFolderName({ nomorSpm: null, klasifikasiNama: 'Klasifikasi A', tahunAnggaran: 2026 }))
-      .toBe('[Tanpa Nomor SPM] - Klasifikasi_A - TA 2026')
-    expect(buildBerkasParentFolderName({ nomorSpm: '  ', klasifikasiNama: 'Klasifikasi A', tahunAnggaran: 2026 }))
-      .toBe('[Tanpa Nomor SPM] - Klasifikasi_A - TA 2026')
-  })
-
-  it('adds " (2)", " (3)" suffixes for duplicate namaAman within the same folder, in array order', () => {
-    const entries: DocumentZipEntry[] = [
-      {
-        folderPath: 'folder-a',
-        files: [
-          { namaAman: 'sama.pdf', logicalPath: 'u/1.pdf' },
-          { namaAman: 'sama.pdf', logicalPath: 'u/2.pdf' },
-          { namaAman: 'sama.pdf', logicalPath: 'u/3.pdf' },
-        ],
-      },
-    ]
-
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
-
-    expect(plan.includedFolders[0].files.map(f => f.finalName)).toEqual([
-      'sama.pdf',
-      'sama (2).pdf',
-      'sama (3).pdf',
+    expect(includedFolders).toHaveLength(1)
+    expect(skipped).toEqual([
+      { label: '2026-05-29 Kosong', reason: 'tanpa lampiran' },
+      { label: '2026-05-29 Lama', reason: 'lampiran sudah dibersihkan' },
     ])
+    expect(daftarIsiText).toContain('- 2026-05-29 Lama - lampiran sudah dibersihkan')
   })
 
-  it('skips entries with no files, recording them as "tanpa lampiran"', () => {
-    const entries: DocumentZipEntry[] = [
-      { folderPath: 'folder-kosong', files: [] },
-      { folderPath: 'folder-isi', files: [{ namaAman: 'a.pdf', logicalPath: 'u/a.pdf' }] },
-    ]
+  it('baris baru di nama buatan pengguna tidak bisa menambah baris di daftar isi', () => {
+    const { daftarIsiText } = buildZipPlan([
+      dokumenZip([lampiran('x', 'u/a.pdf')], { nama: 'Asli\n99. Baris palsu' }),
+    ], { ...BASE_OPTIONS, sourceDescription: 'Tautan\r\nBaris palsu' })
 
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
-
-    expect(plan.includedFolders).toHaveLength(1)
-    expect(plan.includedFolders[0].folderPath).toBe('folder-isi')
-    expect(plan.skipped).toEqual([{ label: 'folder-kosong', reason: 'tanpa lampiran' }])
-    expect(plan.daftarIsiText).toContain('folder-kosong - tanpa lampiran')
+    expect(daftarIsiText).not.toMatch(/^99\./m)
+    expect(daftarIsiText).not.toMatch(/^Baris palsu/m)
   })
 
-  it('sanitizes unsafe judul characters and falls back to a generic name when sanitization empties the segment', () => {
-    const name = buildWorkflowDocumentFolderName({
-      id: 'aaaaaaaa-1111-2222-3333-444444444444',
-      judul: '/\\😀',
-      tanggal: '2026-01-01',
-    })
+  it('daftar isi tidak memuat path penyimpanan', () => {
+    const { daftarIsiText } = buildZipPlan([
+      dokumenZip([lampiran('a', 'secret-owner-id/secret-doc/file.pdf')]),
+    ], BASE_OPTIONS)
 
-    expect(name).toBe('2026-01-01_Dokumen_aaaaaaaa')
+    expect(daftarIsiText).not.toContain('secret-owner-id')
+    expect(daftarIsiText).not.toContain('secret-doc')
+    expect(daftarIsiText).not.toContain(path.resolve('storage'))
   })
 
-  it('throws DocumentZipTooManyEntriesError before doing anything else when entries.length > 500', () => {
-    const entries: DocumentZipEntry[] = Array.from({ length: 501 }, (_, i) => ({
-      folderPath: `folder-${i}`,
-      files: [{ namaAman: `f${i}.pdf`, logicalPath: `u/${i}.pdf` }],
-    }))
-
-    expect(() => buildZipPlan(entries, BASE_OPTIONS)).toThrow(DocumentZipTooManyEntriesError)
-  })
-
-  it('never includes logical path, physical path, storage root, or token substrings in DAFTAR_ISI.txt', () => {
-    const entries: DocumentZipEntry[] = [
-      { folderPath: 'folder-a', files: [{ namaAman: 'a.pdf', logicalPath: 'secret-owner-id/secret-doc/file.pdf' }] },
-    ]
-
-    const plan = buildZipPlan(entries, BASE_OPTIONS)
-
-    expect(plan.daftarIsiText).not.toContain('secret-owner-id')
-    expect(plan.daftarIsiText).not.toContain('secret-doc')
-    expect(plan.daftarIsiText).not.toContain(path.resolve('storage'))
+  it('menolak lebih dari 500 dokumen', () => {
+    expect(() => buildZipPlan(banyakDokumen(501), BASE_OPTIONS)).toThrow(DocumentZipTooManyEntriesError)
+    expect(() => buildZipPlan(banyakDokumen(500), BASE_OPTIONS)).not.toThrow()
   })
 })
 
-describe('streamDocumentZip (thin I/O layer, temp directory)', () => {
+describe('nama folder lama (masih dipakai salinan tautan Google Drive)', () => {
+  it('dokumen alur: tanggal, judul, dan 8 karakter ID', () => {
+    expect(buildWorkflowDocumentFolderName({
+      id: 'abcdefgh-1111-2222-3333-444444444444', judul: 'Judul Dokumen', tanggal: '2026-05-29T10:00:00.000Z',
+    })).toBe('2026-05-29_Judul_Dokumen_abcdefgh')
+    expect(buildWorkflowDocumentFolderName({
+      id: 'aaaaaaaa-1111-2222-3333-444444444444', judul: '/\\😀', tanggal: '2026-01-01',
+    })).toBe('2026-01-01_Dokumen_aaaaaaaa')
+  })
+
+  it('dokumen tambahan: awalan [Manual]', () => {
+    expect(buildManualDocumentFolderName({ id: 'zzzzzzzz-1111-2222-3333-444444444444', judul: 'Judul Manual' }))
+      .toBe('[Manual] Judul_Manual_zzzzzzzz')
+  })
+})
+
+describe('streamDocumentZip (lapisan I/O, folder sementara)', () => {
   const TEST_ROOT = path.resolve('.tmp', 'document-zip-test')
 
   beforeEach(async () => {
@@ -188,95 +165,72 @@ describe('streamDocumentZip (thin I/O layer, temp directory)', () => {
     await rm(TEST_ROOT, { force: true, recursive: true })
   })
 
-  it('returns a 200 application/zip Response with sanitized Content-Disposition and no-store cache control', async () => {
+  it('menjawab 200 application/zip dengan Content-Disposition dan no-store', async () => {
     await writeFileAt('owner/doc/file.pdf', 'small file content')
 
     const response = await streamDocumentZip(
-      [{ folderPath: 'folder-a', files: [{ namaAman: 'file.pdf', logicalPath: 'owner/doc/file.pdf' }] }],
-      { ...BASE_OPTIONS, filename: 'Laporan_Saya_budi_2026-05-29.zip' },
+      [dokumenZip([lampiran('file', 'owner/doc/file.pdf')])],
+      { ...BASE_OPTIONS, filename: 'Laporan Saya 2026 TW 2.zip' },
       { root: TEST_ROOT },
     )
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Content-Type')).toBe('application/zip')
-    expect(response.headers.get('Content-Disposition')).toBe(
-      'attachment; filename="Laporan_Saya_budi_2026-05-29.zip"',
-    )
+    expect(response.headers.get('Content-Disposition')).toBe('attachment; filename="Laporan Saya 2026 TW 2.zip"')
     expect(response.headers.get('Cache-Control')).toBe('no-store')
 
     await response.arrayBuffer()
   })
 
-  it('skips a missing file (ENOENT) without throwing, and the ZIP still completes', async () => {
-    const response = await streamDocumentZip(
-      [{ folderPath: 'folder-a', files: [{ namaAman: 'missing.pdf', logicalPath: 'owner/doc/missing.pdf' }] }],
-      { ...BASE_OPTIONS, filename: 'export.zip' },
-      { root: TEST_ROOT },
+  it('nama berkas non-ASCII dikirim lewat filename*, dan tanda kutip/baris baru tidak bisa menyisip ke header', async () => {
+    const kirim = async (filename: string) => {
+      const response = await streamDocumentZip([], { ...BASE_OPTIONS, filename }, { root: TEST_ROOT })
+      await response.arrayBuffer()
+      return response.headers.get('Content-Disposition')
+    }
+
+    expect(await kirim("Tautan Café (1)'.zip"))
+      .toBe(`attachment; filename="Tautan Caf_ (1)'.zip"; filename*=UTF-8''Tautan%20Caf%C3%A9%20%281%29%27.zip`)
+    expect(await kirim('a"\r\nX-Evil: 1.zip')).toBe('attachment; filename="a___X-Evil: 1.zip"')
+  })
+
+  it('file yang hilang dilewati dan ZIP tetap selesai', async () => {
+    const { response, daftarIsi } = await streamDenganArsipPalsu([dokumenZip([lampiran('hilang', 'owner/doc/missing.pdf')])])
+
+    expect(response.status).toBe(200)
+    expect(daftarIsi()).toContain('2026-05-29 Dokumen A / hilang - file tidak ditemukan')
+    expect(daftarIsi()).toContain('2026-05-29 Dokumen A - semua lampiran tidak dapat diakses')
+  })
+
+  it('file lebih dari 250 MB dilewati tanpa dibaca', async () => {
+    const createReadStream = vi.fn()
+    const { response, daftarIsi } = await streamDenganArsipPalsu(
+      [dokumenZip([lampiran('besar', 'owner/doc/big.pdf')])],
+      { stat: async () => ({ isFile: () => true, size: 251 * 1024 * 1024 }), createReadStream },
     )
 
     expect(response.status).toBe(200)
-    await expect(response.arrayBuffer()).resolves.toBeDefined()
+    expect(createReadStream).not.toHaveBeenCalled()
+    expect(daftarIsi()).toContain('melebihi 250 MB')
   })
 
-  it('skips a file larger than 250 MB via injected stat, recorded with the oversize reason', async () => {
-    await writeFileAt('owner/doc/big.pdf', 'tiny actual content')
-
-    const statSpy = vi.fn(async () => ({ isFile: () => true, size: 251 * 1024 * 1024 }))
-    const createReadStreamSpy = vi.fn()
-
-    const response = await streamDocumentZip(
-      [{ folderPath: 'folder-a', files: [{ namaAman: 'big.pdf', logicalPath: 'owner/doc/big.pdf' }] }],
-      { ...BASE_OPTIONS, filename: 'export.zip' },
-      { root: TEST_ROOT, stat: statSpy, createReadStream: createReadStreamSpy },
-    )
-
-    expect(response.status).toBe(200)
-    expect(createReadStreamSpy).not.toHaveBeenCalled()
-    await response.arrayBuffer()
-  })
-
-  it('writes DAFTAR_ISI.txt as the first archive.append call, before any file entries', async () => {
+  it('menulis DAFTAR_ISI.txt lebih dulu, lalu file per dokumen', async () => {
     await writeFileAt('owner/doc/a.pdf', 'content a')
     await writeFileAt('owner/doc/b.pdf', 'content b')
 
-    const appendCalls: string[] = []
-    const fakeArchive = {
-      append: vi.fn((_source: unknown, data: { name: string }) => {
-        appendCalls.push(data.name)
-      }),
-      finalize: vi.fn(() => Promise.resolve()),
-      pipe: vi.fn(),
-      on: vi.fn(),
-    }
+    const { nama } = await streamDenganArsipPalsu([
+      dokumenZip([lampiran('a', 'owner/doc/a.pdf'), lampiran('b', 'owner/doc/b.pdf')]),
+    ])
 
-    await streamDocumentZip(
-      [
-        {
-          folderPath: 'folder-a',
-          files: [
-            { namaAman: 'a.pdf', logicalPath: 'owner/doc/a.pdf' },
-            { namaAman: 'b.pdf', logicalPath: 'owner/doc/b.pdf' },
-          ],
-        },
-      ],
-      { ...BASE_OPTIONS, filename: 'export.zip' },
-      { root: TEST_ROOT, createArchive: () => fakeArchive },
-    )
-
-    expect(appendCalls[0]).toBe('DAFTAR_ISI.txt')
-    expect(appendCalls.slice(1)).toEqual(['folder-a/a.pdf', 'folder-a/b.pdf'])
+    expect(nama()).toEqual(['DAFTAR_ISI.txt', `${FOLDER_A}/a.pdf`, `${FOLDER_A}/b.pdf`])
   })
 
-  it('rejects entries.length > 500 before touching the filesystem at all', async () => {
+  it('menolak lebih dari 500 dokumen sebelum menyentuh file system', async () => {
     const statSpy = vi.fn()
     const createReadStreamSpy = vi.fn()
-    const entries: DocumentZipEntry[] = Array.from({ length: 501 }, (_, i) => ({
-      folderPath: `folder-${i}`,
-      files: [{ namaAman: `f${i}.pdf`, logicalPath: `owner/${i}.pdf` }],
-    }))
 
     await expect(streamDocumentZip(
-      entries,
+      banyakDokumen(501),
       { ...BASE_OPTIONS, filename: 'export.zip' },
       { root: TEST_ROOT, stat: statSpy, createReadStream: createReadStreamSpy },
     )).rejects.toThrow(DocumentZipTooManyEntriesError)
@@ -285,7 +239,16 @@ describe('streamDocumentZip (thin I/O layer, temp directory)', () => {
     expect(createReadStreamSpy).not.toHaveBeenCalled()
   })
 
-  it('rejects when the archive emits a fatal error before any bytes are produced, instead of silently returning an empty ZIP', async () => {
+  it('menolak isi lebih dari 2 GB, kecuali hanya satu dokumen', async () => {
+    const besar = { stat: async () => ({ isFile: () => true, size: 200 * 1024 * 1024 }), createReadStream: vi.fn() }
+    const sebelas = (awal: string) => Array.from({ length: 11 }, (_, i) => lampiran(`f${i}`, `${awal}/${i}.pdf`))
+
+    await expect(streamDenganArsipPalsu([dokumenZip(sebelas('a')), dokumenZip([lampiran('x', 'b/1.pdf')], { id: 'b' })], besar))
+      .rejects.toThrow(DocumentZipTooLargeError)
+    await expect(streamDenganArsipPalsu([dokumenZip(sebelas('a'))], besar)).resolves.toBeDefined()
+  })
+
+  it('galat fatal archiver sebelum ada isi menjadi penolakan, bukan ZIP kosong', async () => {
     const fakeArchive = {
       append: vi.fn(),
       finalize: vi.fn(function (this: { errorListener?: (err: Error) => void }) {
@@ -298,25 +261,49 @@ describe('streamDocumentZip (thin I/O layer, temp directory)', () => {
     }
 
     await expect(streamDocumentZip(
-      [{ folderPath: 'folder-a', files: [{ namaAman: 'a.pdf', logicalPath: 'owner/a.pdf' }] }],
+      [dokumenZip([lampiran('a', 'owner/a.pdf')])],
       { ...BASE_OPTIONS, filename: 'export.zip' },
       { root: TEST_ROOT, createArchive: () => fakeArchive },
     )).rejects.toThrow('boom')
   })
 
-  it('rejects a manipulated logicalPath (path traversal attempt) as a skip, not a thrown error or an out-of-root read', async () => {
-    const createReadStreamSpy = vi.fn()
-
-    const response = await streamDocumentZip(
-      [{ folderPath: 'folder-a', files: [{ namaAman: 'evil.pdf', logicalPath: '../../etc/passwd' }] }],
-      { ...BASE_OPTIONS, filename: 'export.zip' },
-      { root: TEST_ROOT, createReadStream: createReadStreamSpy },
+  it('logicalPath yang keluar dari folder penyimpanan dilewati, tidak pernah dibaca', async () => {
+    const statSpy = vi.fn()
+    const createReadStream = vi.fn()
+    const { response, nama } = await streamDenganArsipPalsu(
+      [dokumenZip([lampiran('evil', '../../etc/passwd')])],
+      { stat: statSpy, createReadStream },
     )
 
     expect(response.status).toBe(200)
-    expect(createReadStreamSpy).not.toHaveBeenCalled()
-    await response.arrayBuffer()
+    expect(statSpy).not.toHaveBeenCalled()
+    expect(createReadStream).not.toHaveBeenCalled()
+    expect(nama()).toEqual(['DAFTAR_ISI.txt'])
   })
+
+  it('hitungUkuranDokumen menjumlah per dokumen; file hilang dan path berbahaya dihitung 0', async () => {
+    await writeFileAt('owner/doc/a.pdf', '12345')
+    await writeFileAt('owner/doc/b.pdf', '123')
+
+    await expect(hitungUkuranDokumen([
+      dokumenZip([lampiran('a', 'owner/doc/a.pdf'), lampiran('b', 'owner/doc/b.pdf')]),
+      dokumenZip([]),
+      dokumenZip([lampiran('hilang', 'owner/doc/x.pdf'), lampiran('evil', '../../a'), lampiran('b', 'owner/doc/b.pdf')]),
+    ], { root: TEST_ROOT })).resolves.toEqual([8, 0, 3])
+  })
+
+  async function streamDenganArsipPalsu(daftar: DokumenZip[], deps: Parameters<typeof streamDocumentZip>[2] = {}) {
+    const append = vi.fn((_source: unknown, _data: { name: string }) => undefined)
+    const arsip = { append, finalize: vi.fn(() => Promise.resolve()), pipe: vi.fn(), on: vi.fn() }
+    const response = await streamDocumentZip(
+      daftar, { ...BASE_OPTIONS, filename: 'export.zip' }, { root: TEST_ROOT, ...deps, createArchive: () => arsip },
+    )
+    return {
+      response,
+      nama: () => append.mock.calls.map(([, data]) => data.name),
+      daftarIsi: () => String(append.mock.calls[0][0]),
+    }
+  }
 
   async function writeFileAt(logicalPath: string, content: string): Promise<void> {
     const fullPath = path.join(TEST_ROOT, logicalPath)
@@ -324,3 +311,7 @@ describe('streamDocumentZip (thin I/O layer, temp directory)', () => {
     await writeFile(fullPath, content)
   }
 })
+
+function banyakDokumen(jumlah: number): DokumenZip[] {
+  return Array.from({ length: jumlah }, (_, i) => dokumenZip([lampiran(`f${i}`, `u/${i}.pdf`)], { id: `d${i}` }))
+}

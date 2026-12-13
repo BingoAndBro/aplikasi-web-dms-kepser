@@ -4,11 +4,23 @@ import { stat } from 'node:fs/promises'
 import { PassThrough, Readable } from 'node:stream'
 import { ZipArchive } from 'archiver'
 
+import { MAKS_BYTE_PER_ZIP, MAKS_DOKUMEN_PER_ZIP } from '#/lib/export/bagian-zip'
 import {
   getLocalStorageRoot,
   resolvePhysicalStoragePath,
   sanitizeStoragePathSegment,
 } from '#/lib/storage/local-storage-paths'
+import {
+  NAMA_DAFTAR_ISI,
+  susunZip,
+  type AsalDokumenArsip,
+  type DokumenZip,
+  type DokumenZipTersusun,
+} from '#/lib/susunan/susunan-zip'
+
+// `DocumentZipEntry`, `buildWorkflowDocumentFolderName`, `buildManualDocumentFolderName`,
+// dan `nextAvailableFileName` adalah bentuk nama lama. ZIP sudah tidak memakainya;
+// tersisa untuk salinan tautan Google Drive (google-drive/rencana-file.ts).
 
 export type DocumentZipFileInput = {
   namaAman: string
@@ -33,20 +45,12 @@ export type DocumentZipPlanOptions = {
   requesterRole: string
   sourceDescription: string
   generatedAt?: Date
+  /** Folder `<tahun> Triwulan <n>`. ZIP berkas arsip tidak memakainya. */
+  denganPeriode?: boolean
 }
 
 export type DocumentZipStreamOptions = DocumentZipPlanOptions & {
   filename: string
-}
-
-export type DocumentZipPlanFile = {
-  finalName: string
-  logicalPath: string
-}
-
-export type DocumentZipPlanFolder = {
-  folderPath: string
-  files: DocumentZipPlanFile[]
 }
 
 export type DocumentZipPlanSkipped = {
@@ -55,7 +59,7 @@ export type DocumentZipPlanSkipped = {
 }
 
 export type DocumentZipPlan = {
-  includedFolders: DocumentZipPlanFolder[]
+  includedFolders: DokumenZipTersusun[]
   skipped: DocumentZipPlanSkipped[]
   daftarIsiText: string
 }
@@ -76,18 +80,24 @@ export type DocumentZipDeps = {
   createArchive?: () => DocumentZipArchiveHandle
 }
 
-const DOCUMENT_ZIP_MAX_ENTRIES = 500
 const DOCUMENT_ZIP_MAX_FILE_SIZE_BYTES = 250 * 1024 * 1024
 
 export class DocumentZipTooManyEntriesError extends Error {
   readonly count: number
   readonly limit: number
 
-  constructor(count: number, limit: number = DOCUMENT_ZIP_MAX_ENTRIES) {
+  constructor(count: number, limit: number = MAKS_DOKUMEN_PER_ZIP) {
     super(`Jumlah dokumen (${count}) melebihi batas maksimal ${limit} per ekspor.`)
     this.name = 'DocumentZipTooManyEntriesError'
     this.count = count
     this.limit = limit
+  }
+}
+
+export class DocumentZipTooLargeError extends Error {
+  constructor() {
+    super('Isi ZIP melebihi 2 GB. Unduh per bagian lewat dialog Ekspor ZIP.')
+    this.name = 'DocumentZipTooLargeError'
   }
 }
 
@@ -118,65 +128,65 @@ export function buildManualDocumentFolderName({
   return `[Manual] ${judulPart}_${id.slice(0, 8)}`
 }
 
-export function buildBerkasParentFolderName({
-  nomorSpm,
-  klasifikasiNama,
-  tahunAnggaran,
-}: {
-  nomorSpm: string | null | undefined
-  klasifikasiNama: string
-  tahunAnggaran: number
-}): string {
-  const nomorPart = nomorSpm && nomorSpm.trim() ? safeFolderSegment(nomorSpm, '') : ''
-  const klasifikasiPart = safeFolderSegment(klasifikasiNama, 'Tanpa Klasifikasi')
-
-  return `${nomorPart || '[Tanpa Nomor SPM]'} - ${klasifikasiPart} - TA ${tahunAnggaran}`
-}
-
-/**
- * Pure planning pass: no filesystem access. Resolves final (de-duplicated) file
- * names per folder and separates entries without attachments into the skip list.
- */
+/** Rencana isi ZIP tanpa menyentuh file system: nama final dan dokumen yang dilewati. */
 export function buildZipPlan(
-  entries: DocumentZipEntry[],
+  daftar: readonly DokumenZip[],
   options: DocumentZipPlanOptions,
 ): DocumentZipPlan {
-  if (entries.length > DOCUMENT_ZIP_MAX_ENTRIES) {
-    throw new DocumentZipTooManyEntriesError(entries.length)
+  if (daftar.length > MAKS_DOKUMEN_PER_ZIP) {
+    throw new DocumentZipTooManyEntriesError(daftar.length)
   }
 
-  const includedFolders: DocumentZipPlanFolder[] = []
-  const skipped: DocumentZipPlanSkipped[] = []
+  const tersusun = susunZip(daftar, { denganPeriode: options.denganPeriode ?? true })
+  const includedFolders = tersusun.filter(dokumen => dokumen.files.length > 0)
+  const skipped = tersusun
+    .filter(dokumen => dokumen.files.length === 0)
+    .map(dokumen => ({ label: labelDokumen(dokumen), reason: dokumen.skipReason ?? 'tanpa lampiran' }))
 
-  for (const entry of entries) {
-    if (entry.files.length === 0) {
-      skipped.push({ label: entry.folderPath, reason: entry.skipReason ?? 'tanpa lampiran' })
-      continue
-    }
+  return { includedFolders, skipped, daftarIsiText: renderDaftarIsiText({ ...options, includedFolders, skipped }) }
+}
 
-    const seenNames = new Map<string, number>()
-    const files: DocumentZipPlanFile[] = entry.files.map(file => ({
-      finalName: nextAvailableFileName(file.namaAman, seenNames),
-      logicalPath: file.logicalPath,
-    }))
+type FileZipTerperiksa = { ok: true; physicalPath: string; ukuran: number } | { ok: false; alasan: string }
 
-    includedFolders.push({ folderPath: entry.folderPath, files })
+async function periksaFile(
+  logicalPath: string,
+  root: string,
+  statFn: (physicalPath: string) => Promise<DocumentZipStat>,
+): Promise<FileZipTerperiksa> {
+  try {
+    const physicalPath = resolvePhysicalStoragePath(root, logicalPath)
+    const fileStat = await statFn(physicalPath)
+    if (!fileStat.isFile()) return { ok: false, alasan: 'file tidak ditemukan' }
+    if (fileStat.size > DOCUMENT_ZIP_MAX_FILE_SIZE_BYTES) return { ok: false, alasan: 'melebihi 250 MB' }
+    return { ok: true, physicalPath, ukuran: fileStat.size }
+  } catch {
+    return { ok: false, alasan: 'file tidak ditemukan' }
   }
+}
 
-  const generatedAt = options.generatedAt ?? new Date()
-  const daftarIsiText = renderDaftarIsiText({
-    requesterLabel: options.requesterLabel,
-    requesterRole: options.requesterRole,
-    sourceDescription: options.sourceDescription,
-    generatedAt,
-    includedFolders: includedFolders.map(folder => ({
-      folderPath: folder.folderPath,
-      fileCount: folder.files.length,
-    })),
-    skipped,
-  })
+const PEMERIKSAAN_FILE_SERENTAK = 32
 
-  return { includedFolders, skipped, daftarIsiText }
+/**
+ * Jumlah ukuran file tiap dokumen, urutannya sama dengan `daftar`. File yang tidak
+ * akan ikut ke ZIP (hilang, terlalu besar) dihitung 0.
+ */
+export async function hitungUkuranDokumen(
+  daftar: readonly DokumenZip[],
+  deps: Pick<DocumentZipDeps, 'root' | 'stat'> = {},
+): Promise<number[]> {
+  const root = deps.root ?? getLocalStorageRoot()
+  const statFn = deps.stat ?? ((physicalPath: string) => stat(physicalPath))
+  const antrean = daftar.flatMap((dokumen, index) => dokumen.files.map(file => ({ index, logicalPath: file.logicalPath })))
+  const ukuran = daftar.map(() => 0)
+
+  for (let awal = 0; awal < antrean.length; awal += PEMERIKSAAN_FILE_SERENTAK) {
+    const kelompok = antrean.slice(awal, awal + PEMERIKSAAN_FILE_SERENTAK)
+    const hasil = await Promise.all(kelompok.map(item => periksaFile(item.logicalPath, root, statFn)))
+    hasil.forEach((file, i) => {
+      if (file.ok) ukuran[kelompok[i].index] += file.ukuran
+    })
+  }
+  return ukuran
 }
 
 /**
@@ -184,77 +194,45 @@ export function buildZipPlan(
  * missing/oversized ones), and streams a `.zip` Response via archiver + PassThrough.
  */
 export async function streamDocumentZip(
-  entries: DocumentZipEntry[],
+  daftar: readonly DokumenZip[],
   options: DocumentZipStreamOptions,
   deps: DocumentZipDeps = {},
 ): Promise<Response> {
-  const generatedAt = options.generatedAt ?? new Date()
-  const plan = buildZipPlan(entries, { ...options, generatedAt })
+  const opsi = { ...options, generatedAt: options.generatedAt ?? new Date() }
+  const plan = buildZipPlan(daftar, opsi)
 
   const root = deps.root ?? getLocalStorageRoot()
   const statFn = deps.stat ?? ((physicalPath: string) => stat(physicalPath))
   const createReadStreamFn = deps.createReadStream ?? ((physicalPath: string) => createReadStream(physicalPath))
   const createArchiveFn = deps.createArchive ?? defaultCreateArchive
 
-  const toAppend: Array<{ folderPath: string; finalName: string; physicalPath: string }> = []
-  const extraSkipped: DocumentZipPlanSkipped[] = []
-  const finalIncludedFolders: DocumentZipPlanFolder[] = []
+  const toAppend: Array<{ name: string; physicalPath: string }> = []
+  const skipped = [...plan.skipped]
+  const includedFolders: DokumenZipTersusun[] = []
+  let totalUkuran = 0
 
-  for (const folder of plan.includedFolders) {
-    const includedFiles: DocumentZipPlanFile[] = []
+  for (const dokumen of plan.includedFolders) {
+    const files: DokumenZipTersusun['files'] = []
 
-    for (const file of folder.files) {
-      const label = `${folder.folderPath}/${file.finalName}`
-
-      let physicalPath: string
-      try {
-        physicalPath = resolvePhysicalStoragePath(root, file.logicalPath)
-      } catch {
-        extraSkipped.push({ label, reason: 'file tidak ditemukan' })
+    for (const file of dokumen.files) {
+      const hasil = await periksaFile(file.logicalPath, root, statFn)
+      if (!hasil.ok) {
+        skipped.push({ label: `${labelDokumen(dokumen)} / ${satuBaris(file.nama)}`, reason: hasil.alasan })
         continue
       }
-
-      let fileStat: DocumentZipStat
-      try {
-        fileStat = await statFn(physicalPath)
-      } catch {
-        extraSkipped.push({ label, reason: 'file tidak ditemukan' })
-        continue
-      }
-
-      if (!fileStat.isFile()) {
-        extraSkipped.push({ label, reason: 'file tidak ditemukan' })
-        continue
-      }
-
-      if (fileStat.size > DOCUMENT_ZIP_MAX_FILE_SIZE_BYTES) {
-        extraSkipped.push({ label, reason: 'melebihi 250 MB' })
-        continue
-      }
-
-      includedFiles.push(file)
-      toAppend.push({ folderPath: folder.folderPath, finalName: file.finalName, physicalPath })
+      files.push(file)
+      totalUkuran += hasil.ukuran
+      toAppend.push({ name: `${dokumen.folderPath}/${file.namaFile}`, physicalPath: hasil.physicalPath })
     }
 
-    if (includedFiles.length > 0) {
-      finalIncludedFolders.push({ folderPath: folder.folderPath, files: includedFiles })
-    } else if (folder.files.length > 0) {
-      extraSkipped.push({ label: folder.folderPath, reason: 'semua lampiran tidak dapat diakses' })
-    }
+    if (files.length > 0) includedFolders.push({ ...dokumen, files })
+    else skipped.push({ label: labelDokumen(dokumen), reason: 'semua lampiran tidak dapat diakses' })
   }
 
-  const finalSkipped = [...plan.skipped, ...extraSkipped]
-  const daftarIsiText = renderDaftarIsiText({
-    requesterLabel: options.requesterLabel,
-    requesterRole: options.requesterRole,
-    sourceDescription: options.sourceDescription,
-    generatedAt,
-    includedFolders: finalIncludedFolders.map(folder => ({
-      folderPath: folder.folderPath,
-      fileCount: folder.files.length,
-    })),
-    skipped: finalSkipped,
-  })
+  // Jaring terakhir: pembagi (bagian-zip.ts) sudah menjaga batas ini sebelum tiket dibuat.
+  if (totalUkuran > MAKS_BYTE_PER_ZIP && includedFolders.length > 1) throw new DocumentZipTooLargeError()
+
+  const daftarIsiText = renderDaftarIsiText({ ...opsi, includedFolders, skipped })
 
   const archive = createArchiveFn()
   const passthrough = new PassThrough()
@@ -275,9 +253,9 @@ export async function streamDocumentZip(
     passthrough.destroy(earlyError)
   })
 
-  archive.append(Buffer.from(daftarIsiText, 'utf-8'), { name: 'DAFTAR_ISI.txt' })
+  archive.append(Buffer.from(daftarIsiText, 'utf-8'), { name: NAMA_DAFTAR_ISI })
   for (const file of toAppend) {
-    archive.append(createReadStreamFn(file.physicalPath), { name: `${file.folderPath}/${file.finalName}` })
+    archive.append(createReadStreamFn(file.physicalPath), { name: file.name })
   }
 
   // archive.finalize() may emit 'error' synchronously (real archiver input
@@ -291,7 +269,7 @@ export async function streamDocumentZip(
 
   const headers = new Headers({
     'Content-Type': 'application/zip',
-    'Content-Disposition': `attachment; filename="${sanitizeContentDispositionFilename(options.filename)}"`,
+    'Content-Disposition': buildContentDisposition(options.filename),
     'Cache-Control': 'no-store',
   })
 
@@ -328,48 +306,72 @@ function safeFolderSegment(value: string, fallback: string): string {
   }
 }
 
-function sanitizeContentDispositionFilename(filename: string): string {
-  const sanitized = filename.trim().replace(/["\r\n]/g, '_')
+/** `filename` ASCII untuk peramban lama, `filename*` (RFC 5987) untuk nama aslinya. */
+function buildContentDisposition(filename: string): string {
+  const nama = filename.trim().replace(/["\\\r\n]/g, '_') || 'export.zip'
+  const ascii = nama.replace(/[^\x20-\x7e]/g, '_')
+  if (ascii === nama) return `attachment; filename="${ascii}"`
 
-  return sanitized || 'export.zip'
+  const utf8 = encodeURIComponent(nama)
+    .replace(/['()*]/g, huruf => `%${huruf.charCodeAt(0).toString(16).toUpperCase()}`)
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`
 }
 
-type DaftarIsiInput = {
-  requesterLabel: string
-  requesterRole: string
-  sourceDescription: string
-  generatedAt: Date
-  includedFolders: Array<{ folderPath: string; fileCount: number }>
-  skipped: DocumentZipPlanSkipped[]
+const ASAL_LABEL: Record<AsalDokumenArsip, string> = {
+  PENGAJUAN: 'Pengajuan',
+  KETUA_TIM: 'PJ Kegiatan',
+  KASUBAG: 'Kepala Sub Bagian Umum',
 }
 
-function renderDaftarIsiText(input: DaftarIsiInput): string {
+/** Teks bebas pengguna tidak boleh membuat baris baru di daftar isi. */
+function satuBaris(value: string | null): string {
+  return (value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim() || '-'
+}
+
+function labelDokumen({ dokumen }: DokumenZipTersusun): string {
+  return satuBaris(`${dokumen.tanggal ?? ''} ${dokumen.nama}`)
+}
+
+// Folder dan file di ZIP bisa terpotong; nama lengkapnya hanya ada di sini.
+function renderDaftarIsiText({
+  requesterLabel,
+  requesterRole,
+  sourceDescription,
+  generatedAt = new Date(),
+  includedFolders,
+  skipped,
+}: DocumentZipPlanOptions & Omit<DocumentZipPlan, 'daftarIsiText'>): string {
   const lines: string[] = [
     'DAFTAR ISI EKSPOR ZIP',
-    `Waktu ekspor: ${input.generatedAt.toISOString()}`,
-    `Diminta oleh: ${input.requesterLabel} (${input.requesterRole})`,
-    `Sumber: ${input.sourceDescription}`,
+    `Waktu ekspor: ${generatedAt.toISOString()}`,
+    `Diminta oleh: ${satuBaris(requesterLabel)} (${requesterRole})`,
+    `Sumber: ${satuBaris(sourceDescription)}`,
     '',
-    `Dokumen disertakan (${input.includedFolders.length}):`,
+    `Dokumen disertakan (${includedFolders.length}):`,
   ]
 
-  if (input.includedFolders.length === 0) {
-    lines.push('(tidak ada)')
-  } else {
-    for (const folder of input.includedFolders) {
-      lines.push(`- ${folder.folderPath} (${folder.fileCount} file)`)
-    }
-  }
+  if (includedFolders.length === 0) lines.push('(tidak ada)')
+  includedFolders.forEach((item, index) => {
+    const { dokumen, files } = item
+    lines.push(
+      `${index + 1}. ${labelDokumen(item)}`,
+      `   Fungsi: ${satuBaris(dokumen.fungsiNama)}`,
+      `   Kegiatan: ${satuBaris(dokumen.kegiatanNama)}`,
+      `   Asal: ${ASAL_LABEL[dokumen.asal]}`,
+      `   Folder: ${item.folderPath} (${files.length} file)`,
+      ...files.map(file => `   - ${file.namaFile}${namaTerpotong(file) ? ` (nama lengkap: ${satuBaris(file.nama)})` : ''}`),
+    )
+  })
 
-  lines.push('', `Dokumen dilewati (${input.skipped.length}):`)
-
-  if (input.skipped.length === 0) {
-    lines.push('(tidak ada)')
-  } else {
-    for (const skip of input.skipped) {
-      lines.push(`- ${skip.label} - ${skip.reason}`)
-    }
-  }
+  lines.push('', `Dokumen dilewati (${skipped.length}):`)
+  if (skipped.length === 0) lines.push('(tidak ada)')
+  for (const skip of skipped) lines.push(`- ${skip.label} - ${skip.reason}`)
 
   return `${lines.join('\n')}\n`
+}
+
+function namaTerpotong(file: DokumenZipTersusun['files'][number]): boolean {
+  const lengkap = satuBaris(file.nama)
+  const tanpaNomor = file.namaFile.replace(/ \(\d+\)(?=\.[a-z0-9]+$|$)/, '')
+  return ![file.namaFile, tanpaNomor].some(nama => nama === lengkap || nama === `${lengkap}.${file.ekstensi}`)
 }

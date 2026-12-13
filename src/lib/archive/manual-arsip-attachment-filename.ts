@@ -88,8 +88,8 @@ function formatManualArsipDateSegment(value: string | Date | null): string {
   return match?.[1] ?? ''
 }
 
-function resolveManualArsipAttachmentExtension(
-  attachment: ManualArsipAttachmentFilenameAttachment,
+export function resolveManualArsipAttachmentExtension(
+  attachment: Pick<ManualArsipAttachmentFilenameAttachment, 'original_filename' | 'content_type'>,
 ): string | null {
   const normalizedContentType = (attachment.content_type ?? '').trim().toLowerCase()
   const allowedExtensions = EXTENSIONS_BY_MANUAL_ARSIP_CONTENT_TYPE[normalizedContentType] ?? []

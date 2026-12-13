@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DocumentZipTooManyEntriesError, type DocumentZipEntry } from '#/lib/export/document-zip'
+import { DocumentZipTooManyEntriesError } from '#/lib/export/document-zip'
+import type { LaporanZipEntry } from '#/lib/export/laporan-zip-entries'
 import { extractContentDispositionFilename } from '#/lib/file-helpers'
-import { EXPORT_ZIP_MAX_DOCUMENTS } from '#/components/laporan/ExportZipDialog'
-import { buildLaporanExportZipFilename, resolveKegiatanFilenamePart } from '#/lib/export/laporan-zip-entries'
 
 const USER_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_USER_ID = '22222222-2222-4222-8222-222222222222'
@@ -116,7 +115,7 @@ describe('POST /api/laporan/saya.export-zip', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
     mocks.getLocalServerSession.mockResolvedValue(session())
-    mocks.buildLaporanZipEntries.mockResolvedValue([] as DocumentZipEntry[])
+    mocks.buildLaporanZipEntries.mockResolvedValue([] as LaporanZipEntry[])
     mocks.streamDocumentZip.mockImplementation(async () => new Response('zip', {
       status: 200,
       headers: { 'Content-Type': 'application/zip' },
@@ -240,7 +239,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     vi.spyOn(console, 'info').mockImplementation(() => undefined)
     mocks.getLocalServerSession.mockResolvedValue(session())
-    mocks.buildLaporanZipEntries.mockResolvedValue([] as DocumentZipEntry[])
+    mocks.buildLaporanZipEntries.mockResolvedValue([] as LaporanZipEntry[])
     mocks.streamDocumentZip.mockImplementation(async () => new Response('zip', {
       status: 200,
       headers: { 'Content-Type': 'application/zip' },
@@ -278,7 +277,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     expect(response.status).toBe(200)
     const [[, options]] = mocks.streamDocumentZip.mock.calls
     expect(options.sourceDescription).toContain('MASIH DIPROSES')
-    expect(options.filename).toContain('Monitoring_Dokumen_Tim')
+    expect(options.filename).toContain('Monitoring Dokumen Tim')
   })
 
   it('keeps the Laporan Kegiatan labels when scope is omitted', async () => {
@@ -292,7 +291,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
 
     const [[, options]] = mocks.streamDocumentZip.mock.calls
     expect(options.sourceDescription).toBe('Laporan Kegiatan (filter aktif klien)')
-    expect(options.filename).toContain('Laporan_Kegiatan')
+    expect(options.filename).toContain('Laporan Kegiatan')
   })
 
   it('rejects an unknown scope value', async () => {
@@ -360,32 +359,80 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
   })
 })
 
-describe('buildLaporanExportZipFilename / resolveKegiatanFilenamePart', () => {
-  it('sanitizes the identity segment and appends today\'s date', () => {
-    const filename = buildLaporanExportZipFilename('Laporan_Saya', 'budi santoso')
-
-    expect(filename).toMatch(/^Laporan_Saya_budi_santoso_\d{4}-\d{2}-\d{2}\.zip$/)
+describe('?mode=rencana (saya dan kegiatan)', () => {
+  const ids = Array.from({ length: 501 }, (_, i) => `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`)
+  const entri = (id: string): LaporanZipEntry => ({
+    dokumen: {
+      sumber: 'DOKUMEN', id, asal: 'PENGAJUAN', fungsiId: 'f1', fungsiNama: 'Sosial',
+      kegiatanId: KEGIATAN_ID, kegiatanNama: 'Susenas', tanggal: '2026-05-29', nama: 'Dokumen',
+    },
+    folderPath: 'x',
+    files: [],
   })
 
-  it('falls back to a generic identity segment when sanitization would empty it', () => {
-    const filename = buildLaporanExportZipFilename('Laporan_Saya', '😀😀😀')
-
-    expect(filename).toMatch(/^Laporan_Saya_Ekspor_\d{4}-\d{2}-\d{2}\.zip$/)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    mocks.getLocalServerSession.mockResolvedValue(session())
+    mocks.buildLaporanZipEntries.mockImplementation(async (rows: Array<{ id: string }>) => rows.map(row => entri(row.id)))
   })
 
-  it('resolves a single shared kegiatan_nama across rows', () => {
-    expect(resolveKegiatanFilenamePart([
-      { kegiatan_nama: 'Kegiatan A' },
-      { kegiatan_nama: 'Kegiatan A' },
-    ])).toBe('Kegiatan A')
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
-  it('falls back to a generic "Kegiatan" label when rows span multiple kegiatan names', () => {
-    expect(resolveKegiatanFilenamePart([
-      { kegiatan_nama: 'Kegiatan A' },
-      { kegiatan_nama: 'Kegiatan B' },
-    ])).toBe('Kegiatan')
-    expect(resolveKegiatanFilenamePart([])).toBe('Kegiatan')
+  it('501 dokumen dibagi menjadi beberapa bagian, bukan ditolak', async () => {
+    mocks.dbSelect.mockReturnValueOnce(chainable(ids.map(id => documentRow({ id }))))
+
+    const response = await sayaHandler({
+      request: postRequest('http://localhost/api/laporan/saya/export-zip?mode=rencana', { dokumen_ids: ids }),
+    })
+
+    expect(response.status).toBe(200)
+    const { bagian } = await response.json()
+    expect(bagian.map((isi: { jumlah_dokumen: number; nama_berkas: string }) => [isi.jumlah_dokumen, isi.nama_berkas])).toEqual([
+      [500, 'Laporan Saya 2026 TW 2.zip'],
+      [1, 'Laporan Saya 2026 TW 2 (2).zip'],
+    ])
+    expect(mocks.streamDocumentZip).not.toHaveBeenCalled()
+  })
+
+  it('rencana hanya memuat dokumen yang lolos penyaringan server', async () => {
+    mocks.dbSelect
+      .mockReturnValueOnce(chainable([{ kegiatan_id: KEGIATAN_ID }]))
+      .mockReturnValueOnce(chainable([documentRow({ id: DOC_A })]))
+
+    const response = await kegiatanHandler({
+      request: postRequest('http://localhost/api/laporan/kegiatan/export-zip?mode=rencana', { dokumen_ids: [DOC_A, DOC_B] }),
+    })
+
+    const { bagian } = await response.json()
+    expect(bagian).toHaveLength(1)
+    expect(bagian[0].dokumen_ids).toEqual([DOC_A])
+  })
+
+  it('tiket untuk 501 dokumen tetap ditolak (413), jadi pembagian tidak bisa dilewati', async () => {
+    const response = await sayaHandler({
+      request: postRequest('http://localhost/api/laporan/saya/export-zip?mode=ticket', { dokumen_ids: ids }),
+    })
+
+    expect(response.status).toBe(413)
+    expect(mocks.dbSelect).not.toHaveBeenCalled()
+  })
+
+  it('rencana memeriksa sesi (401), asal permintaan (403), dan batas 2.000 ID (400)', async () => {
+    const url = 'http://localhost/api/laporan/saya/export-zip?mode=rencana'
+    const banyak = Array.from({ length: 2001 }, (_, i) => `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`)
+
+    expect((await sayaHandler({ request: postRequest(url, { dokumen_ids: banyak }) })).status).toBe(400)
+    expect((await sayaHandler({
+      request: postRequest('http://evil.test/api/laporan/saya/export-zip?mode=rencana', { dokumen_ids: [DOC_A] }),
+    })).status).toBe(403)
+
+    mocks.getLocalServerSession.mockResolvedValue(null)
+    expect((await sayaHandler({ request: postRequest(url, { dokumen_ids: [DOC_A] }) })).status).toBe(401)
+    expect(mocks.dbSelect).not.toHaveBeenCalled()
   })
 })
 
@@ -402,42 +449,36 @@ describe('extractContentDispositionFilename', () => {
 })
 
 describe('Ekspor Semua File (ZIP) buttons + dialog (/pegawai/laporan/saya, /pegawai/laporan/kegiatan)', () => {
-  // D-31: ekspor diunduh secara bawaan browser lewat tiket (startZipDownload),
-  // bukan fetch + blob — lihat src/lib/export/download-ticket.ts.
-  it('wires /pegawai/laporan/saya to a native ticketed download against filtered, with a 500-document dialog cap', () => {
+  // D-31: ekspor diunduh secara bawaan browser lewat tiket, bukan fetch + blob
+  // (lihat src/lib/export/download-ticket.ts). Pembagiannya dihitung server.
+  it('/pegawai/laporan/saya mengekspor dokumen hasil filter', () => {
     const source = readFileSync('src/routes/pegawai/laporan/saya.tsx', 'utf8')
 
     expect(source).toContain('Ekspor Semua File (ZIP)')
-    expect(source).toContain("await startZipDownload('/api/laporan/saya/export-zip', {")
-    expect(source).toContain('dokumen_ids: filtered.map((dok) => dok.id),')
-    expect(source).not.toContain('downloadZipBlob')
+    expect(source).toContain('endpoint="/api/laporan/saya/export-zip"')
+    expect(source).toContain('body={{ dokumen_ids: filtered.map((dok) => dok.id) }}')
     expect(source).toContain('disabled={exportCount === 0}')
     expect(source).toContain('exportCount={filtered.length}')
-    expect(EXPORT_ZIP_MAX_DOCUMENTS).toBe(500)
+    expect(source).not.toContain('> 500')
   })
 
-  it('wires /pegawai/laporan/kegiatan to a native ticketed download against selectedDocuments (the currently viewed kegiatan), not the full kegiatanRows list', () => {
+  it('/pegawai/laporan/kegiatan mengekspor dokumen kegiatan yang sedang dibuka, termasuk dokumen tambahan (D-29)', () => {
     const source = readFileSync('src/routes/pegawai/laporan/kegiatan.tsx', 'utf8')
 
     expect(source).toContain('Ekspor Semua File (ZIP)')
-    expect(source).toContain("await startZipDownload('/api/laporan/kegiatan/export-zip', {")
-    // D-29: dokumen tambahan KSBU ikut diekspor lewat manual_arsip_ids.
+    expect(source).toContain('endpoint="/api/laporan/kegiatan/export-zip"')
     expect(source).toContain("const exportDocumentIds = selectedDocuments.filter(dok => dok.sumber !== 'MANUAL').map(dok => dok.id)")
     expect(source).toContain("const exportManualArsipIds = selectedDocuments.filter(dok => dok.sumber === 'MANUAL').map(dok => dok.id)")
-    expect(source).toContain('dokumen_ids: exportDocumentIds,')
-    expect(source).toContain('manual_arsip_ids: exportManualArsipIds,')
-    expect(source).not.toContain('downloadZipBlob')
+    expect(source).toContain('exportBody={{ dokumen_ids: exportDocumentIds, manual_arsip_ids: exportManualArsipIds }}')
     expect(source).toContain('exportCount={selectedDocuments.length}')
-    expect(source).not.toContain('dokumen_ids: kegiatanRows')
+    expect(source).not.toContain('> 500')
   })
 
-  it('the shared ExportZipDialog shows a "persempit filter" message with no confirm button when documentCount exceeds the limit', () => {
-    const source = readFileSync('src/components/laporan/ExportZipDialog.tsx', 'utf8')
+  it('/pegawai/monitoring-dokumen-tim mengirim scope monitoring', () => {
+    const source = readFileSync('src/routes/pegawai/monitoring-dokumen-tim.tsx', 'utf8')
 
-    expect(source).toContain('Maksimal {EXPORT_ZIP_MAX_DOCUMENTS} per ekspor')
-    expect(source).toContain('const overLimit = documentCount > EXPORT_ZIP_MAX_DOCUMENTS')
-    expect(source).toContain('{!overLimit && (')
-    expect(source).toContain('disabled={pending || documentCount === 0}')
+    expect(source).toContain("body={{ dokumen_ids: visibleDocuments.map(dok => dok.id), scope: 'monitoring' }}")
+    expect(source).not.toContain('> 500')
   })
 })
 

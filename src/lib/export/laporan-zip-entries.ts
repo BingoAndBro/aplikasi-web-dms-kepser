@@ -3,36 +3,52 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { manualArsip, manualArsipAttachment } from '#/db/schema/arsip'
-import { masterKegiatan, masterKomponen } from '#/db/schema/master'
+import { masterFungsi, masterKegiatan, masterKomponen } from '#/db/schema/master'
 import { sanitizeBerkasAttachmentFilename } from '#/lib/archive/berkas-arsip-attachment-names'
-import { buildManualArsipAttachmentFilename } from '#/lib/archive/manual-arsip-attachment-filename'
+import {
+  buildManualArsipAttachmentFilename,
+  resolveManualArsipAttachmentExtension,
+} from '#/lib/archive/manual-arsip-attachment-filename'
 import { manualArsipEffectiveStatusArsip } from '#/lib/archive/manual-arsip-effective-status'
 import { ARCHIVE_STATUS } from '#/lib/constants/archive-status'
 import { buildFormalFilename } from '#/lib/file-helpers'
 import type { DokumenRow } from '#/lib/dokumen/types'
 import {
-  loadDocumentAccessContextForExport,
+  loadDocumentAccessContextsForExport,
   resolveDocumentLampiranReferenceFromContext,
+  type DocumentAccessContext,
 } from '#/lib/storage/document-file-access'
-import { sanitizeStoragePathSegment } from '#/lib/storage/local-storage-paths'
+import { getFileExtension } from '#/lib/storage/local-storage-paths'
 import {
   buildManualDocumentFolderName,
   buildWorkflowDocumentFolderName,
   type DocumentZipEntry,
+  type DocumentZipFileInput,
 } from '#/lib/export/document-zip'
+import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
+import { namaArsipDokumen } from '#/lib/susunan/nama-arsip'
+import type { DokumenZip, LampiranZip } from '#/lib/susunan/susunan-zip'
 
 /**
- * Shared by both RP-05 export endpoints (laporan/saya, laporan/kegiatan):
- * resolves each already-authorized document's attachments into ZIP entries.
- * Memoizes the per-document access context (one context load reused across
- * all of that document's lampiran indexes) instead of re-querying per index.
+ * Entri ZIP sekaligus entri salinan tautan Google Drive. `folderPath`, `namaAman`,
+ * dan `kunci` hanya dipakai salinan Drive; ZIP memakai `dokumen`, `nama`, `ekstensi`.
  */
-export async function buildLaporanZipEntries(rows: DokumenRow[]): Promise<DocumentZipEntry[]> {
-  const entries: DocumentZipEntry[] = []
+export type LaporanZipEntry = Omit<DokumenZip, 'files'> & Omit<DocumentZipEntry, 'files'> & {
+  files: Array<LampiranZip & DocumentZipFileInput>
+}
 
-  for (const row of rows) {
-    const context = await loadDocumentAccessContextForExport(row.id)
-    const files: DocumentZipEntry['files'] = []
+const ALASAN_DIMUSNAHKAN = 'berkas dimusnahkan, lampiran sudah dihapus'
+
+/**
+ * Lampiran dokumen alur yang SUDAH lolos pemeriksaan hak pemanggil, dipakai semua
+ * ZIP (laporan, tautan, berkas arsip). Status dimusnahkan/dibersihkan tetap dicek di sini.
+ */
+export async function buildLaporanZipEntries(rows: DokumenRow[]): Promise<LaporanZipEntry[]> {
+  const contexts = await loadDocumentAccessContextsForExport(rows.map(row => row.id))
+
+  return rows.map((row) => {
+    const context = contexts.get(row.id)
+    const files: LaporanZipEntry['files'] = []
 
     row.lampiran_urls.forEach((lampiran, lampiranIndex) => {
       if (!context) return
@@ -40,6 +56,8 @@ export async function buildLaporanZipEntries(rows: DokumenRow[]): Promise<Docume
       const reference = resolveDocumentLampiranReferenceFromContext(context, lampiranIndex)
       if (reference.ok) {
         files.push({
+          nama: lampiran.nama,
+          ekstensi: getFileExtension(reference.logicalPath),
           namaAman: buildFormalFilename(row, lampiran),
           logicalPath: reference.logicalPath,
           kunci: `DOKUMEN:${row.id}:${lampiranIndex}`,
@@ -47,19 +65,39 @@ export async function buildLaporanZipEntries(rows: DokumenRow[]): Promise<Docume
       }
     })
 
-    entries.push({
+    const jalur = context?.document.jalur ?? DOKUMEN_JALUR.PENGAJUAN
+    return {
+      dokumen: {
+        sumber: 'DOKUMEN',
+        id: row.id,
+        asal: jalur === DOKUMEN_JALUR.KETUA_TIM ? 'KETUA_TIM' : 'PENGAJUAN',
+        fungsiId: row.fungsi_id,
+        fungsiNama: row.fungsi_nama ?? null,
+        kegiatanId: row.kegiatan_jenis_id,
+        kegiatanNama: row.kegiatan_nama ?? null,
+        tanggal: row.tanggal,
+        nama: namaArsipDokumen({ judul: row.judul, tahun: row.tahun, jalur }),
+      },
       folderPath: buildWorkflowDocumentFolderName({ id: row.id, judul: row.judul, tanggal: row.tanggal }),
       files,
-    })
-  }
+      ...alasanTanpaFile(context),
+    }
+  })
+}
 
-  return entries
+function alasanTanpaFile(context: DocumentAccessContext | undefined): { skipReason?: string } {
+  if (context?.isInDestroyedBerkas) return { skipReason: ALASAN_DIMUSNAHKAN }
+  if (context?.isLampiranCleaned) return { skipReason: 'lampiran sudah dibersihkan' }
+  return {}
 }
 
 export type ManualArsipExportRow = {
   id: string
   nama: string
   tanggal: string
+  fungsi_id: string
+  fungsi_nama: string | null
+  kegiatan_id: string
   kegiatan_nama: string | null
   komponen_nama: string | null
   status_arsip: string
@@ -85,11 +123,15 @@ export async function loadManualArsipExportRows({
       id: manualArsip.id,
       nama: manualArsip.nama,
       tanggal: manualArsip.tanggal,
+      fungsi_id: manualArsip.fungsiId,
+      fungsi_nama: masterFungsi.nama,
+      kegiatan_id: manualArsip.kegiatanId,
       kegiatan_nama: masterKegiatan.nama,
       komponen_nama: masterKomponen.nama,
       status_arsip: manualArsipEffectiveStatusArsip,
     })
     .from(manualArsip)
+    .leftJoin(masterFungsi, eq(manualArsip.fungsiId, masterFungsi.id))
     .leftJoin(masterKegiatan, eq(manualArsip.kegiatanId, masterKegiatan.id))
     .leftJoin(masterKomponen, eq(manualArsip.komponenId, masterKomponen.id))
     .where(and(
@@ -99,70 +141,50 @@ export async function loadManualArsipExportRows({
 }
 
 /**
- * Satu folder "[Manual] …" per dokumen tambahan KSBU, dengan nama file formal
- * yang sama seperti ekspor berkas KSBU. Dokumen yang berkasnya dimusnahkan
- * tetap dicatat di daftar isi, tanpa file (lampirannya sudah dihapus).
+ * Lampiran dokumen tambahan KSBU. Dokumen yang berkasnya dimusnahkan tetap dicatat
+ * di daftar isi, tanpa file (lampirannya sudah dihapus).
  */
-export async function buildManualArsipZipEntries(rows: ManualArsipExportRow[]): Promise<DocumentZipEntry[]> {
-  const entries: DocumentZipEntry[] = []
-
-  for (const row of rows) {
-    const folderPath = buildManualDocumentFolderName({ id: row.id, judul: row.nama })
-
-    if (row.status_arsip === ARCHIVE_STATUS.DIMUSNAHKAN) {
-      entries.push({ folderPath, files: [], skipReason: 'berkas dimusnahkan, lampiran sudah dihapus' })
-      continue
-    }
-
-    const attachments = await db
-      .select({
-        id: manualArsipAttachment.id,
-        logical_path: manualArsipAttachment.logicalPath,
-        judul_lampiran: manualArsipAttachment.judulLampiran,
-        original_filename: manualArsipAttachment.originalFilename,
-        content_type: manualArsipAttachment.contentType,
-      })
-      .from(manualArsipAttachment)
-      .where(eq(manualArsipAttachment.manualArsipId, row.id))
-      .orderBy(asc(manualArsipAttachment.createdAt), asc(manualArsipAttachment.id))
-
-    entries.push({
-      folderPath,
-      files: attachments.map((attachment) => ({
-        logicalPath: attachment.logical_path,
-        kunci: `MANUAL:${row.id}:${attachment.id}`,
-        namaAman: sanitizeBerkasAttachmentFilename(
-          buildManualArsipAttachmentFilename(attachment, {
-            nama: row.nama,
-            tanggal: row.tanggal,
-            komponen_nama: row.komponen_nama,
-          }),
-        ) ?? attachment.judul_lampiran,
-      })),
+export async function buildManualArsipZipEntries(rows: ManualArsipExportRow[]): Promise<LaporanZipEntry[]> {
+  const tersedia = rows.filter(row => row.status_arsip !== ARCHIVE_STATUS.DIMUSNAHKAN)
+  const attachments = tersedia.length === 0 ? [] : await db
+    .select({
+      id: manualArsipAttachment.id,
+      manual_arsip_id: manualArsipAttachment.manualArsipId,
+      logical_path: manualArsipAttachment.logicalPath,
+      judul_lampiran: manualArsipAttachment.judulLampiran,
+      original_filename: manualArsipAttachment.originalFilename,
+      content_type: manualArsipAttachment.contentType,
     })
-  }
+    .from(manualArsipAttachment)
+    .where(inArray(manualArsipAttachment.manualArsipId, tersedia.map(row => row.id)))
+    .orderBy(asc(manualArsipAttachment.createdAt), asc(manualArsipAttachment.id))
 
-  return entries
-}
-
-export function buildLaporanExportZipFilename(prefix: string, identity: string): string {
-  const datePart = new Date().toISOString().slice(0, 10)
-
-  return `${prefix}_${safeFilenameSegment(identity)}_${datePart}.zip`
-}
-
-export function resolveKegiatanFilenamePart(rows: Array<{ kegiatan_nama?: string | null }>): string {
-  const uniqueNames = new Set(
-    rows.map(row => row.kegiatan_nama).filter((nama): nama is string => Boolean(nama)),
-  )
-
-  return uniqueNames.size === 1 ? [...uniqueNames][0] : 'Kegiatan'
-}
-
-function safeFilenameSegment(value: string): string {
-  try {
-    return sanitizeStoragePathSegment(value)
-  } catch {
-    return 'Ekspor'
-  }
+  return rows.map(row => ({
+    dokumen: {
+      sumber: 'MANUAL_ARSIP',
+      id: row.id,
+      asal: 'KASUBAG',
+      fungsiId: row.fungsi_id,
+      fungsiNama: row.fungsi_nama,
+      kegiatanId: row.kegiatan_id,
+      kegiatanNama: row.kegiatan_nama,
+      tanggal: row.tanggal,
+      nama: row.nama,
+    },
+    folderPath: buildManualDocumentFolderName({ id: row.id, judul: row.nama }),
+    files: attachments.filter(attachment => attachment.manual_arsip_id === row.id).map(attachment => ({
+      nama: attachment.judul_lampiran,
+      ekstensi: resolveManualArsipAttachmentExtension(attachment) ?? '',
+      logicalPath: attachment.logical_path,
+      kunci: `MANUAL:${row.id}:${attachment.id}`,
+      namaAman: sanitizeBerkasAttachmentFilename(
+        buildManualArsipAttachmentFilename(attachment, {
+          nama: row.nama,
+          tanggal: row.tanggal,
+          komponen_nama: row.komponen_nama,
+        }),
+      ) ?? attachment.judul_lampiran,
+    })),
+    ...(row.status_arsip === ARCHIVE_STATUS.DIMUSNAHKAN ? { skipReason: ALASAN_DIMUSNAHKAN } : {}),
+  }))
 }

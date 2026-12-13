@@ -4,136 +4,129 @@ import {
   parseBerkasIdParam,
   requireBerkasArsipApiSession,
 } from '#/lib/archive/berkas-arsip-api'
-import { resolveBerkasArsipItemAttachments } from '#/lib/archive/berkas-arsip-file-access'
-import { getBerkasArsipDetail, type BerkasArsipDetailItemDto } from '#/lib/archive/berkas-arsip-read-model'
+import { getBerkasArsipDetail, type BerkasArsipDetailDto } from '#/lib/archive/berkas-arsip-read-model'
+import type { LocalServerSession } from '#/lib/auth/local-server-auth'
+import { BERKAS_ARCHIVE_STATUS, BERKAS_STATUS } from '#/lib/constants/archive-status'
+import { muatEntriZipBerkas } from '#/lib/export/berkas-zip-entries'
 import {
-  ARCHIVE_SOURCE_TYPE,
-  BERKAS_ARCHIVE_STATUS,
-  BERKAS_STATUS,
-} from '#/lib/constants/archive-status'
-import {
-  buildBerkasParentFolderName,
-  buildManualDocumentFolderName,
-  buildWorkflowDocumentFolderName,
-  DocumentZipTooManyEntriesError,
-  streamDocumentZip,
-  type DocumentZipEntry,
-} from '#/lib/export/document-zip'
-import { sanitizeStoragePathSegment } from '#/lib/storage/local-storage-paths'
+  ambilTiketZip,
+  bacaModeZip,
+  responsGalatZip,
+  responsRencanaZip,
+  responsTiketKedaluwarsa,
+  responsTiketZip,
+  responsUnduhZip,
+  type SumberZip,
+} from '#/lib/export/unduh-zip'
+import { bagianZipRequestSchema, type BagianZipRequest } from '#/lib/schemas/export'
+import { requireSameOrigin } from '#/lib/security/same-origin'
 
-const EXPORT_MAX_ITEMS = 500
+const LABEL_LOG = 'arsiparis/berkas/:id/export-zip'
+
+type RouteArgs = { request: Request; params: Record<string, string> }
+type Akses = { session: LocalServerSession; berkasId: string; detail: BerkasArsipDetailDto }
 
 export const Route = createFileRoute('/api/kasubag/berkas/$id/export-zip')({
   server: {
     handlers: {
-      GET: async ({ request, params }: { request: Request; params: Record<string, string> }) => {
-        const sessionOrResponse = await requireBerkasArsipApiSession(request)
-        if (sessionOrResponse instanceof Response) return sessionOrResponse
+      POST: async ({ request, params }: RouteArgs) => {
+        const sameOriginError = requireSameOrigin(request)
+        if (sameOriginError) return sameOriginError
 
-        const berkasId = parseBerkasIdParam(params.id)
-        if (berkasId instanceof Response) return berkasId
-
-        let result
-        try {
-          result = await getBerkasArsipDetail(berkasId)
-        } catch {
-          console.error('[arsiparis/berkas/:id/export-zip] detail query error')
-          return Response.json({ error: 'Gagal menyiapkan ekspor ZIP' }, { status: 500 })
-        }
-
-        if (result.status === 'not_found') {
-          return Response.json({ error: 'Berkas tidak ditemukan' }, { status: 404 })
-        }
-
-        const { detail } = result
-
-        if (detail.status_arsip === BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN) {
-          return Response.json({ error: 'Data file sudah dimusnahkan' }, { status: 410 })
-        }
-
-        if (detail.status_berkas !== BERKAS_STATUS.CLOSED) {
-          return Response.json({ error: 'Berkas belum ditutup, tidak bisa diekspor' }, { status: 409 })
-        }
-
-        if (detail.items.length > EXPORT_MAX_ITEMS) {
-          return Response.json({
-            error: `Berkas ini memiliki ${detail.items.length} dokumen. Maksimal ${EXPORT_MAX_ITEMS} per ekspor.`,
-          }, { status: 413 })
-        }
-
-        const parentFolderName = buildBerkasParentFolderName({
-          nomorSpm: detail.nomor_spm,
-          klasifikasiNama: detail.klasifikasi_nama_snapshot,
-          tahunAnggaran: detail.tahun_anggaran,
-        })
-
-        const entries: DocumentZipEntry[] = []
-        for (const item of detail.items) {
-          const attachmentsResult = await resolveBerkasArsipItemAttachments(berkasId, item.item_id)
-          const files = attachmentsResult.ok
-            ? attachmentsResult.attachments.map(attachment => ({
-              namaAman: attachment.namaAman,
-              logicalPath: attachment.logicalPath,
-            }))
-            : []
-
-          entries.push({
-            folderPath: `${parentFolderName}/${buildItemDocumentFolderName(item)}`,
-            files,
-          })
-        }
+        const akses = await periksaAkses(request, params)
+        if (akses instanceof Response) return akses
 
         try {
-          const response = await streamDocumentZip(entries, {
-            requesterLabel: sessionOrResponse.user.displayName ?? sessionOrResponse.user.username,
-            requesterRole: 'KEPALA_SUB_BAGIAN_UMUM',
-            sourceDescription: `Nomor SPM ${detail.nomor_spm ?? '(tanpa nomor SPM)'}`,
-            filename: buildBerkasExportZipFilename(detail.nomor_spm, detail.tahun_anggaran),
-          })
+          const mode = bacaModeZip(request)
+          if (mode === 'rencana') return await responsRencanaZip(await muatSumber(akses))
+          if (mode !== 'ticket') return Response.json({ error: 'Permintaan tidak dikenal' }, { status: 400 })
 
-          console.info('[arsiparis/berkas/:id/export-zip] export completed', {
-            berkasId,
-            actor: sessionOrResponse.user.id,
-            itemCount: detail.items.length,
-          })
-
-          return response
-        } catch (error) {
-          if (error instanceof DocumentZipTooManyEntriesError) {
-            return Response.json({ error: error.message }, { status: 413 })
+          const parsed = bagianZipRequestSchema.safeParse(await request.json().catch(() => null))
+          if (!parsed.success) {
+            return Response.json(
+              { error: parsed.error.issues[0]?.message ?? 'Daftar dokumen tidak valid' },
+              { status: 400 },
+            )
           }
 
-          console.error('[arsiparis/berkas/:id/export-zip] zip stream error')
-          return Response.json({ error: 'Gagal membuat ekspor ZIP' }, { status: 500 })
+          return await responsTiketZip({
+            request,
+            sumber: await muatSumber(akses, parsed.data),
+            ...identitasTiket(akses),
+            payload: parsed.data,
+          })
+        } catch (error) {
+          return responsGalatZip(error, LABEL_LOG)
+        }
+      },
+      // Status berkas diperiksa ulang: berkas bisa dimusnahkan setelah tiket dibuat.
+      GET: async ({ request, params }: RouteArgs) => {
+        const akses = await periksaAkses(request, params)
+        if (akses instanceof Response) return akses
+
+        const parsed = bagianZipRequestSchema.safeParse(ambilTiketZip(request, identitasTiket(akses)))
+        if (!parsed.success) return responsTiketKedaluwarsa()
+
+        try {
+          const sumber = await muatSumber(akses, parsed.data)
+          const response = await responsUnduhZip(sumber, parsed.data.nomor)
+          console.info(`[${LABEL_LOG}] export completed`, {
+            berkasId: akses.berkasId,
+            actor: akses.session.user.id,
+            itemCount: sumber.daftar.length,
+          })
+          return response
+        } catch (error) {
+          return responsGalatZip(error, LABEL_LOG)
         }
       },
     },
   },
 })
 
-function buildItemDocumentFolderName(item: BerkasArsipDetailItemDto): string {
-  if (item.source_type === ARCHIVE_SOURCE_TYPE.WORKFLOW) {
-    return buildWorkflowDocumentFolderName({
-      id: item.item_id,
-      judul: item.source_title,
-      tanggal: item.source_date ?? item.item_added_at ?? '',
-    })
+async function periksaAkses(request: Request, params: Record<string, string>): Promise<Akses | Response> {
+  const session = await requireBerkasArsipApiSession(request)
+  if (session instanceof Response) return session
+
+  const berkasId = parseBerkasIdParam(params.id)
+  if (berkasId instanceof Response) return berkasId
+
+  let result
+  try {
+    result = await getBerkasArsipDetail(berkasId)
+  } catch {
+    console.error(`[${LABEL_LOG}] detail query error`)
+    return Response.json({ error: 'Gagal menyiapkan ekspor ZIP' }, { status: 500 })
   }
 
-  return buildManualDocumentFolderName({ id: item.item_id, judul: item.source_title })
+  if (result.status === 'not_found') {
+    return Response.json({ error: 'Berkas tidak ditemukan' }, { status: 404 })
+  }
+
+  const { detail } = result
+  if (detail.status_arsip === BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN) {
+    return Response.json({ error: 'Data file sudah dimusnahkan' }, { status: 410 })
+  }
+  if (detail.status_berkas !== BERKAS_STATUS.CLOSED) {
+    return Response.json({ error: 'Berkas belum ditutup, tidak bisa diekspor' }, { status: 409 })
+  }
+
+  return { session, berkasId, detail }
 }
 
-function buildBerkasExportZipFilename(nomorSpm: string | null, tahunAnggaran: number): string {
-  const nomorPart = nomorSpm?.trim() ? safeSegment(nomorSpm) : 'Tanpa_Nomor_SPM'
-  const datePart = new Date().toISOString().slice(0, 10)
-
-  return `Berkas_${nomorPart}_TA${tahunAnggaran}_${datePart}.zip`
+function identitasTiket({ session, berkasId }: Akses) {
+  return { pemilik: session.user.id, kind: `berkas:${berkasId}` }
 }
 
-function safeSegment(value: string): string {
-  try {
-    return sanitizeStoragePathSegment(value)
-  } catch {
-    return 'Berkas'
+async function muatSumber({ session, berkasId, detail }: Akses, pilihan?: BagianZipRequest): Promise<SumberZip> {
+  const klasifikasi = detail.klasifikasi_nama_snapshot
+  return {
+    daftar: await muatEntriZipBerkas(berkasId, pilihan),
+    awalan: `Berkas ${klasifikasi}`,
+    akhiran: ` - TA ${detail.tahun_anggaran}`,
+    denganPeriode: false,
+    requesterLabel: session.user.displayName ?? session.user.username,
+    requesterRole: 'KEPALA_SUB_BAGIAN_UMUM',
+    sourceDescription: `Berkas ${klasifikasi} TA ${detail.tahun_anggaran}, Nomor SPM ${detail.nomor_spm?.trim() || '(tanpa nomor SPM)'}`,
   }
 }

@@ -56,7 +56,6 @@ import {
   matchesLaporanStatus,
   type LaporanStatus,
 } from '#/lib/laporan/status-laporan'
-import { startZipDownload } from '#/lib/file-helpers'
 import { formatDate } from '#/lib/utils/format'
 import {
   ArrowLeft,
@@ -190,8 +189,6 @@ function LaporanKegiatanPage() {
   const [sortBy, setSortBy] = useState<SortMode>('newest')
   const [filterOpen, setFilterOpen] = useState(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
-  const [exportPending, setExportPending] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   useEffect(() => {
     async function checkPermission() {
@@ -326,25 +323,6 @@ function LaporanKegiatanPage() {
   const exportDocumentIds = selectedDocuments.filter(dok => dok.sumber !== 'MANUAL').map(dok => dok.id)
   const exportManualArsipIds = selectedDocuments.filter(dok => dok.sumber === 'MANUAL').map(dok => dok.id)
 
-  async function handleExportZip() {
-    if (selectedDocuments.length === 0 || selectedDocuments.length > 500) return
-
-    setExportPending(true)
-    setExportError('')
-
-    try {
-      await startZipDownload('/api/laporan/kegiatan/export-zip', {
-        dokumen_ids: exportDocumentIds,
-        manual_arsip_ids: exportManualArsipIds,
-      })
-      setExportDialogOpen(false)
-    } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Gagal membuat ekspor ZIP')
-    } finally {
-      setExportPending(false)
-    }
-  }
-
   return (
     <PageLayout>
       <div className="mx-auto w-full max-w-[1280px] space-y-7 px-7 pt-6 sm:px-8 lg:px-10">
@@ -386,9 +364,7 @@ function LaporanKegiatanPage() {
             onStatusFilterChange={setStatusFilter}
             exportDialogOpen={exportDialogOpen}
             onExportDialogOpenChange={setExportDialogOpen}
-            exportPending={exportPending}
-            exportError={exportError}
-            onExportConfirm={handleExportZip}
+            exportBody={{ dokumen_ids: exportDocumentIds, manual_arsip_ids: exportManualArsipIds }}
             shareAction={(
               <BagikanTautanActions
                 sumber={TAUTAN_SUMBER.LAPORAN_KEGIATAN}
@@ -712,9 +688,7 @@ function KegiatanDetailView({
   onStatusFilterChange,
   exportDialogOpen,
   onExportDialogOpenChange,
-  exportPending,
-  exportError,
-  onExportConfirm,
+  exportBody,
   shareAction,
 }: {
   kegiatan: KegiatanRow
@@ -736,9 +710,7 @@ function KegiatanDetailView({
   onStatusFilterChange: (value: LaporanStatus | undefined) => void
   exportDialogOpen: boolean
   onExportDialogOpenChange: (open: boolean) => void
-  exportPending: boolean
-  exportError: string
-  onExportConfirm: () => void
+  exportBody: { dokumen_ids: string[]; manual_arsip_ids: string[] }
   shareAction: React.ReactNode
 }) {
   const activeFilters = countActiveDetailFilters(filter)
@@ -801,11 +773,9 @@ function KegiatanDetailView({
       <ExportZipDialog
         open={exportDialogOpen}
         onOpenChange={onExportDialogOpenChange}
-        documentCount={exportCount}
+        endpoint="/api/laporan/kegiatan/export-zip"
+        body={exportBody}
         description={`Mengikuti dokumen yang sedang ditampilkan pada kegiatan "${kegiatan.nama}", termasuk dokumen tambahan KSBU.`}
-        pending={exportPending}
-        error={exportError}
-        onConfirm={onExportConfirm}
       />
 
       {dokumen.length === 0 ? (

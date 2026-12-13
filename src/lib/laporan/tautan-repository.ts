@@ -467,6 +467,8 @@ export type TautanManualRow = {
   id: string
   nama: string
   tanggal: string
+  fungsi_id: string
+  kegiatan_id: string
   fungsi_nama: string | null
   kegiatan_nama: string | null
   komponen_nama: string | null
@@ -482,6 +484,8 @@ export async function loadTautanManualRows(ids: readonly string[]): Promise<Taut
       id: manualArsip.id,
       nama: manualArsip.nama,
       tanggal: manualArsip.tanggal,
+      fungsi_id: manualArsip.fungsiId,
+      kegiatan_id: manualArsip.kegiatanId,
       fungsi_nama: masterFungsi.nama,
       kegiatan_nama: masterKegiatan.nama,
       komponen_nama: masterKomponen.nama,
@@ -502,6 +506,8 @@ export async function loadTautanManualRows(ids: readonly string[]): Promise<Taut
     id: row.id,
     nama: row.nama,
     tanggal: row.tanggal,
+    fungsi_id: row.fungsi_id,
+    kegiatan_id: row.kegiatan_id,
     fungsi_nama: row.fungsi_nama,
     kegiatan_nama: row.kegiatan_nama,
     komponen_nama: row.komponen_nama,

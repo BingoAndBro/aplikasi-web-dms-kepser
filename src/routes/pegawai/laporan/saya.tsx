@@ -50,7 +50,6 @@ import {
   matchesLaporanStatus,
   type LaporanStatus,
 } from '#/lib/laporan/status-laporan'
-import { startZipDownload } from '#/lib/file-helpers'
 import { formatDate } from '#/lib/utils/format'
 import {
   ChevronRight,
@@ -96,8 +95,6 @@ function LaporanSayaPage() {
   const [sortBy, setSortBy] = useState<SortMode>('newest')
   const [filterOpen, setFilterOpen] = useState(false)
   const [exportDialogOpen, setExportDialogOpen] = useState(false)
-  const [exportPending, setExportPending] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   useEffect(() => {
     apiFetch<LaporanSayaResponse>('/laporan/saya')
@@ -153,24 +150,6 @@ function LaporanSayaPage() {
 
   const activeFilters = countActiveFilters(filter)
 
-  async function handleExportZip() {
-    if (filtered.length === 0 || filtered.length > 500) return
-
-    setExportPending(true)
-    setExportError('')
-
-    try {
-      await startZipDownload('/api/laporan/saya/export-zip', {
-        dokumen_ids: filtered.map((dok) => dok.id),
-      })
-      setExportDialogOpen(false)
-    } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Gagal membuat ekspor ZIP')
-    } finally {
-      setExportPending(false)
-    }
-  }
-
   return (
     <PageLayout>
       <div className="mx-auto w-full max-w-[1280px] space-y-7 px-7 pt-6 sm:px-8 lg:px-10">
@@ -224,11 +203,9 @@ function LaporanSayaPage() {
         <ExportZipDialog
           open={exportDialogOpen}
           onOpenChange={setExportDialogOpen}
-          documentCount={filtered.length}
+          endpoint="/api/laporan/saya/export-zip"
+          body={{ dokumen_ids: filtered.map((dok) => dok.id) }}
           description="Mengikuti filter aktif saat ini."
-          pending={exportPending}
-          error={exportError}
-          onConfirm={handleExportZip}
         />
 
         {loading && <LoadingState variant="list" rows={4} label="Memuat laporan saya" />}

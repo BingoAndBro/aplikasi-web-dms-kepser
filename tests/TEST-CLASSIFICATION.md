@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **156 file** unit (di luar `tests/integration/`, per 13 Des 2026). Tabel di bawah mencatat 143 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **160 file** unit (di luar `tests/integration/`, per 13 Des 2026). Tabel di bawah mencatat 147 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -36,7 +36,6 @@ Catatan umum:
 | tests/unit/arsiparis/berkas-arsip-attachment-names.test.ts | Unit test | White-box | Menguji resolver nama lampiran berkas arsip. |
 | tests/unit/arsiparis/berkas-arsip-csv.test.ts | Unit test | White-box | Menguji helper pembuatan CSV untuk arsip folder-first. |
 | tests/unit/arsiparis/berkas-arsip-file-access.test.ts | Unit test | White-box | Menguji helper akses file item berkas arsip. |
-| tests/unit/arsiparis/berkas-arsip-file-access-export.test.ts | Unit test | White-box | Menguji resolver lampiran non-HTTP untuk ekspor ZIP (RP-02). |
 | tests/unit/arsiparis/berkas-arsip-file-access-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route API akses file item berkas dengan dependency di-mock. |
 | tests/unit/arsiparis/berkas-arsip-folder-pages.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji route API arsip folder-first (mocked) sekaligus memverifikasi format halaman via pembacaan source. |
 | tests/unit/arsiparis/berkas-arsip-physical-destruction.test.ts | Unit test | White-box | Menguji helper penghancuran fisik file berkas folder-first, termasuk bookkeeping lampiran yang dibersihkan. |
@@ -44,7 +43,7 @@ Catatan umum:
 | tests/unit/arsiparis/berkas-arsip-schema.test.ts | Unit test | White-box | Menguji schema/validasi dasar data berkas arsip. |
 | tests/unit/arsiparis/berkas-arsip-service.test.ts | Unit test | White-box | Menguji fondasi service berkas arsip, termasuk `transitionBerkasArchiveStatus` transaksional: update bersyarat -> hook `onBerkasDimusnahkan` (hanya `approve_destruction`) -> activity dalam satu transaksi, rollback bila hook/activity gagal, tanpa hook bila update bersyarat gagal. |
 | tests/unit/arsiparis/berkas-default-repository-transaction.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji repository berkas default: tutup berkas + riwayat BERKAS_DITUTUP dalam satu transaksi, dan get-or-create memakai ON CONFLICT DO NOTHING. |
-| tests/unit/arsiparis/berkas-export-zip.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji route ekspor ZIP berkas arsip (mocked) sekaligus keberadaan tombol/dialog ekspor di source komponen. |
+| tests/unit/arsiparis/berkas-export-zip.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji ekspor ZIP berkas arsip (rencana, tiket, unduh): 401/403/404/409/410 di tiap langkah, pembagian > 500 dokumen, tiket sekali pakai, berkas yang dimusnahkan setelah tiket dibuat, serta tombol dan dialognya. |
 | tests/unit/arsiparis/berkas-klasifikasi-eligibility.test.ts | Unit test | White-box | Menguji helper kelayakan klasifikasi berkas. |
 | tests/unit/arsiparis/klasifikasi-create-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route pembuatan klasifikasi dokumen dengan dependency di-mock. |
 | tests/unit/arsiparis/klasifikasi-ui-source.test.ts | Unit test (static source guard) | White-box | Memverifikasi struktur/teks UI halaman Master Klasifikasi Dokumen langsung dari source component. |
@@ -138,8 +137,11 @@ Catatan umum:
 
 | File | Jenis Test | White/Black-box | Deskripsi Singkat |
 |---|---|---|---|
-| tests/unit/export/document-zip.test.ts | Unit test | White-box | Menguji pembuatan rencana ZIP dokumen (fungsi murni) dan layer I/O streaming ZIP di direktori temp. |
-| tests/unit/export/laporan-zip-entries.test.ts | Unit test (dependency di-mock) | White-box | Menguji `buildLaporanZipEntries` mengisi kunci lampiran `DOKUMEN:<id>:<index>` sesuai index asli (lampiran yang tidak tersedia dilewati) tanpa mengubah isi ZIP. |
+| tests/unit/export/bagian-zip.test.ts | Unit test | White-box | Menguji pembagian ZIP: 500/501 dokumen, tepat 2 GB, per triwulan, per fungsi, bernomor, dan satu dokumen raksasa. |
+| tests/unit/export/berkas-zip-entries.test.ts | Unit test (dependency di-mock) | White-box | Menguji isi ZIP berkas arsip: dokumen di luar berkas tidak pernah dimuat. |
+| tests/unit/export/unduh-zip.test.ts | Unit test (dependency di-mock) | White-box | Menguji alur rencana, tiket, dan unduh yang dipakai semua ekspor ZIP: nama dan nomor bagian, 2.000 dokumen tanpa hilang/dobel, tiket per pemilik, 413, dan isi permintaan dari klien. |
+| tests/unit/export/document-zip.test.ts | Unit test | White-box | Menguji susunan folder dan `DAFTAR_ISI.txt` (nama lengkap, alasan dilewati, satu baris per nama, tanpa path), header nama unduhan, batas 500 dokumen / 2 GB / 250 MB per file, path traversal, dan streaming ZIP di direktori temp. |
+| tests/unit/export/laporan-zip-entries.test.ts | Unit test (dependency di-mock) | White-box | Menguji entri ZIP dokumen alur dan dokumen tambahan: kunci lampiran sesuai index asli, fungsi/kegiatan/asal/nama, konteks dimuat sekali, dan alasan dokumen tanpa file. |
 
 ## Lainnya (root `tests/unit/`)
 
@@ -151,7 +153,7 @@ Catatan umum:
 
 | File | Jenis Test | White/Black-box | Deskripsi Singkat |
 |---|---|---|---|
-| tests/unit/laporan/export-zip.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji route ekspor ZIP laporan (mocked), helper nama file, dan keberadaan tombol/dialog ekspor via source guard. |
+| tests/unit/laporan/export-zip.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji route ekspor ZIP laporan (mocked): hak akses, rencana yang membagi > 500 dokumen, tiket yang tetap menolaknya, dan keberadaan tombol/dialog ekspor via source guard. |
 | tests/unit/laporan/hierarchical-filter-select-mount.test.ts | Unit test (static source guard) | White-box | Memverifikasi Select bertingkat pada HierarchicalFilter tetap "mounted" via source guard (RP-04). |
 | tests/unit/laporan/kinerja-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route API Laporan Kinerja dengan dependency di-mock. |
 | tests/unit/laporan/kinerja-visual-parity-source.test.ts | Unit test (static source guard) | White-box | Memverifikasi paritas visual halaman Laporan Kinerja via source guard. |
@@ -159,7 +161,7 @@ Catatan umum:
 | tests/unit/laporan/monitoring-rows.test.ts | Unit test | White-box | Menguji pembangunan baris data monitoring (komponen/kegiatan/fungsi) dan total nominal. |
 | tests/unit/laporan/porsi-ketua-tim.test.ts | Unit test + static source guard (gabungan) | White-box | Menguji porsi nominal dokumen PJ Kegiatan dan keterangannya, serta label "Ditambahkan PJ Kegiatan" di empat halaman laporan. |
 | tests/unit/laporan/tautan-route.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji rute `POST/GET /api/laporan/tautan`, cabut, dan detail tautan: 403 beda origin, 401, 400 Zod, akses bawaan LOGIN, DRIVE 201 tanpa path + `drive_status` + pemicu runner, 409 ketersediaan Drive dengan `kode`, riwayat memuat ringkasan Drive hanya untuk baris DRIVE + memicu runner, cabut memicu runner hanya bila `revoked`, 500 tanpa membocorkan galat/token. |
-| tests/unit/laporan/tautan-service.test.ts | Unit test (repository di-mock) | White-box | Menguji layanan Tautan Laporan: penyaringan snapshot per sumber, batas 500, token, detail, file, ZIP anonim, tautan per lampiran, dan akses DRIVE (409 per alasan, 413 sebelum Drive, rencana file dari helper ZIP, `toTautanListItem` field Drive tanpa ID Drive/token, `drive_tertunda_akun`, pembuka DMS + `/lampiran` 404 identik). |
+| tests/unit/laporan/tautan-service.test.ts | Unit test (repository di-mock) | White-box | Menguji layanan Tautan Laporan: penyaringan snapshot per sumber, batas 500, token, detail, file, ZIP (rencana, tiket, unduh, pengunjung anonim, tautan dicabut), tautan per lampiran, dan akses DRIVE (409 per alasan, 413 sebelum Drive, rencana file dari helper ZIP, `toTautanListItem` field Drive tanpa ID Drive/token, `drive_tertunda_akun`, pembuka DMS + `/lampiran` 404 identik). |
 | tests/unit/laporan/tautan-drive-route.test.ts | Unit/Component test (dependency di-mock) | Black-box | Menguji `POST /api/laporan/tautan/$id/coba-lagi` (403 beda origin, 401, 404 id bukan uuid / bukan pembuat untuk semua peran, 409 bukan GAGAL, 200 + pemicu runner, 500 tanpa bocor) dan semua pembuka DMS (`/api/tautan/<token>`, preview/download dokumen & manual, export-zip, `/lampiran/...`) yang menjawab 404 identik untuk tautan DRIVE di setiap status, dengan/tanpa sesi. |
 | tests/unit/laporan/tautan-drive-ui-source.test.ts | Unit test (static source guard) + render SSR `DriveRiwayatStatus` | White-box | Menjaga UI Google Drive di dialog Bagikan Tautan dan Riwayat Tautan (SPEC 10.1–10.2): tiga kartu akses `sm:grid-cols-3`, kartu Drive nonaktif (`aria-disabled`) dengan alasan dari `GOOGLE_DRIVE_API.STATUS`, peringatan `DRIVE_PERINGATAN_PUBLIK`, reset ke Terbatas, kode alasan 409, polling 3000/5000 ms yang dibersihkan, teks status MENGUNGGAH/SIAP/GAGAL/tertunda akun/MENGHAPUS/DIHAPUS, Coba lagi lewat `TAUTAN_API.cobaLagi`, konfirmasi cabut Drive, dan path DMS/hitungan dibuka tidak dirender untuk DRIVE. |
 | tests/unit/laporan/periode.test.ts | Unit test | White-box | Menguji resolusi rentang periode (bulanan, triwulan, tahunan), label, pergeseran periode, dan normalisasi pencarian periode laporan. |
@@ -222,6 +224,8 @@ Catatan umum:
 
 | File | Jenis Test | White/Black-box | Deskripsi Singkat |
 |---|---|---|---|
+| tests/unit/susunan/nama-arsip.test.ts | Unit test | White-box | Menguji aturan nama arsip: karakter terlarang, pemotongan, ekstensi, nama khusus Windows, nomor (2), periode, dan nama dokumen tanpa tahun. |
+| tests/unit/susunan/susunan-zip.test.ts | Unit test | White-box | Menguji susunan folder ZIP, pengelompokan menurut ID, panjang path, dan nama berkas ZIP. |
 | tests/unit/users/create-user-unique-violation.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji pemetaan error unique-violation Postgres (username, NIP) dan check-violation format username ke pesan 409/400 berbahasa Indonesia. |
 | tests/unit/users/username-validation.test.ts | Unit test | White-box | Menguji `isValidUsername()`: panjang, karakter diizinkan, dan aturan wajib-mengandung-huruf yang menjaga namespace username tetap terpisah dari NIP. |
 

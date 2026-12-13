@@ -5,6 +5,7 @@ import { Clock3, Download, FileText, Link2, Search, Unlink } from 'lucide-react'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { StreamedAttachmentViewer } from '#/components/dokumen/StreamedAttachmentViewer'
 import { DIALOG_PRIMARY_BUTTON_CLASS } from '#/components/laporan/actionButtonStyles'
+import { ExportZipDialog } from '#/components/laporan/ExportZipDialog'
 import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
@@ -49,6 +50,7 @@ function TautanLaporanPage() {
   const [loadError, setLoadError] = useState<LoadError | null>(null)
   const [redirectingToLogin, setRedirectingToLogin] = useState(false)
   const [search, setSearch] = useState('')
+  const [zipOpen, setZipOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -142,12 +144,20 @@ function TautanLaporanPage() {
                 type="button"
                 className={`shrink-0 ${DIALOG_PRIMARY_BUTTON_CLASS}`}
                 disabled={detail.dokumen.length === 0}
-                onClick={() => window.location.assign(buildTautanExportZipEndpoint(token))}
+                onClick={() => setZipOpen(true)}
               >
                 <Download size={15} />
                 Unduh Semua (ZIP)
               </Button>
             </section>
+
+            <ExportZipDialog
+              open={zipOpen}
+              onOpenChange={setZipOpen}
+              endpoint={buildTautanExportZipEndpoint(token)}
+              title="Unduh Semua (ZIP)"
+              description="Semua lampiran dokumen dalam tautan ini."
+            />
 
             {detail.jumlah_tidak_tersedia > 0 && (
               <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">

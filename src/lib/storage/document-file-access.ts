@@ -1,5 +1,5 @@
 // Server-only module. Do not import from client components.
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import { berkasArsip, berkasArsipItem } from '#/db/schema/arsip'
@@ -215,8 +215,43 @@ export async function resolveDocumentLampiranLogicalPathForExport({
  * queries-per-attachment cost of calling resolveDocumentLampiranLogicalPathForExport
  * once per index) — see RP-07 Step 2/Step 8.
  */
-export async function loadDocumentAccessContextForExport(documentId: string): Promise<DocumentAccessContext | null> {
-  return loadDocumentAccessContext(documentId)
+export async function loadDocumentAccessContextsForExport(
+  documentIds: readonly string[],
+): Promise<Map<string, DocumentAccessContext>> {
+  if (documentIds.length === 0) return new Map()
+
+  const [documents, destroyedRows] = await Promise.all([
+    db
+      .select({
+        id: dokumenTransaksi.id,
+        createdBy: dokumenTransaksi.createdBy,
+        status: dokumenTransaksi.status,
+        revisionTarget: dokumenTransaksi.revisionTarget,
+        jalur: dokumenTransaksi.jalur,
+        kegiatanJenisId: dokumenTransaksi.kegiatanJenisId,
+        lampiranUrls: dokumenTransaksi.lampiranUrls,
+        lampiranDibersihkanAt: dokumenTransaksi.lampiranDibersihkanAt,
+      })
+      .from(dokumenTransaksi)
+      .where(inArray(dokumenTransaksi.id, [...documentIds])),
+    db
+      .select({ dokumenId: berkasArsipItem.dokumenId })
+      .from(berkasArsipItem)
+      .innerJoin(berkasArsip, eq(berkasArsipItem.berkasId, berkasArsip.id))
+      .where(and(
+        eq(berkasArsipItem.sourceType, ARCHIVE_SOURCE_TYPE.WORKFLOW),
+        inArray(berkasArsipItem.dokumenId, [...documentIds]),
+        eq(berkasArsip.statusBerkas, BERKAS_STATUS.CLOSED),
+        eq(berkasArsip.statusArsip, BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN),
+      )),
+  ])
+  const destroyed = new Set(destroyedRows.map(row => row.dokumenId))
+
+  return new Map(documents.map(document => [document.id, {
+    document,
+    isInDestroyedBerkas: destroyed.has(document.id),
+    isLampiranCleaned: document.lampiranDibersihkanAt !== null,
+  }]))
 }
 
 export function resolveDocumentLampiranReferenceFromContext(

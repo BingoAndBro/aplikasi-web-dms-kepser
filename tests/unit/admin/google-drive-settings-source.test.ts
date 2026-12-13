@@ -46,6 +46,15 @@ describe('GoogleDriveSettings', () => {
     expect(source).toContain('http://127.0.0.1:53682')
   })
 
+  it('langkah menghubungkan tampil sebagai dialog, bukan panel di bawah tombol yang mudah terlewat', () => {
+    expect(source).toContain('<DialogContent')
+    expect(source).toContain('<DialogTitle')
+    // Klik di luar dialog (mis. saat kembali dari tab Google) tidak boleh membuang langkah yang sedang berjalan.
+    expect(source).toContain('disablePointerDismissal')
+    // Sekembalinya dari tab Google, kursor sudah di kolom tempel.
+    expect(source).toContain('alamatRef.current?.focus()')
+  })
+
   it('mengirim mode yang benar untuk Hubungkan, Ganti, dan Hubungkan ulang', () => {
     expect(source).toContain("mode: 'HUBUNGKAN'")
     expect(source).toContain("mode: 'GANTI'")

@@ -290,9 +290,7 @@ Halaman lain yang memakai sebagian primitif ini: `kasubag/inbox.tsx`, `kasubag/d
 
 Tampak mirip, kode terpisah: pop-up detail dokumen di Detail Berkas (`kasubag-…/22b-…`) adalah fungsi lokal `DocumentMetadataDialog` di `kasubag/berkas/$id.tsx`, bukan `DokumenDetailDialog`.
 
-**K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kegiatan, dan Monitoring Dokumen Tim.
-
-Tampak mirip, kode terpisah: "Ekspor ZIP Berkas" di Detail Berkas adalah fungsi lokal `ExportBerkasZipDialog` yang dibangun di atas `ConfirmDialog`.
+**K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kegiatan, Monitoring Dokumen Tim, Detail Berkas ("Ekspor ZIP Berkas"), dan halaman tautan ("Unduh Semua (ZIP)"). Bila isinya lebih dari 500 dokumen atau 2 GB, dialog menampilkan daftar bagian dengan tombol Unduh masing-masing.
 
 ### Halaman tunggal (tanpa kelompok)
 
