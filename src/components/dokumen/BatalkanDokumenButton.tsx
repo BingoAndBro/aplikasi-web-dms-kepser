@@ -59,7 +59,7 @@ export function BatalkanDokumenButton({
         size="lg"
         variant="destructive"
         onClick={() => setOpen(true)}
-        className="h-10 w-full gap-2 rounded-xl text-sm font-bold"
+        className="h-10 w-full border-danger-border bg-danger-surface hover:bg-rose-100 gap-2 rounded-xl text-sm font-bold"
       >
         <Ban size={15} />
         Batalkan Dokumen

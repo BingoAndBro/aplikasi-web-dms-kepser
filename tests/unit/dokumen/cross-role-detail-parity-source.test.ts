@@ -24,7 +24,7 @@ describe('Phase 15L.3B cross-role document detail visual parity source guard', (
     expect(pegawaiDetail).not.toContain('Data Pertanggungjawaban Anggaran & Metadata Dokumen')
     expect(pegawaiDetail).toContain("rounded-t-[1.5rem] bg-gradient-to-r from-brand-solid to-brand-gradient-to")
     expect(pegawaiDetail).toContain("rounded-b-[1.5rem] border border-t-0 border-brand-border bg-bg-surface")
-    expect(pegawaiDetail).toContain("min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5")
+    expect(pegawaiDetail).toContain("min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5")
     expect(pegawaiDetail).toContain("mx-auto max-w-[92rem] space-y-4")
     expect(pegawaiDetail).toContain('<WorkflowPanel')
     expect(pegawaiDetail).toContain('function RevisionNoteCard')

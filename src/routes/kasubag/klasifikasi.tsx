@@ -970,7 +970,7 @@ function KlasifikasiPage() {
   const breadcrumb = getBreadcrumb(selectedNode, items)
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -1000,7 +1000,7 @@ function KlasifikasiPage() {
           </Button>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-brand-border bg-brand-surface/70 px-4 py-3 text-xs font-medium leading-relaxed text-brand-text shadow-sm">
+        <div className="flex items-start gap-2.5 rounded-xl border border-brand-border bg-bg-surface px-4 py-3 text-xs font-medium leading-relaxed text-brand-text shadow-sm">
           <Info size={15} className="mt-0.5 shrink-0 text-brand-solid" />
           <p>
             <span className="font-extrabold">Petunjuk Pemberkasan:</span> Klasifikasi tingkat akhir bertindak sebagai <span className="font-extrabold text-brand-solid">Cara Pembayaran</span> aktif. Klasifikasi Induk bersifat struktural dan Nonaktif tidak selectable secara operasional.
@@ -1012,7 +1012,7 @@ function KlasifikasiPage() {
             <Loader2 size={24} className="animate-spin text-brand-solid" />
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center gap-4 rounded-2xl border border-error/20 bg-error/5 py-20">
+          <div className="flex flex-col items-center gap-4 rounded-2xl border border-danger-border bg-danger-surface py-20">
             <AlertCircle size={32} className="text-error" />
             <p className="text-sm text-on-surface-variant">{error}</p>
             <Button variant="outline" size="sm" onClick={fetchData}>Coba Lagi</Button>

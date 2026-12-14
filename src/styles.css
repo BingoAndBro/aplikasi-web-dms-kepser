@@ -164,27 +164,40 @@
 }
 
 [data-theme="sp"] {
-  /* Sensus Penduduk — biru. Source: brand_data/bps_go_id_brand_guidelines.md (official BPS colors). */
-  --brand-solid: #0096D9;              /* BPS secondary/link blue */
-  --brand-solid-hover: #007BB5;
-  --brand-solid-active: #006494;
-  --brand-text: #003B73;               /* BPS primary navy — ~11:1 on white, well past AA */
-  --brand-text-muted: #4A5B78;
-  --brand-icon: #007BB5;
-  --brand-surface: #EAF4FB;
-  --brand-surface-strong: #D2E7F7;
-  --brand-border: #C5E1F2;
-  --brand-border-strong: #93B7E0;
-  --brand-ring: rgba(0, 150, 217, 0.40);
-  --brand-gradient-from: #0096D9;
-  --brand-gradient-to: #3EB4EC;
-  --brand-glow: rgba(0, 150, 217, 0.30);
-  --brand-glow-strong: rgba(0, 150, 217, 0.55);
-  --nominal-table: #003B73;            /* same as --brand-text — already AA-safe (11.2:1) */
+  /* Sensus Penduduk — biru. Turunan biru BPS (#0096D9) yang digelapkan: teks putih
+     di atas --brand-solid 5,4:1 dan --brand-solid sebagai teks di atas
+     --brand-surface 4,7:1 (#0096D9 hanya 3,3:1 dan 3,0:1). */
+  --brand-solid: #006FAE;
+  --brand-solid-hover: #005A8F;
+  --brand-solid-active: #004872;
+  --brand-text: #003B73;               /* BPS primary navy */
+  --brand-text-muted: #445672;
+  --brand-icon: #00629B;
+  --brand-surface: #E4F0FA;
+  --brand-surface-strong: #C9E0F3;
+  --brand-border: #BAD6EB;
+  --brand-border-strong: #7FADD6;
+  --brand-ring: rgba(0, 111, 174, 0.40);
+  --brand-gradient-from: #006FAE;
+  --brand-gradient-to: #2A8CCB;
+  --brand-glow: rgba(0, 111, 174, 0.30);
+  --brand-glow-strong: rgba(0, 111, 174, 0.55);
+  --nominal-table: #003B73;            /* same as --brand-text */
 
-  --bg-app: #F9FBFD;
-  --bg-surface: #FFFFFF;
-  --bg-sunken: #EEF3F8;
+  --bg-app: #EFF6FC;
+  --bg-surface: #FCFEFF;
+  --bg-sunken: #E7EFF7;
+
+  /* Netral bawaan (@theme di bawah) bernuansa cokelat/persik; di tema biru dibuat sejuk. */
+  --color-border: #D3DFEA;
+  --color-input: #D3DFEA;
+  --color-outline: #566779;
+  --color-on-surface-variant: #3D4B5C;
+  --color-muted-foreground: #566779;
+  --color-surface-container: #DCE9F4;
+  --color-primary-container: #C9E0F3;
+  --color-on-primary-container: #00294F;
+  --color-accent-foreground: #00294F;
 }
 
 [data-theme="st"] {
@@ -206,9 +219,20 @@
   --brand-glow-strong: rgba(94, 154, 46, 0.55);
   --nominal-table: #3B6B18;            /* same as --brand-text — already AA-safe (6.4:1) */
 
-  --bg-app: #F8FBF9;
-  --bg-surface: #FFFFFF;
-  --bg-sunken: #EEF4F0;
+  --bg-app: #F6FAF1;
+  --bg-surface: #FDFEFB;
+  --bg-sunken: #EDF3E8;
+
+  /* Netral bawaan (@theme di bawah) bernuansa cokelat/persik; di tema hijau dibuat kehijauan. */
+  --color-border: #DAE4D1;
+  --color-input: #DAE4D1;
+  --color-outline: #5C6B55;
+  --color-on-surface-variant: #414D3B;
+  --color-muted-foreground: #5C6B55;
+  --color-surface-container: #E3EEDA;
+  --color-primary-container: #DCEDC8;
+  --color-on-primary-container: #20400B;
+  --color-accent-foreground: #20400B;
 
   /* D3: money/realisasi card goes neutral-tegas in ST, not green (avoids clashing with brand green) */
   --money-surface: #F1F4F2;
@@ -461,6 +485,14 @@ input[type="date"]::-webkit-datetime-edit-placeholder {
 }
 
 @layer components {
+  /* Latar semua halaman, dipasang di AppLayout. Halaman tidak memberi warna latar
+     sendiri supaya gradien tema ini tetap terlihat; warna hanya untuk kartu. */
+  .app-canvas {
+    background:
+      radial-gradient(circle at top right, color-mix(in srgb, var(--brand-solid) 45%, transparent), transparent 32rem),
+      linear-gradient(180deg, var(--brand-surface) 0%, var(--bg-sunken) 100%);
+  }
+
   .glass-panel {
     background: color-mix(in srgb, var(--bg-surface) 80%, transparent);
     backdrop-filter: blur(24px);
@@ -513,7 +545,7 @@ input[type="date"]::-webkit-datetime-edit-placeholder {
   .mesh-blob-3 {
     width: 400px;
     height: 400px;
-    background: #fceae0;
+    background: var(--brand-surface-strong);
     top: 20%;
     left: 30%;
     animation-delay: -10s;

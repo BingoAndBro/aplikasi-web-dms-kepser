@@ -423,7 +423,7 @@ function BerkasArsipDetailPage() {
   }, [id])
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface">
+    <PageLayout className="min-h-full">
       <div className={ARCHIVE_DETAIL_CONTAINER_CLASS}>
         {loading ? (
           <LoadingState label="Memuat detail berkas" />
@@ -480,7 +480,7 @@ function BerkasArsipDetailPage() {
                   <Link
                     to="/kasubag/berkas"
                     aria-label="Kembali ke daftar berkas"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
                   >
                     <ChevronLeft size={18} />
                   </Link>
@@ -488,7 +488,7 @@ function BerkasArsipDetailPage() {
                     <h1 className="line-clamp-2 font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
                       {formatBerkasLabel(detail.klasifikasi_kode_snapshot, detail.klasifikasi_nama_snapshot, detail.tahun_anggaran)}
                     </h1>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
                       <FolderOpen size={13} className="text-zinc-500" />
                       <Link to="/kasubag/berkas" className="font-medium text-zinc-800 hover:text-brand-solid-active">
                         Berkas Terbuka
@@ -1293,7 +1293,7 @@ function DocumentMetadataDialog({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
               onClick={onClose}
               aria-label="Kembali dari detail dokumen berkas"
             >

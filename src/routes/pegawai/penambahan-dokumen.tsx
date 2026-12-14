@@ -87,7 +87,7 @@ function PenambahanDokumenPage() {
   }, [muat])
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand-solid">
@@ -97,7 +97,7 @@ function PenambahanDokumenPage() {
             <h1 className="font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
               Penambahan Dokumen
             </h1>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-zinc-600">
               Catat dokumen material kegiatan yang Anda pimpin dan tidak melalui alur pengajuan.
             </p>
           </div>

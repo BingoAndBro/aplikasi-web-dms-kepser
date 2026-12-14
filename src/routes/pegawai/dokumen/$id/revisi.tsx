@@ -442,13 +442,13 @@ function DokumenRevisiPage() {
   ]
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
         <div className="flex items-center gap-3">
           <Link
             to="/pegawai/revisi"
             aria-label="Kembali ke daftar revisi dokumen"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
           >
             <ChevronLeft size={18} />
           </Link>
@@ -456,7 +456,7 @@ function DokumenRevisiPage() {
             <h1 className="font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
               Revisi Dokumen
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
               <FileEdit size={13} className="text-zinc-500" />
               <span className="font-medium text-zinc-800">Dokumen Perlu Revisi</span>
               <ChevronRight size={12} className="text-zinc-300" />
@@ -617,7 +617,7 @@ function DokumenRevisiPage() {
           </PegawaiPanel>
 
           <aside className="min-w-0 space-y-2.5 xl:sticky xl:top-3">
-            <PegawaiPanel className="border-rose-100 bg-rose-50/55 p-3 shadow-none">
+            <PegawaiPanel className="border-rose-200 bg-rose-50 p-3 shadow-none">
               <div className="flex items-start gap-2">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-bg-surface text-rose-600">
                   <AlertCircle size={13} />

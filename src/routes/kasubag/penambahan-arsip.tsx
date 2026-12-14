@@ -396,7 +396,7 @@ function PenambahanArsipPage() {
 
   if (submittedManualArsip) {
     return (
-      <PageLayout className="min-h-full bg-bg-surface px-4 py-6 sm:px-6 lg:px-8">
+      <PageLayout className="min-h-full px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex min-h-[calc(100vh-9rem)] items-center justify-center">
           <div className="mx-auto flex w-full max-w-3xl flex-col items-center text-center">
             <div className="flex size-20 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-600">
@@ -471,7 +471,7 @@ function PenambahanArsipPage() {
   }
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
         {notice && (
           <NoticeBanner notice={notice} onDismiss={() => setNotice(null)} />
@@ -1338,13 +1338,13 @@ function CreateManualArsipModal({
               type="button"
               onClick={handleRequestClose}
               aria-label="Kembali dari penambahan dokumen"
-              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
             >
               <ChevronLeft size={18} />
             </button>
             <div className="min-w-0">
               <p className="font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">Penambahan Dokumen</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
                 <FileText size={13} className="text-zinc-500" />
                 <span className="font-medium text-zinc-800">Pemberkasan KSBU</span>
                 <ChevronRight size={12} className="text-zinc-300" />
@@ -2239,7 +2239,7 @@ function ManualAttachmentValidationInline({
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void | Promise<void> }) {
   return (
-    <div className="flex flex-col items-center py-20 gap-4 bg-error/5 rounded-2xl border border-error/20 text-center">
+    <div className="flex flex-col items-center py-20 gap-4 bg-danger-surface rounded-2xl border border-danger-border text-center">
       <AlertCircle size={32} className="text-error" />
       <p className="text-sm text-on-surface-variant">{message}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>Coba Lagi</Button>
@@ -2249,7 +2249,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="flex flex-col items-center py-20 gap-4 bg-white/5 rounded-2xl border border-white/10 text-center">
+    <div className="flex flex-col items-center py-20 gap-4 bg-bg-surface rounded-2xl border border-brand-border text-center">
       <div className="w-14 h-14 rounded-xl bg-blue-500/10 flex items-center justify-center">
         <FileText size={24} className="text-blue-500" />
       </div>

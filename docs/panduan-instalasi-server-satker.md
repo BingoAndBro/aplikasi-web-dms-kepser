@@ -18,7 +18,7 @@ Tiga bagian itu terpisah. Halaman login bisa terbuka (aplikasi menyala) padahal 
 
 | Situasi | Kerjakan |
 |---|---|
-| **A.** Server masih kosong, DMS belum pernah dipasang | Langkah 0 sampai 12 berurutan |
+| **A.** Server baru, DMS belum pernah dipasang | Pakai [`panduan-instalasi-server-baru.md`](panduan-instalasi-server-baru.md). Tanpa Docker: langkah 0 sampai 12 di sini dengan Lampiran A |
 | **B.** Versi lama sudah terpasang, datanya **dipakai** | Bila login bermasalah, perbaiki dulu lewat [langkah 14](#14-tidak-bisa-login). Lalu [langkah 13](#13-memperbarui-dari-versi-lama) |
 | **C.** Versi lama sudah terpasang, isinya **hanya percobaan** | [Langkah 13](#13-memperbarui-dari-versi-lama) juga, karena paling mudah. Bila ingin mulai dari kosong: [langkah 16](#16-mulai-lagi-dengan-data-kosong) |
 | **D.** Dulu bisa login, sekarang tidak | [Langkah 14](#14-tidak-bisa-login) |
@@ -60,7 +60,7 @@ masih terhubung ke akun Google percobaan.
 
 | Komponen | Saran |
 |---|---|
-| Sistem operasi | Windows 10/11 Pro atau Windows Server 2019+ (64-bit) |
+| Sistem operasi | Windows 10/11 (64-bit). Windows Server hanya tanpa Docker (Lampiran A), karena tidak didukung Docker Desktop |
 | RAM | 8 GB (Docker + PostgreSQL + Node.js) |
 | Disk | SSD, ruang kosong ≥ 50 GB; lampiran disimpan di disk ini |
 | Jaringan | **IP tetap** di jaringan kantor (minta ke pengelola jaringan / atur reservasi DHCP) |
@@ -81,7 +81,7 @@ Catat IP server, misalnya `10.72.214.55`. Contoh di panduan ini memakai alamat t
 menumpang di Node.js, bukan bagian dari code editor; di laptop pun VS Code hanya menyediakan jendela terminal untuk
 menjalankannya. Semua perintah di panduan ini dijalankan dari **PowerShell** biasa.
 
-> Bila satker tidak mengizinkan Docker, lihat [Lampiran A](#lampiran-a-postgresql-tanpa-docker).
+> Ketentuan Docker Desktop mewajibkan instansi pemerintah berlangganan. Bila satker tidak mengizinkan Docker, lihat [Lampiran A](#lampiran-a-postgresql-tanpa-docker).
 
 ---
 

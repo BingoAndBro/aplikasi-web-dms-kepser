@@ -378,7 +378,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen app-canvas">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-medium text-on-surface-variant">Memuat...</span>
@@ -391,7 +391,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   if (!hasSession && isTautanPage) {
     return (
       <AppToastProvider>
-        <div className="min-h-screen bg-brand-surface">
+        <div className="app-canvas min-h-screen">
           <header className="flex items-center justify-between border-b border-brand-border/70 bg-bg-surface px-4 py-3 sm:px-8">
             <span className="font-headline text-sm font-extrabold tracking-tight text-zinc-950">{appTitle}</span>
             <a
@@ -409,7 +409,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!hasSession && !isLoginPage) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen app-canvas">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-medium text-on-surface-variant">Mengalihkan ke login...</span>
@@ -474,12 +474,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           />
 
           <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-brand-surface">
-            <section
-              className="flex-1 overflow-y-auto custom-scrollbar border-r border-brand-border/60"
-              style={{
-                background: 'radial-gradient(circle at top right, color-mix(in srgb, var(--brand-solid) 45%, transparent), transparent 32rem), linear-gradient(180deg, var(--brand-surface) 0%, var(--bg-sunken) 100%)',
-              }}
-            >
+            <section className="app-canvas flex-1 overflow-y-auto custom-scrollbar border-r border-brand-border/60">
               {children}
             </section>
             <footer className="w-full py-3 flex flex-wrap justify-center gap-x-8 gap-y-2 items-center border-t border-brand-border/70 shrink-0 bg-bg-surface/90">

@@ -514,13 +514,13 @@ function ArsiparisDokumenDetailPage() {
   const dariKetuaTim = dokumen.jalur === DOKUMEN_JALUR.KETUA_TIM
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
         <div className="flex items-center gap-3">
           <Link
             to="/kasubag/inbox"
             aria-label="Kembali ke Pengklasifikasian Dokumen"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
           >
             <ChevronLeft size={18} />
           </Link>
@@ -528,7 +528,7 @@ function ArsiparisDokumenDetailPage() {
             <h1 className="line-clamp-2 font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
               {dokumen.judul}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
               <Banknote size={13} className="text-zinc-500" />
               <span className="font-medium text-zinc-800">Kepala Sub Bagian Umum</span>
               <ChevronRight size={12} className="text-zinc-300" />

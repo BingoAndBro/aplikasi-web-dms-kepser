@@ -401,7 +401,7 @@ function KelengkapanPage() {
   const anggotaItems = filteredByRole(false)
 
   return (
-    <PageLayout className="bg-brand-surface px-4 pb-10 pt-8 sm:px-6 lg:px-8">
+    <PageLayout className="px-4 pb-10 pt-8 sm:px-6 lg:px-8">
       <div className="space-y-5">
         <AdminPageHeader
           className={adminContentWideClassName + ' pt-1'}

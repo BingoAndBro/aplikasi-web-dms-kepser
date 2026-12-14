@@ -708,7 +708,7 @@ function AjukanDokumenPage() {
           : 'Pantau pada detail dokumen'
 
     return (
-      <PageLayout className="min-h-full bg-bg-surface px-4 py-6 sm:px-6 lg:px-8">
+      <PageLayout className="min-h-full px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex min-h-[calc(100vh-9rem)] items-center justify-center">
           <div className="mx-auto flex w-full max-w-3xl flex-col items-center text-center">
             <div className="flex size-20 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-600">
@@ -782,13 +782,13 @@ function AjukanDokumenPage() {
   }
 
   return (
-    <PageLayout className="min-h-full bg-bg-surface px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
+    <PageLayout className="min-h-full px-4 py-4 sm:px-6 lg:px-7 lg:py-5">
       <div className="mx-auto max-w-[92rem] space-y-4">
         <div className="flex items-center gap-3">
           <Link
             to="/pegawai"
             aria-label="Kembali ke dashboard pegawai"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition hover:bg-zinc-200 hover:text-zinc-800"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-bg-surface text-zinc-600 transition hover:border-brand-border-strong hover:bg-brand-surface-strong hover:text-zinc-950"
           >
             <ChevronLeft size={18} />
           </Link>
@@ -796,7 +796,7 @@ function AjukanDokumenPage() {
             <h1 className="font-headline text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
               Ajukan Dokumen Baru
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
               <FileText size={13} className="text-zinc-500" />
               <span className="font-medium text-zinc-800">Sistem Manajemen</span>
               <ChevronRight size={12} className="text-zinc-300" />
