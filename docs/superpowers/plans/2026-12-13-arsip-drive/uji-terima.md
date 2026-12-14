@@ -105,6 +105,7 @@ Putuskan akun K di DMS, hapus folder `DMS Kepser` di akun K, lalu hapus izin DMS
 ## 2. Memasang di server kantor
 
 A2 sampai A8, Laporan Kinerja gabungan (Spec B), dan tautan berkas (Spec C) dipasang **sekaligus**. Jangan melompati langkah 1 dan 2.
+Perintah lengkapnya ada di `docs/panduan-instalasi-server-satker.md` langkah 13.
 
 1. **Di versi lama**, cabut semua tautan Google Drive, lalu tunggu statusnya **terhapus** dan daftar "Perlu dihapus manual di Drive" kosong.
    Versi baru tidak mengenal salinan lama, dan migrasi `0027` menolak berjalan selama masih ada yang aktif.
