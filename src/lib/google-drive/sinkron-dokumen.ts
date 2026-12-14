@@ -21,12 +21,12 @@ import {
   cariFolder,
   cariFolderTertinggal,
   catatanFolderHilang,
-  kunciFolderDokumen,
   langkahFolderBersama,
   langkahFolderDokumen,
   type Langkah,
 } from '#/lib/google-drive/folder-arsip'
 import { lanjutkanDriveJob } from '#/lib/google-drive/jobs'
+import { kunciFolderDokumen } from '#/lib/google-drive/kunci-folder'
 import {
   keadaanArsipSeharusnya,
   type AlasanTidakAda,
@@ -41,6 +41,7 @@ import {
   type KonteksDrive,
   type SambunganDrive,
 } from '#/lib/google-drive/sambungan'
+import { majukanTautan } from '#/lib/google-drive/sinkron-tautan'
 
 type Konteks = KonteksDrive & {
   arsip: DriveArsipDokumen
@@ -70,6 +71,7 @@ export function buatHandlerSinkronDokumen(sambungan: SambunganDrive = {}): Drive
             .update(driveArsipDokumen)
             .set({ status: rencana.status, alasanHapus: rencana.alasan ?? null, diperbaruiPada: now() })
             .where(eq(driveArsipDokumen.id, arsip.id))
+          await majukanTautan(db, { arsipDokumenId: arsip.id, now: now() })
           return { hasil: 'SELESAI' }
         }
         if (now().getTime() - mulai >= DRIVE_IRISAN_MS) {

@@ -1,32 +1,41 @@
 /**
- * Menjalankan E2E alur PJ Kegiatan di lingkungan sekali pakai:
+ * Menjalankan E2E di lingkungan sekali pakai:
  *
- *   npx tsx tests/e2e/jalankan-terisolasi.ts
+ *   npx tsx tests/e2e/jalankan-terisolasi.ts                  semua alur
+ *   npx tsx tests/e2e/jalankan-terisolasi.ts pj-kegiatan      alur PJ Kegiatan saja
+ *   npx tsx tests/e2e/jalankan-terisolasi.ts arsip-drive      alur arsip Google Drive saja
  *
- * Basis data baru (`dms_kepser_e2e_<waktu>`), folder penyimpanan sementara, dan
- * server sendiri di port 3100 dibuat untuk satu kali jalan, lalu dihapus lagi.
- * Basis data pengembangan dan folder storage yang asli tidak disentuh.
+ * Tiap alur mendapat basis data baru (`dms_kepser_e2e_<waktu>`), folder penyimpanan sementara, dan
+ * server sendiri di port 3100, lalu semuanya dihapus lagi. Basis data pengembangan dan folder storage
+ * yang asli tidak disentuh. Google Drive memakai tiruan (`google-tiruan.ts`).
  * Alamat server PostgreSQL diambil dari DATABASE_URL di `.env.migration`.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { request } from 'node:https'
+import { spawn } from 'node:child_process'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { chromium } from '@playwright/test'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
 import { buatBasisDataSementara, isiDataDasar, jalankanMigrasi } from '../helpers/basis-data-sementara'
+import { nyalakanGoogleTiruan } from './google-tiruan'
+import { envServer, nyalakanServer } from './server-sementara'
 
 const PORT = 3100
-const BASE_URL = `https://127.0.0.1:${PORT}`
-const SPEC = 'tests/e2e/ketua-tim-flow.spec.ts'
-const TUNGGU_SERVER_MS = 120_000
 
-async function isiData(databaseUrl: string, kataSandi: string) {
+type Google = Awaited<ReturnType<typeof nyalakanGoogleTiruan>> & { kunci: Buffer }
+type Bahan = { databaseUrl: string; storageRoot: string; kataSandi: string; google?: Google }
+type Alur = { spec: string; pakaiGoogle?: boolean; isiData: (bahan: Bahan) => Promise<void> }
+
+const ALUR: Record<string, Alur> = {
+  'pj-kegiatan': { spec: 'tests/e2e/ketua-tim-flow.spec.ts', isiData: isiAlurPjKegiatan },
+  'arsip-drive': { spec: 'tests/e2e/arsip-drive-flow.spec.ts', isiData: isiAlurArsipDrive, pakaiGoogle: true },
+}
+
+async function isiAlurPjKegiatan({ databaseUrl, kataSandi }: Bahan) {
   const { hashPassword } = await import('../../src/lib/auth/password')
   const { SEED_MASTER_IDS } = await import('../../src/db/seed/constants')
   const { dokumenTransaksi } = await import('../../src/db/schema/dokumen')
@@ -73,70 +82,80 @@ async function isiData(databaseUrl: string, kataSandi: string) {
   }
 }
 
-function serverMenjawab(): Promise<boolean> {
-  return new Promise((resolve) => {
-    // Sertifikat pengembangan ditandatangani sendiri; hanya untuk 127.0.0.1.
-    const req = request(`${BASE_URL}/login`, { rejectUnauthorized: false, timeout: 60_000 }, (res) => {
-      res.resume()
-      resolve(res.statusCode === 200)
+/** Dua dokumen selesai milik satu pegawai, dan akun Drive yang sudah terhubung. */
+async function isiAlurArsipDrive({ databaseUrl, storageRoot, kataSandi, google }: Bahan) {
+  const { hashPassword } = await import('../../src/lib/auth/password')
+  const { encryptRefreshToken } = await import('../../src/lib/google-drive/token-crypto')
+  const { SEED_MASTER_IDS } = await import('../../src/db/seed/constants')
+  const { dokumenTransaksi } = await import('../../src/db/schema/dokumen')
+  const { driveFolder, googleDriveAkun } = await import('../../src/db/schema/app')
+
+  const pool = new Pool({ connectionString: databaseUrl })
+  try {
+    const db = drizzle(pool)
+    await jalankanMigrasi(pool)
+    const { kegiatanId, komponenId, idPengguna } = await isiDataDasar(db, {
+      passwordHash: await hashPassword(kataSandi),
+      pengguna: [['e2e.pegawai', 'PEGAWAI'], ['e2e.admin', 'ADMIN']],
     })
-    req.on('error', () => resolve(false))
-    req.on('timeout', () => { req.destroy(); resolve(false) })
-    req.end()
-  })
-}
+    const pembuat = idPengguna['e2e.pegawai']
+    for (const nama of ['Budi', 'Sari']) {
+      const url = `${pembuat}/${randomUUID()}/${randomUUID()}.pdf`
+      const tujuan = join(storageRoot, ...url.split('/'))
+      mkdirSync(dirname(tujuan), { recursive: true })
+      writeFileSync(tujuan, `isi ${nama}`)
+      await db.insert(dokumenTransaksi).values({
+        judul: `E2E Translok ${nama}`,
+        fungsiId: SEED_MASTER_IDS.fungsi,
+        kegiatanJenisId: kegiatanId,
+        komponenId,
+        jenisPermintaanId: SEED_MASTER_IDS.jenisPermintaan,
+        kategoriPermintaanId: SEED_MASTER_IDS.kategoriPermintaan,
+        detailPermintaanId: SEED_MASTER_IDS.detailPermintaan,
+        status: 'COMPLETED',
+        tahun: 2026,
+        tanggal: '2026-12-01',
+        nominalRealisasi: '500000',
+        createdBy: pembuat,
+        lampiranUrls: [{ nama: `Kuitansi ${nama}.pdf`, url, kelengkapan_id: 'lainnya', uploaded_at: new Date().toISOString() }],
+      })
+    }
 
-async function tungguServer(server: ChildProcess) {
-  const batas = Date.now() + TUNGGU_SERVER_MS
-  while (Date.now() < batas) {
-    if (server.exitCode !== null) throw new Error(`Server berhenti lebih dulu. Apakah port ${PORT} sedang dipakai?`)
-    if (await serverMenjawab()) return
-    await new Promise(resolve => setTimeout(resolve, 1000))
+    // Keadaan sesudah ADMIN menekan Hubungkan; login Google-nya tidak ikut ditiru.
+    const [akun] = await db.insert(googleDriveAkun).values({
+      email: 'arsip.kantor@gmail.com',
+      status: 'AKTIF',
+      dihubungkanOleh: idPengguna['e2e.admin'],
+      refreshTokenEnc: encryptRefreshToken('tiruan', google!.kunci),
+    }).returning({ id: googleDriveAkun.id })
+    const akar = await google!.drive.createFolder({ name: 'DMS Kepser', appProperties: {} })
+    await db.insert(driveFolder).values({
+      akunId: akun.id, kunci: 'AKAR', nama: 'DMS Kepser', driveId: akar.id, url: `https://drive.google.com/drive/folders/${akar.id}`,
+    })
+  } finally {
+    await pool.end()
   }
-  throw new Error('Server tidak siap dalam 2 menit.')
 }
 
-async function main(): Promise<number> {
-  if (await serverMenjawab()) throw new Error(`Port ${PORT} sedang dipakai server lain.`)
-
+async function jalankan({ spec, isiData, pakaiGoogle }: Alur): Promise<number> {
   const basisData = await buatBasisDataSementara('e2e')
-  const databaseUrl = basisData.url
   const storageRoot = mkdtempSync(join(tmpdir(), 'dms-e2e-'))
   const kataSandi = `E2e-${randomBytes(12).toString('hex')}`
-  let server: ChildProcess | undefined
+  const google = pakaiGoogle ? { ...await nyalakanGoogleTiruan(), kunci: randomBytes(32) } : undefined
+  let matikanServer: (() => Promise<void>) | undefined
 
   try {
     console.log(`Basis data sementara: ${basisData.nama}`)
-    await isiData(databaseUrl, kataSandi)
-
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      DATABASE_URL: databaseUrl,
-      DMS_LOCAL_STORAGE_ROOT: storageRoot,
-      DMS_FILE_TOKEN_SECRET: randomBytes(32).toString('hex'),
-      DMS_SESSION_COOKIE_SECURE: 'false',
-      APP_URL: BASE_URL,
-      // Dikosongkan supaya `.env` tidak mengisinya: E2E ini tidak boleh memanggil Google.
-      GOOGLE_OAUTH_CLIENT_ID: '',
-      GOOGLE_OAUTH_CLIENT_SECRET: '',
-      DMS_DRIVE_TOKEN_KEY: '',
-      HOST: '127.0.0.1',
-      PORT: String(PORT),
-    }
-
-    server = spawn(
-      process.execPath,
-      ['node_modules/vite/bin/vite.js', 'dev', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
-      { env, stdio: ['ignore', 'ignore', 'inherit'] },
-    )
-    await tungguServer(server)
+    await isiData({ databaseUrl: basisData.url, storageRoot, kataSandi, google })
+    const env = envServer({ port: PORT, databaseUrl: basisData.url, storageRoot, google })
+    matikanServer = await nyalakanServer(PORT, env)
 
     return await new Promise<number>((resolve, reject) => {
-      const tes = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', SPEC, '--reporter=list'], {
+      const tes = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', spec, '--reporter=list'], {
         env: {
           ...env,
-          PLAYWRIGHT_BASE_URL: BASE_URL,
-          E2E_DATABASE_URL: databaseUrl,
+          PLAYWRIGHT_BASE_URL: env.APP_URL,
+          E2E_DATABASE_URL: basisData.url,
           E2E_STORAGE_ROOT: storageRoot,
           E2E_KATA_SANDI: kataSandi,
           // Tanpa unduhan Chromium milik Playwright, pakai Google Chrome yang terpasang.
@@ -148,15 +167,24 @@ async function main(): Promise<number> {
       tes.on('exit', code => resolve(code ?? 1))
     })
   } finally {
-    if (server && server.exitCode === null) {
-      const berhenti = new Promise(resolve => server!.once('exit', resolve))
-      server.kill()
-      await berhenti
-    }
+    await matikanServer?.()
+    await google?.tutup()
     await basisData.hapus()
     rmSync(storageRoot, { recursive: true, force: true })
     console.log('Server, basis data, dan folder sementara sudah dihapus.')
   }
+}
+
+async function main(): Promise<number> {
+  const diminta = process.argv.slice(2)
+  const asing = diminta.find(nama => !(nama in ALUR))
+  if (asing) throw new Error(`Alur "${asing}" tidak ada. Pilihan: ${Object.keys(ALUR).join(', ')}`)
+  let kode = 0
+  for (const nama of diminta.length > 0 ? diminta : Object.keys(ALUR)) {
+    console.log(`\n== ${nama} ==`)
+    kode = await jalankan(ALUR[nama]) || kode
+  }
+  return kode
 }
 
 main()

@@ -2,34 +2,15 @@
 // sekali pakai. Tanpa itu tes ini dilewati, supaya tidak menulis ke basis data pengembangan.
 import { readdirSync } from 'node:fs'
 
-import { expect as baseExpect, test, type Page } from '@playwright/test'
-import { Client } from 'pg'
+import { test, type Page } from '@playwright/test'
 
-const KATA_SANDI = process.env.E2E_KATA_SANDI ?? ''
+import { KATA_SANDI, OPSI_HALAMAN, expect, kueri, masuk } from './bantuan'
+
 const JUDUL = 'E2E Honor Petugas'
 
-// Server dev menyusun tiap halaman saat pertama dibuka, jadi lebih lambat dari batas bawaan 5 detik.
-const expect = baseExpect.configure({ timeout: 30_000 })
-
 test.skip(!KATA_SANDI, 'Jalankan lewat tests/e2e/jalankan-terisolasi.ts')
-test.use({
-  ignoreHTTPSErrors: true,
-  viewport: { width: 1440, height: 1000 },
-  actionTimeout: 30_000,
-  navigationTimeout: 60_000,
-  channel: process.env.E2E_CHANNEL || undefined,
-})
+test.use(OPSI_HALAMAN)
 test.describe.configure({ mode: 'serial', timeout: 240_000 })
-
-async function kueri<T>(sql: string, nilai: unknown[]): Promise<T[]> {
-  const client = new Client({ connectionString: process.env.E2E_DATABASE_URL })
-  await client.connect()
-  try {
-    return (await client.query(sql, nilai)).rows as T[]
-  } finally {
-    await client.end()
-  }
-}
 
 async function dokumenDiDatabase(judul: string) {
   const [row] = await kueri<{ id: string; status: string; jalur: string; nominal: string }>(
@@ -45,22 +26,6 @@ async function aksiDokumen(id: string) {
     [id],
   )
   return rows.map(row => row.aksi)
-}
-
-async function masuk(page: Page, username: string) {
-  await page.context().clearCookies()
-  await page.goto('/login')
-  await page.evaluate(() => localStorage.clear())
-  await page.goto('/login')
-  // Tombol lihat kata sandi baru muncul setelah React aktif; sebelum itu isian bisa hilang.
-  await expect(async () => {
-    await page.getByPlaceholder('Masukkan password').fill('')
-    await page.getByPlaceholder('Masukkan password').fill(KATA_SANDI)
-    await expect(page.getByRole('button', { name: 'Lihat password' })).toBeVisible({ timeout: 1000 })
-  }).toPass({ timeout: 60_000 })
-  await page.getByPlaceholder('Masukkan username/NIP').fill(username)
-  await page.getByRole('button', { name: 'Masuk', exact: true }).click()
-  await page.waitForURL(url => url.pathname !== '/login')
 }
 
 /** Total nominal yang dihitung Nominal Realisasi, dibaca lewat API dengan sesi PPK. */

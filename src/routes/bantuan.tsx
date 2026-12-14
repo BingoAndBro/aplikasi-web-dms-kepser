@@ -83,6 +83,24 @@ const FAQ_ITEMS: FaqItem[] = [
     answer: 'Log Aktivitas mencatat riwayat aktivitas Anda di sistem, seperti pengajuan, validasi, atau perubahan dokumen. Gunakan menu ini untuk menelusuri kembali kapan sebuah tindakan dilakukan.',
   },
   {
+    id: 'umum-arsip-drive',
+    category: 'UMUM',
+    question: 'Bagaimana cara membuka Arsip Kantor di Google Drive?',
+    answer: 'Buka Profil, isi email akun Google Anda pada bagian "Arsip Kantor di Google Drive", lalu simpan. Setelah aksesnya siap, tombol "Buka Arsip Kantor" muncul di Dashboard. Buka dengan akun Google yang emailnya Anda isi. Arsip berisi semua dokumen yang sudah selesai dan bisa dibuka dari luar kantor. Jika emailnya ditolak, pastikan email itu memang akun Google.',
+  },
+  {
+    id: 'umum-bagikan-tautan',
+    category: 'UMUM',
+    question: 'Apa beda tiga jenis tautan di "Bagikan Tautan"?',
+    answer: '"DMS · Wajib login" hanya bisa dibuka pengguna DMS dari jaringan kantor. "DMS · Tanpa login" bisa dibuka siapa saja di jaringan kantor. "Google Drive" bisa dibuka dari mana saja oleh pegawai yang sudah mengisi email Google dan oleh email di luar pegawai yang Anda tambahkan. Semua tautan berlaku sampai dicabut di "Riwayat Tautan".',
+  },
+  {
+    id: 'umum-email-luar',
+    category: 'UMUM',
+    question: 'Bagaimana memberi akses dokumen kepada orang di luar pegawai?',
+    answer: 'Di halaman laporan, pilih "Bagikan Tautan", lalu "Google Drive", dan tambahkan email Google orang tersebut (paling banyak 10 per tautan). Ia hanya bisa membuka dokumen di tautan itu. Cabut emailnya atau tautannya di "Riwayat Tautan" setelah tidak diperlukan. File yang sudah diunduhnya tidak bisa ditarik kembali.',
+  },
+  {
     id: 'pegawai-ajukan',
     category: 'PEGAWAI',
     question: 'Bagaimana cara mengajukan dokumen baru?',
@@ -195,6 +213,18 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'ADMIN',
     question: 'Di mana saya mengatur jenis, kategori, dan kelengkapan dokumen?',
     answer: 'Data referensi dokumen dikelola pada menu "Jenis Permintaan", "Kategori Permintaan", "Detail Permintaan", dan "Kelengkapan Dokumen" di bawah bagian Referensi Dokumen.',
+  },
+  {
+    id: 'admin-tautan',
+    category: 'ADMIN',
+    question: 'Bagaimana memeriksa dan mencabut tautan yang dibagikan pengguna?',
+    answer: 'Buka menu "Tautan Dibagikan". Gunakan filter penanda untuk menemukan tautan yang berumur lebih dari 1 tahun atau yang akun pembuatnya sudah nonaktif, lalu pilih "Cabut" bila tidak diperlukan lagi. Penanda tidak mencabut tautan secara otomatis, dan pencabutan tidak bisa dibatalkan.',
+  },
+  {
+    id: 'admin-drive',
+    category: 'ADMIN',
+    question: 'Arsip di Google Drive tidak lengkap atau berubah, apa yang harus dilakukan?',
+    answer: 'Buka "Pengaturan Aplikasi", bagian Google Drive, lalu pilih "Periksa sekarang". DMS mengembalikan folder atau file yang hilang, berganti nama, atau berpindah. Jika muncul "Buat ulang", banyak isi arsip hilang sekaligus; pastikan dulu penyebabnya di Google Drive. Jika akun diminta dihubungkan ulang, ikuti langkah "Hubungkan ulang" dengan akun yang sama.',
   },
   {
     id: 'admin-settings',

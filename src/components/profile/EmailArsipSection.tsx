@@ -1,28 +1,23 @@
 /** Bagian "Arsip Kantor di Google Drive" di Profil. Tidak dirender untuk ADMIN. */
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderOpen, Loader2, Mail } from 'lucide-react'
 
 import { HASH_EMAIL_ARSIP, HASH_GANTI_EMAIL } from '#/components/dashboard/KartuArsipDrive'
+import { FormulirEmailArsip, pesanGalatEmail } from '#/components/google-drive/FormulirEmailArsip'
 import { CekBukaArsip, TombolBukaArsip, useArsipPegawai } from '#/components/google-drive/arsip-pegawai'
 import { useAppToast } from '#/components/ui/AppToast'
 import { Button } from '#/components/ui/button'
 import { ConfirmDialog } from '#/components/ui/ConfirmDialog'
-import { Input } from '#/components/ui/input'
-import { ApiError, apiMutation } from '#/lib/api-mutation'
+import { apiMutation } from '#/lib/api-mutation'
 import { GOOGLE_DRIVE_API } from '#/lib/constants/routes'
-import { emailArsipRequestSchema } from '#/lib/schemas/google-drive'
 
 const TOMBOL_KEDUA = 'h-10 rounded-xl px-4 text-sm font-bold'
-const pesanGalat = (error: unknown) =>
-  error instanceof ApiError && error.message ? error.message : 'Email belum tersimpan. Coba lagi.'
 
 export function EmailArsipSection({ onEmailBerubah }: { onEmailBerubah: (email: string | null) => void }) {
   const { showToast } = useAppToast()
   const { arsip, gagal, muat } = useArsipPegawai()
   const [mengubah, setMengubah] = useState(false)
-  const [email, setEmail] = useState<string | null>(null)
-  const [galat, setGalat] = useState<string | null>(null)
-  const [konfirmasi, setKonfirmasi] = useState<'SIMPAN' | 'KOSONGKAN' | null>(null)
+  const [konfirmasi, setKonfirmasi] = useState(false)
   const [menyimpan, setMenyimpan] = useState(false)
   const bagianRef = useRef<HTMLElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -39,46 +34,29 @@ export function EmailArsipSection({ onEmailBerubah }: { onEmailBerubah: (email: 
 
   if (gagal && !arsip) return null
   const formulir = arsip !== null && (mengubah || !arsip.email || arsip.keadaan === 'DITOLAK')
-  const isian = email ?? arsip?.email_awal ?? ''
 
   function bukaFormulir() {
     setMengubah(true)
-    setGalat(null)
     requestAnimationFrame(() => inputRef.current?.focus())
   }
 
-  function periksa(event: FormEvent) {
-    event.preventDefault()
-    const hasil = emailArsipRequestSchema.safeParse({ email: isian })
-    if (!hasil.success || !hasil.data.email) {
-      setGalat(hasil.success ? 'Email wajib diisi' : hasil.error.issues[0].message)
-      inputRef.current?.focus()
-      return
-    }
-    setGalat(null)
-    setEmail(hasil.data.email)
-    setKonfirmasi('SIMPAN')
+  async function selesaiSimpan(email: string) {
+    onEmailBerubah(email || null)
+    await muat()
+    setMengubah(false)
   }
 
-  async function simpan(tujuan: string) {
+  async function kosongkan() {
     setMenyimpan(true)
     try {
-      await apiMutation(GOOGLE_DRIVE_API.ARSIP_EMAIL, { method: 'PUT', body: { email: tujuan } })
-      onEmailBerubah(tujuan || null)
-      await muat()
-      setMengubah(false)
-      setEmail(null)
-      showToast({
-        title: 'Berhasil',
-        description: tujuan ? 'Email tersimpan.' : 'Email dikosongkan dan aksesnya dicabut.',
-        variant: 'success',
-      })
+      await apiMutation(GOOGLE_DRIVE_API.ARSIP_EMAIL, { method: 'PUT', body: { email: '' } })
+      await selesaiSimpan('')
+      showToast({ title: 'Berhasil', description: 'Email dikosongkan dan aksesnya dicabut.', variant: 'success' })
     } catch (error) {
-      setGalat(pesanGalat(error))
-      if (!tujuan) showToast({ title: 'Gagal', description: pesanGalat(error), variant: 'error' })
+      showToast({ title: 'Gagal', description: pesanGalatEmail(error), variant: 'error' })
     } finally {
       setMenyimpan(false)
-      setKonfirmasi(null)
+      setKonfirmasi(false)
     }
   }
 
@@ -113,33 +91,12 @@ export function EmailArsipSection({ onEmailBerubah }: { onEmailBerubah: (email: 
           )}
 
           {formulir ? (
-            <form onSubmit={periksa} noValidate className="space-y-2">
-              <label htmlFor="email-arsip-input" className="block text-xs font-bold text-text-strong">Email Google</label>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  id="email-arsip-input"
-                  ref={inputRef}
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nama@gmail.com"
-                  value={isian}
-                  disabled={menyimpan}
-                  aria-invalid={galat !== null}
-                  aria-describedby={galat ? 'email-arsip-galat' : undefined}
-                  onChange={(event) => { setEmail(event.target.value); setGalat(null) }}
-                  className="h-10 sm:max-w-sm"
-                />
-                <Button type="submit" className="h-10 rounded-xl bg-brand-solid px-5 text-sm font-bold text-white hover:bg-brand-solid-hover" disabled={menyimpan}>
-                  Simpan
-                </Button>
-                {mengubah && arsip.email && arsip.keadaan !== 'DITOLAK' && (
-                  <Button type="button" variant="outline" className={TOMBOL_KEDUA} disabled={menyimpan} onClick={() => { setMengubah(false); setEmail(null); setGalat(null) }}>
-                    Batal
-                  </Button>
-                )}
-              </div>
-              {galat && <p id="email-arsip-galat" role="alert" className="text-xs font-semibold text-danger-text">{galat}</p>}
-            </form>
+            <FormulirEmailArsip
+              awal={arsip.email ?? arsip.email_awal ?? ''}
+              inputRef={inputRef}
+              onTersimpan={selesaiSimpan}
+              onBatal={mengubah && arsip.email && arsip.keadaan !== 'DITOLAK' ? () => setMengubah(false) : undefined}
+            />
           ) : (
             <p className="flex items-center gap-2 break-all text-sm font-bold text-text-strong">
               <Mail size={15} className="shrink-0 text-text-muted" />
@@ -166,7 +123,7 @@ export function EmailArsipSection({ onEmailBerubah }: { onEmailBerubah: (email: 
               {arsip.keadaan === 'SIAP' && arsip.url && <TombolBukaArsip url={arsip.url}>Buka Arsip Kantor di Drive</TombolBukaArsip>}
               <Button type="button" variant="outline" className={TOMBOL_KEDUA} onClick={bukaFormulir}>Ganti email</Button>
               {arsip.boleh_kosong && (
-                <Button type="button" variant="outline" className={TOMBOL_KEDUA} onClick={() => setKonfirmasi('KOSONGKAN')}>Kosongkan</Button>
+                <Button type="button" variant="outline" className={TOMBOL_KEDUA} onClick={() => setKonfirmasi(true)}>Kosongkan</Button>
               )}
             </div>
           )}
@@ -184,31 +141,14 @@ export function EmailArsipSection({ onEmailBerubah }: { onEmailBerubah: (email: 
       )}
 
       <ConfirmDialog
-        open={konfirmasi === 'SIMPAN'}
-        onOpenChange={(open) => { if (!open && !menyimpan) setKonfirmasi(null) }}
-        title="Email ini sudah benar?"
-        tone="warning"
-        icon={<Mail className="size-6" />}
-        confirmLabel="Ya, simpan"
-        cancelLabel="Periksa lagi"
-        pending={menyimpan}
-        onConfirm={() => simpan(isian)}
-      >
-        <p className="break-all rounded-xl border border-border-default bg-bg-sunken px-4 py-3 text-center text-base font-extrabold text-text-strong">{isian}</p>
-        <p className="text-center text-sm leading-6 text-text-muted">
-          Pemilik email ini bisa melihat dan mengunduh <strong className="text-text-strong">seluruh arsip dokumen kantor</strong>.
-          Bila salah ketik, orang lain yang mendapat aksesnya.
-        </p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={konfirmasi === 'KOSONGKAN'}
-        onOpenChange={(open) => { if (!open && !menyimpan) setKonfirmasi(null) }}
+        open={konfirmasi}
+        onOpenChange={(open) => { if (!open && !menyimpan) setKonfirmasi(false) }}
         title="Kosongkan email?"
         description="Akses lewat email ini dicabut. Arsip tetap bisa dibuka dengan akun kantor."
         tone="warning"
         confirmLabel="Kosongkan"
         pending={menyimpan}
-        onConfirm={() => simpan('')}
+        onConfirm={kosongkan}
       />
     </section>
   )

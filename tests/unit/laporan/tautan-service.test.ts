@@ -34,9 +34,17 @@ const mocks = vi.hoisted(() => ({
   createLogicalPathFileResponse: vi.fn(),
   createManualArsipAttachmentFileResponse: vi.fn(),
   getDriveAvailability: vi.fn(),
+  sudahKonfirmasiEmail: vi.fn(),
+  buatTautanDrive: vi.fn(),
 }))
 
 vi.mock('#/lib/google-drive/availability', () => ({ getDriveAvailability: mocks.getDriveAvailability }))
+
+vi.mock('#/lib/google-drive/email-akses', () => ({ sudahKonfirmasiEmail: mocks.sudahKonfirmasiEmail }))
+vi.mock('#/lib/google-drive/tautan-arsip', () => ({
+  AkunDriveBergantiError: class AkunDriveBergantiError extends Error {},
+  buatTautanDrive: mocks.buatTautanDrive,
+}))
 
 vi.mock('#/lib/laporan/tautan-repository', () => mocks.repository)
 
@@ -88,6 +96,8 @@ import {
   resolveActiveTautan,
   toTautanListItem,
 } from '#/lib/laporan/tautan'
+import { TautanEmailError } from '#/lib/google-drive/email-tautan'
+import { AkunDriveBergantiError } from '#/lib/google-drive/tautan-arsip'
 import { streamDocumentZip } from '#/lib/export/document-zip'
 import { buildLaporanZipEntries, buildManualArsipZipEntries } from '#/lib/export/laporan-zip-entries'
 import { buildTautanLampiranLinkPath } from '#/lib/laporan/tautan-lampiran-link'
@@ -111,6 +121,7 @@ function request(overrides: Partial<CreateTautanRequest> = {}): CreateTautanRequ
     keterangan: 'Periode: Oktober 2026',
     dokumen_ids: [DOC_A],
     manual_arsip_ids: [],
+    email_luar: [],
     ...overrides,
   }
 }
@@ -132,12 +143,8 @@ function tautanRow(overrides: Record<string, unknown> = {}) {
     lastAccessedAt: null,
     jumlahAkses: 0,
     driveAkunId: null,
-    driveFolderId: null,
     driveFolderUrl: null,
     driveStatus: null as LaporanTautanDriveStatus | null,
-    driveDaftarIsiFileId: null,
-    driveFolderDicobaPada: null,
-    driveDokumenDilewati: [],
     creatorDisplayName: 'Budi Santoso',
     creatorNamaLengkap: null,
     creatorUsername: 'budi',
@@ -787,7 +794,6 @@ describe('tautan per lampiran (/lampiran/...)', () => {
 describe('tautan DRIVE (section 08)', () => {
   const AKUN_ID = '22222222-2222-4222-8222-222222222222'
   it.each([
-    ['SEDANG_DIPERBARUI', 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai'],
     ['BELUM_DIKONFIGURASI', 'Fitur Google Drive belum dikonfigurasi'],
     ['BELUM_ADA_AKUN', 'Belum ada akun Google Drive terhubung — hubungi Admin'],
     ['PERLU_HUBUNG_ULANG', 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin'],
@@ -798,26 +804,61 @@ describe('tautan DRIVE (section 08)', () => {
 
     expect(result).toEqual({ ok: false, status: 409, error: pesan, kode: alasan })
     expect(mocks.repository.selectSayaDokumenIds).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
+    expect(mocks.buatTautanDrive).not.toHaveBeenCalled()
   })
 
-  it('rejects more than 500 documents with 413 before checking or touching Google Drive', async () => {
-    const ids = Array.from({ length: 501 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`)
+  describe('membuat tautan DRIVE', () => {
+    const BARIS = tautanRow({ akses: 'DRIVE', driveStatus: 'MENUNGGU' })
+    beforeEach(() => {
+      mocks.getDriveAvailability.mockResolvedValue({ tersedia: true, alasan: null, akunId: AKUN_ID })
+      mocks.sudahKonfirmasiEmail.mockResolvedValue(true)
+      mocks.repository.selectSayaDokumenIds.mockResolvedValue([DOC_A])
+      mocks.buatTautanDrive.mockReset()
+      mocks.buatTautanDrive.mockResolvedValue(BARIS)
+    })
+    const buat = (overrides: Partial<CreateTautanRequest> = {}, roles?: string[]) =>
+      createTautanForSession(session(roles), request({ akses: 'DRIVE', ...overrides }))
 
-    const result = await createTautanForSession(session(), request({ akses: 'DRIVE', dokumen_ids: ids }))
+    it('menyimpan dokumen dalam cakupan pembuat beserta email luarnya', async () => {
+      const result = await buat({ dokumen_ids: [DOC_A, DOC_OUTSIDE], email_luar: ['mitra@luar.test'] })
 
-    expect(result).toMatchObject({ ok: false, status: 413 })
-    expect(mocks.getDriveAvailability).not.toHaveBeenCalled()
-    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
-  })
+      expect(result).toEqual({ ok: true, tautan: BARIS, jumlahDiabaikan: 1 })
+      expect(mocks.buatTautanDrive).toHaveBeenCalledWith(expect.objectContaining({
+        dokumenIds: [DOC_A], manualArsipIds: [], createdBy: USER_ID, emailLuar: ['mitra@luar.test'],
+      }))
+      expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
+    })
 
-  it('tidak pernah membuat tautan DRIVE walau Drive tersedia (tautan versi baru belum ada)', async () => {
-    mocks.getDriveAvailability.mockResolvedValue({ tersedia: true, alasan: null, akunId: AKUN_ID })
+    it('tidak dibatasi 500 dokumen, berbeda dengan tautan DMS', async () => {
+      const ids = Array.from({ length: 501 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`)
+      mocks.repository.selectSayaDokumenIds.mockResolvedValue(ids)
 
-    const result = await createTautanForSession(session(), request({ akses: 'DRIVE' }))
+      expect(await buat({ dokumen_ids: ids })).toMatchObject({ ok: true })
+      expect(mocks.buatTautanDrive.mock.calls[0][0].dokumenIds).toHaveLength(501)
+      for (const akses of ['LOGIN', 'PUBLIK'] as const) {
+        expect(await buat({ akses, dokumen_ids: ids })).toMatchObject({ ok: false, status: 413 })
+      }
+    })
 
-    expect(result).toMatchObject({ ok: false, status: 409, kode: 'SEDANG_DIPERBARUI' })
-    expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
+    it('pembuat yang belum mengonfirmasi email ditolak dengan kode; Kepala Sub Bagian Umum dilewati', async () => {
+      mocks.sudahKonfirmasiEmail.mockResolvedValue(false)
+
+      expect(await buat()).toMatchObject({ ok: false, status: 409, kode: 'EMAIL_BELUM_DIKONFIRMASI' })
+      expect(mocks.buatTautanDrive).not.toHaveBeenCalled()
+      expect(await buat({}, ['PEGAWAI', 'KEPALA_SUB_BAGIAN_UMUM'])).toMatchObject({ ok: true })
+    })
+
+    it('email luar yang tidak boleh dan akun yang baru diganti menjadi 409 dengan kode', async () => {
+      mocks.buatTautanDrive.mockRejectedValueOnce(new TautanEmailError('EMAIL_PEGAWAI', 'budi@kantor.test'))
+      expect(await buat({ email_luar: ['budi@kantor.test'] })).toEqual({
+        ok: false, status: 409, kode: 'EMAIL_PEGAWAI',
+        error: 'budi@kantor.test milik pegawai yang sudah punya akses arsip, tidak perlu ditambahkan',
+      })
+      mocks.buatTautanDrive.mockRejectedValueOnce(new AkunDriveBergantiError())
+      expect(await buat()).toMatchObject({ ok: false, status: 409, kode: 'BELUM_ADA_AKUN' })
+      mocks.buatTautanDrive.mockRejectedValueOnce(new Error('basis data mati'))
+      await expect(buat()).rejects.toThrow('basis data mati')
+    })
   })
 
   it('LOGIN / PUBLIK never consult Google Drive', async () => {
@@ -835,8 +876,6 @@ describe('tautan DRIVE (section 08)', () => {
       akses: 'DRIVE',
       driveAkunId: AKUN_ID,
       driveStatus: 'MENGUNGGAH',
-      driveFolderId: 'folder-rahasia-123',
-      driveDaftarIsiFileId: 'daftar-isi-rahasia-456',
       ...overrides,
     })
     const ringkasan = { selesai: 12, total: 40, galat: null, akunPerluHubungUlang: false }
@@ -865,8 +904,6 @@ describe('tautan DRIVE (section 08)', () => {
         drive_tertunda_akun: false,
       })
       const json = JSON.stringify(item)
-      expect(json).not.toContain('folder-rahasia-123')
-      expect(json).not.toContain('daftar-isi-rahasia-456')
       expect(json).not.toContain(TOKEN)
       expect(json).not.toContain(AKUN_ID)
     })

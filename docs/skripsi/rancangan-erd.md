@@ -800,6 +800,9 @@ Saran awal: **4.43–4.47 cukup Mermaid** (tata letak otomatisnya sudah terbaca)
 
 ## 10. Tambahan 22 Okt 2026 — Tautan Laporan dan Google Drive (pengembangan pasca-skripsi)
 
+> Tabel `laporan_tautan_drive_file`, relasi R-59 sampai R-62, dan sebagian kolom Drive di bagian ini **sudah dihapus** oleh migrasi `0028`.
+> Keadaan terkini ada di §12.
+
 Bagian 0–9 di atas adalah hasil verifikasi untuk naskah skripsi (22 tabel) dan **tidak diubah**. Bagian ini mencatat
 tabel yang ditambahkan sesudahnya di repo pengembangan: Tautan Laporan (migrasi `0022`, `0023`) dan salinan Google
 Drive (migrasi `0024`). Sumber kebenaran: `src/db/schema/app/` dan `drizzle/0022`–`0024` (ketiganya ditulis tangan).
@@ -885,3 +888,54 @@ tetap 26. Sumber kebenaran: `src/db/schema/dokumen/dokumen-transaksi.ts` dan `dr
 | `dokumen_transaksi` | CHECK `dokumen_transaksi_jalur_ketua_tim_material_check` | Jalur `KETUA_TIM` selalu material (`is_non_material` FALSE) dan berkomponen |
 | `dokumen_transaksi` | INDEX `idx_dokumen_transaksi_jalur_status` (`jalur`, `status`) | Daftar "Dokumen dari Ketua Tim" |
 | `laporan_tautan_drive_file` | CHECK `laporan_tautan_drive_file_keterangan_hapus_check` | Menggantikan §10.3: nilai bertambah `DIKEMBALIKAN` |
+
+## 12. Tambahan 14 Des 2026 — Arsip Kantor di Google Drive (pengembangan pasca-skripsi)
+
+Migrasi `0027` menambah tujuh tabel dan migrasi `0028` menghapus satu, sehingga jumlah tabel menjadi **32**. Sumber kebenaran:
+`src/db/schema/app/` dan `drizzle/0027`, `0028` (ditulis tangan).
+
+### 12.1 Entitas
+
+| No | Tabel (skema `app`) | Keterangan | Keunikan |
+|---|---|---|---|
+| 26 | `drive_folder` | Folder buatan DMS di satu akun Drive | (`akun_id`, `kunci`) |
+| 27 | `drive_arsip_dokumen` | Satu dokumen atau dokumen manual di arsip satu akun | (`akun_id`, `sumber`, `sumber_id`) |
+| 28 | `drive_arsip_file` | Satu lampiran di folder dokumennya | (`arsip_dokumen_id`, `sumber_kunci`) |
+| 29 | `drive_izin` | Pelihat yang diberikan DMS pada satu folder | (`folder_id`, `email`) |
+| 30 | `drive_akses_pegawai` | Email Google yang dikonfirmasi pegawai | PK `user_id`; `lower(email)` |
+| 31 | `laporan_tautan_item` | Satu dokumen arsip di satu tautan Drive | (`tautan_id`, `arsip_dokumen_id`) |
+| 32 | `laporan_tautan_email` | Email di luar pegawai pada satu tautan | (`tautan_id`, `email`) selama belum dicabut |
+
+`laporan_tautan_drive_file` (§10 No 25) dihapus. `drive_job.tautan_id` diganti `target_id` tanpa FK, karena yang ditunjuk tergantung
+jenis job. Kolom Drive di `laporan_tautan` tinggal `drive_akun_id`, `drive_status`, dan `drive_folder_url`.
+
+### 12.2 Relasi
+
+```mermaid
+erDiagram
+    google_drive_akun ||--o{ drive_folder : "memiliki"
+    drive_folder |o--o{ drive_folder : "memuat"
+    google_drive_akun ||--o{ drive_arsip_dokumen : "menyimpan"
+    drive_folder |o--o{ drive_arsip_dokumen : "menampung"
+    drive_arsip_dokumen ||--o{ drive_arsip_file : "berisi"
+    drive_folder ||--o{ drive_izin : "dibagikan"
+    users |o--o{ drive_izin : "menerima"
+    users ||--o| drive_akses_pegawai : "mengonfirmasi"
+    laporan_tautan ||--o{ laporan_tautan_item : "memuat"
+    drive_arsip_dokumen ||--o{ laporan_tautan_item : "dibagikan"
+    laporan_tautan ||--o{ laporan_tautan_email : "membuka akses"
+    dokumen_transaksi |o..o{ drive_arsip_dokumen : "disalin"
+    manual_arsip |o..o{ drive_arsip_dokumen : "disalin"
+```
+
+Dua relasi terakhir logis, bukan FK: catatan arsip harus bertahan setelah dokumennya dihapus permanen, supaya foldernya di Drive
+tetap bisa dihapus.
+
+### 12.3 Nilai yang bertambah
+
+| Tabel | Kolom | Nilai |
+|---|---|---|
+| `drive_job` | `jenis` | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `PERIKSA_ARSIP` |
+| `drive_job` | `galat_kategori` | `EMAIL_DITOLAK` |
+| `audit_log` | `entity_type` | `PENGGUNA` |
+| `audit_log` | `aksi` | `DRIVE_ARSIP_DIHAPUS`, `EMAIL_DRIVE_DIUBAH`, `TAUTAN_EMAIL_DITAMBAHKAN`, `TAUTAN_EMAIL_DICABUT`, `TAUTAN_DICABUT_ADMIN` |

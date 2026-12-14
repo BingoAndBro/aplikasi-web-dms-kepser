@@ -4,18 +4,18 @@
 // berganti. Setiap fungsi "langkah" mengembalikan satu pekerjaan berikutnya (atau null bila
 // sudah beres), supaya handler bisa membaca ulang keadaan dokumen di antara langkah.
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
-import type { DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { KUNCI_FOLDER_AKAR, driveFolder, type DriveFolder } from '#/db/schema/app/drive-folder'
 import { DRIVE_HTTP_TIMEOUT_MS, DRIVE_MY_DRIVE_ID } from '#/lib/google-drive/config'
 import { DriveApiError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
+import { emailSeharusnya } from '#/lib/google-drive/email-akses'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import type { LokasiArsip } from '#/lib/google-drive/keadaan-arsip'
+import { KUNCI_FOLDER_ARSIP } from '#/lib/google-drive/kunci-folder'
 import type { DriveExecutor, KonteksDrive } from '#/lib/google-drive/sambungan'
 import { BATAS_NAMA, NAMA_CADANGAN, bersihkanNama, buatPenamaUnik } from '#/lib/susunan/nama-arsip'
 
 export type Langkah = () => Promise<void>
 
-export const KUNCI_FOLDER_ARSIP = 'ARSIP'
 export const NAMA_FOLDER_ARSIP = 'Arsip'
 
 /**
@@ -30,18 +30,6 @@ export class FolderSedangDibuat extends Error {
     super('Folder arsip sedang dibuat proses lain')
     this.name = 'FolderSedangDibuat'
   }
-}
-
-export function kunciFolderDokumen(sumber: DriveArsipSumber, sumberId: string): string {
-  return `${sumber === 'DOKUMEN' ? 'DOKUMEN' : 'MANUAL'}:${sumberId}`
-}
-
-/** Kebalikan `kunciFolderDokumen`; null untuk folder bersama. */
-export function dokumenDariKunci(kunci: string): { sumber: DriveArsipSumber; sumberId: string } | null {
-  const [jenis, sumberId] = kunci.split(':')
-  if (jenis === 'DOKUMEN') return { sumber: 'DOKUMEN', sumberId }
-  if (jenis === 'MANUAL') return { sumber: 'MANUAL_ARSIP', sumberId }
-  return null
 }
 
 /** Isian baris folder yang hilang permanen di Drive: perlu dibuat ulang dengan link baru. */
@@ -82,10 +70,13 @@ export async function namaUnikDiInduk(
   return buatPenamaUnik(lain.map(row => row.nama))({ nama, maks })
 }
 
-async function siapkanBaris(
+/** Baris folder menurut kuncinya; dibuat bila belum ada. Di Drive belum tentu ada. */
+export async function siapkanBaris(
   db: DriveExecutor,
   { akunId, kunci, indukId, nama, maks }: { akunId: string; kunci: string; indukId: string; nama: string; maks: number },
 ): Promise<DriveFolder> {
+  const ada = await cariFolder(db, akunId, kunci)
+  if (ada) return ada
   await db
     .insert(driveFolder)
     .values({ akunId, kunci, indukId, nama: await namaUnikDiInduk(db, { indukId, nama, maks }) })
@@ -140,8 +131,8 @@ async function buatFolder(
     .update(driveFolder)
     .set({ driveId, url: null, nama, indukId: induk?.id ?? null, dicobaPada: null, selaras: true })
     .where(eq(driveFolder.id, folder.id))
-  // Folder akar yang baru belum bisa dibuka siapa pun.
-  if (folder.kunci === KUNCI_FOLDER_AKAR) {
+  // Folder baru hanya mewarisi izin induknya; yang punya izin sendiri (akar, tautan, dokumen yang dibagikan) diberi sekarang.
+  if (folder.kunci === KUNCI_FOLDER_AKAR || (await emailSeharusnya(db, { folder, emailAkun: ctx.akun.email })).length > 0) {
     await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: folder.akunId, targetId: folder.id, now: now() })
   }
 }
@@ -181,8 +172,7 @@ export async function langkahFolderBersama(
   if (!akar.driveId) return buat(akar)
   let induk = akar
   for (const bagian of susunan) {
-    const folder = await cariFolder(db, akun.id, bagian.kunci)
-      ?? await siapkanBaris(db, { akunId: akun.id, indukId: induk.id, ...bagian })
+    const folder = await siapkanBaris(db, { akunId: akun.id, indukId: induk.id, ...bagian })
     if (!folder.driveId) return buat(folder)
     induk = folder
   }
@@ -203,8 +193,7 @@ export async function langkahFolderDokumen(
 ): Promise<{ langkah: Langkah } | { folder: DriveFolder }> {
   const { db, drive, akun } = ctx
   const maks = BATAS_NAMA.dokumen
-  const folder = await cariFolder(db, akun.id, kunci)
-    ?? await siapkanBaris(db, { akunId: akun.id, kunci, indukId: periode.id, nama: namaDokumen, maks })
+  const folder = await siapkanBaris(db, { akunId: akun.id, kunci, indukId: periode.id, nama: namaDokumen, maks })
   const nama = await namaUnikDiInduk(db, { indukId: periode.id, kecualiId: folder.id, nama: namaDokumen, maks })
   const driveId = folder.driveId
   if (!driveId) return { langkah: () => buatFolder(ctx, folder, { induk: periode, nama, bersama: false, now }) }

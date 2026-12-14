@@ -553,8 +553,6 @@ function PerluHapusManual({
               {`Folder "${item.nama_folder}" · ${item.email_akun}`}
             </p>
             <p className="mt-0.5 text-xs font-medium">
-              {item.jumlah_file === null ? 'Seluruh folder' : `${item.jumlah_file} file di folder`}
-              {' · '}
               {item.kategori ? DRIVE_PESAN_GALAT[item.kategori] : 'Penyebab tidak diketahui'}
             </p>
           </li>

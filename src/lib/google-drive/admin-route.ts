@@ -12,6 +12,7 @@ import { AkunDriveError, type AkunDriveErrorKode } from '#/lib/google-drive/akun
 import { readDriveConfig, type DriveConfig } from '#/lib/google-drive/config'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
 import { EmailAksesError, type EmailAksesErrorKode } from '#/lib/google-drive/email-akses'
+import { TautanEmailError, type TautanEmailErrorKode } from '#/lib/google-drive/email-tautan'
 import { OAuthFlowError, type OAuthFlowErrorKode } from '#/lib/google-drive/oauth'
 import { DRIVE_ALASAN_TIDAK_TERSEDIA } from '#/lib/google-drive/shared'
 import { requireSameOrigin } from '#/lib/security/same-origin'
@@ -91,6 +92,15 @@ const EMAIL_STATUS: Record<EmailAksesErrorKode, number> = {
   EMAIL_MILIK_PEGAWAI_LAIN: 409,
 }
 
+const EMAIL_TAUTAN_STATUS: Record<TautanEmailErrorKode, number> = {
+  TIDAK_DITEMUKAN: 404,
+  AKUN_DIGANTI: 409,
+  EMAIL_PEGAWAI: 409,
+  EMAIL_AKUN_KANTOR: 409,
+  EMAIL_SUDAH_ADA: 409,
+  EMAIL_PENUH: 409,
+}
+
 /** Peta galat yang dikenal ke respons; selain itu 500 dengan pesan umum. */
 export function driveRouteError(error: unknown, aksi: string): Response {
   if (error instanceof OAuthFlowError) {
@@ -101,6 +111,9 @@ export function driveRouteError(error: unknown, aksi: string): Response {
   }
   if (error instanceof EmailAksesError) {
     return Response.json({ error: error.message, kode: error.kode }, { status: EMAIL_STATUS[error.kode] })
+  }
+  if (error instanceof TautanEmailError) {
+    return Response.json({ error: error.message, kode: error.kode }, { status: EMAIL_TAUTAN_STATUS[error.kode] })
   }
   if (error instanceof DriveApiError) {
     if (error.kategori === 'SEMENTARA') {

@@ -15,13 +15,19 @@ import * as app from '#/db/schema/app'
 import * as auth from '#/db/schema/auth'
 import * as dokumenSchema from '#/db/schema/dokumen'
 import * as master from '#/db/schema/master'
+import { tambahEmailTautan } from '#/lib/google-drive/email-tautan'
+import { buatHandlerHapusTautan } from '#/lib/google-drive/hapus-tautan'
 import * as jobs from '#/lib/google-drive/jobs'
 import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google-drive/periksa-arsip'
 import { runDriveRunnerOnce, type DriveRunnerDeps } from '#/lib/google-drive/runner'
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
 import { buatHandlerSinkronIzin } from '#/lib/google-drive/sinkron-izin'
+import { buatHandlerSinkronTautan } from '#/lib/google-drive/sinkron-tautan'
 import { antrekanIzinAkar, tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { buatTautanDrive } from '#/lib/google-drive/tautan-arsip'
+import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
+import { revokeTautanByCreator } from '#/lib/laporan/tautan-repository'
 import { FakeDrive } from '../unit/google-drive/helpers/fake-drive'
 
 type Tx = Parameters<Parameters<(typeof client)['db']['transaction']>[0]>[0]
@@ -165,11 +171,13 @@ export class Dunia {
         SINKRON_DOKUMEN: buatHandlerSinkronDokumen(sambungan),
         SINKRON_FOLDER: buatHandlerSinkronFolder(sambungan),
         SINKRON_IZIN: buatHandlerSinkronIzin(sambungan),
+        SINKRON_TAUTAN: buatHandlerSinkronTautan(sambungan),
+        HAPUS_TAUTAN: buatHandlerHapusTautan(sambungan),
         PERIKSA_ARSIP: buatHandlerPeriksaArsip(sambungan),
       },
       pastikanJadwalPemeriksaan: async now => (this.jadwalOtomatis ? pastikanJadwalPemeriksaan({ now, executor: this.tx }) : false),
       tandaiPerluHubungUlang: async () => undefined,
-      tandaiTautanGagal: async () => undefined,
+      tandaiTautanGagal: id => tandaiTautanGagal(id, this.tx),
       tandaiArsipGagal: id => tandaiArsipGagal(id, this.tx),
     }
   }
@@ -182,6 +190,32 @@ export class Dunia {
   async periksa() {
     await jobs.enqueueDriveJob(this.tx, { jenis: 'PERIKSA_ARSIP', akunId: this.akunId, targetId: this.akunId, now: this.sekarang })
     return this.jalankan()
+  }
+
+  /** Tautan DRIVE buatan `userId`, lewat layanan yang sama dengan rutenya. */
+  async buatTautan(dokumenIds: string[], { judul = 'Laporan TW 1', emailLuar = [] as string[], manualArsipIds = [] as string[] } = {}) {
+    const tautan = await buatTautanDrive({
+      token: randomUUID(), sumber: 'LAPORAN_SAYA', judul, keterangan: null, dokumenIds, manualArsipIds, createdBy: userId, emailLuar, now: this.sekarang,
+    }, this.tx)
+    return tautan.id
+  }
+
+  tambahEmail(tautanId: string, email: string) {
+    return tambahEmailTautan({ tautanId, userId, email, now: this.sekarang }, this.tx)
+  }
+
+  cabutTautan(tautanId: string) {
+    return revokeTautanByCreator(tautanId, userId, this.tx, this.sekarang)
+  }
+
+  async tautan(id: string) {
+    const [row] = await this.tx.select().from(app.laporanTautan).where(eq(app.laporanTautan.id, id))
+    return row
+  }
+
+  items(tautanId: string) {
+    return this.tx.select().from(app.laporanTautanItem)
+      .where(eq(app.laporanTautanItem.tautanId, tautanId)).orderBy(asc(app.laporanTautanItem.urutan))
   }
 
   async dataAkun() {

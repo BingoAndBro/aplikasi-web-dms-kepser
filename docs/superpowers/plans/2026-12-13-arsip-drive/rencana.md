@@ -2,6 +2,8 @@
 
 Spec: `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`. Nomor § di bawah merujuk ke spec itu.
 
+> Sejak A6 pemilik repo meminta semua bagian dikerjakan tanpa berhenti di tiap bagian (14 Des 2026). Commit tetap oleh pemilik repo.
+
 Cara kerja: satu bagian → tes dulu → implementasi → tes terkait dan `pnpm typecheck` → tinjau diff → perbarui tabel ini →
 berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai setelah bagian sebelumnya di-commit.
 
@@ -11,10 +13,10 @@ berhenti dan lapor. **Pemilik repo yang commit**; bagian berikutnya dimulai sete
 | A2 | Migrasi `0027`, antrean umum, `DriveClient` + `FakeDrive`, kode salinan lama dilepas | A1, syarat S1–S3 | selesai (`e260a0b`); `0027` sudah dijalankan di basis data pengembangan |
 | A3 | `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, titik pemicu, baris akun dipakai ulang | A2, syarat S4 | selesai (`50616d9`) |
 | A4 | `PERIKSA_ARSIP`, rem pengaman, plugin startup, kartu ADMIN | A3 | selesai (`a766192`), jadwal 15.00 (`8eaba29`) |
-| A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | selesai, menunggu commit |
-| A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | belum |
-| A7 | Halaman ADMIN Tautan Dibagikan | A6 | belum |
-| A8 | Migrasi `0028`, sisa kode lama, E2E, dokumentasi, uji terima | semua | belum |
+| A5 | `SINKRON_IZIN` pegawai, Profil, Beranda, form ADMIN | A3 | selesai (`2e77ac3`) |
+| A6 | Tautan Drive baru, email luar, dialog dan Riwayat, label DMS | A3, A5 | selesai, menunggu commit |
+| A7 | Halaman ADMIN Tautan Dibagikan | A6 | selesai, menunggu commit |
+| A8 | Migrasi `0028`, sisa kode lama, E2E, dokumentasi, uji terima | semua | selesai, menunggu commit; `0028` **belum** dijalankan di basis data pengembangan |
 
 A1 boleh dipasang sendiri. A2–A8 dipasang sekaligus dengan urutan di §13.
 
@@ -234,11 +236,24 @@ Hasil dan catatan pelaksanaan:
 - Tes: cabut satu dari dua tautan tidak memutus email yang masih berhak (integrasi), 501 dokumen untuk `DRIVE`, dokumen dihapus setelah
   dibagikan, `DRIVE` tetap 404 di `/tautan/...` dan `/lampiran/...`, pencabutan tidak menghapus file arsip.
 
+Hasil dan catatan pelaksanaan:
+- **`emailSeharusnya()` diperluas** untuk folder tautan dan folder dokumen, jadi gabungan antar-tautan dihitung di satu tempat.
+- **Pemeriksaan harian mendapat langkah kelima**: shortcut yang hilang, tautan yang tertinggal, folder tautan yang belum terhapus, dan izinnya.
+- **Email luar langsung berlaku dicabut** saat tautan dicabut, walau penghapusan foldernya sedang gagal.
+- **Formulir email pegawai dipakai bersama** oleh Profil dan dialog Bagikan Tautan (`FormulirEmailArsip.tsx`).
+- `DAFTAR_ISI.txt` tidak lagi dibuat di Drive; link per dokumen ada di rincian tautan.
+- **Belum terbukti dengan Google asli** (§12): email luar hanya bisa membuka dokumen di tautannya lewat shortcut, dan kode galat email non-Google.
+
 ## 7. A7 — ADMIN: Tautan Dibagikan
 
 - `GET /api/admin/tautan`, `POST /api/admin/tautan/$id/cabut`, halaman `src/routes/admin.tautan.tsx`, `ROUTES`, dan menu SYSTEM.
 - Pencabutan memakai layanan yang sama dengan pembuat, ditambah audit `TAUTAN_DICABUT_ADMIN`.
 - Tes: bukan ADMIN 403, respons tanpa token, link, dan daftar dokumen, label tepat di 365/366 hari, akun nonaktif, sudah dicabut 409.
+
+Hasil dan catatan pelaksanaan:
+- `Akun nonaktif` berarti akun DMS **pembuat tautannya** dinonaktifkan (K14), bukan akun Google-nya.
+- Pembuat dan ADMIN memakai satu fungsi pencabutan (`cabutTautan` di `tautan-repository.ts`); bedanya hanya syarat kepemilikan dan audit.
+- Ada pencarian dan filter jenis selain filter penanda, karena daftarnya bisa panjang. Tidak dibagi per halaman.
 
 ## 8. A8 — Penutup
 
@@ -248,3 +263,11 @@ Hasil dan catatan pelaksanaan:
   `tests/TEST-CLASSIFICATION.md`, `bantuan.tsx`.
 - `docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`: enam hal §12 dan urutan pemasangan §13, langkah demi langkah.
 - Uji dengan akun Google percobaan hanya setelah S5. Sebelum itu keenam hal tersebut dilaporkan sebagai **belum terbukti**.
+
+Hasil dan catatan pelaksanaan:
+- **Drive tiruan tidak menyentuh kode aplikasi sama sekali** (berbeda dari rencana "hanya aktif di mode pengembangan"): server E2E memuat
+  `tests/e2e/alihkan-google.cjs` lewat `NODE_OPTIONS`, yang mengalihkan alamat Google ke server tiruan di komputer sendiri.
+- `drive_job.tautan_id` dipakai untuk mengenali tautan versi lama di **Coba lagi**. Setelah kolomnya dibuang, tandanya adalah tautan tanpa
+  baris `laporan_tautan_item`, sama seperti di pemeriksaan harian.
+- Kode baru tetap berjalan bila `0028` belum dijalankan; `0028` hanya membuang yang tidak dipakai. Datanya hanya bisa kembali dari cadangan.
+- E2E terisolasi kini dua alur (`pj-kegiatan`, `arsip-drive`), masing-masing di basis data dan server sendiri.

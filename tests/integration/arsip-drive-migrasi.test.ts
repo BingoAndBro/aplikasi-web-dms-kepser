@@ -1,4 +1,4 @@
-// Migrasi 0027 (arsip Google Drive) dijalankan dari basis data 0026 yang sudah berisi
+// Migrasi 0027 (arsip Google Drive) dan 0028 (catatan lama dibuang) dijalankan dari basis data yang sudah berisi
 // tautan, akun, dan antrean lama. Tiap tes memakai basis data sementaranya sendiri,
 // karena yang diuji adalah keadaan sebelum dan sesudah migrasi.
 import { readFileSync } from 'node:fs'
@@ -59,8 +59,8 @@ const jobLama = (akunId: string, tautanId: string, jenis: string, status: string
   sisip('app.drive_job', { jenis, akun_id: akunId, tautan_id: tautanId, prioritas: 0, status })
 
 /** Isi migrasi dijalankan ulang di luar jurnal, seperti bila tercatat dua kali. */
-async function jalankan0027Ulang(): Promise<void> {
-  for (const perintah of readFileSync('drizzle/0027_arsip_drive.sql', 'utf8').split('--> statement-breakpoint')) {
+async function jalankanUlang(nama: string): Promise<void> {
+  for (const perintah of readFileSync(`drizzle/${nama}.sql`, 'utf8').split('--> statement-breakpoint')) {
     await pool!.query(perintah)
   }
 }
@@ -78,8 +78,8 @@ describe('migrasi 0027_arsip_drive', { timeout: 60_000 }, () => {
     const gagal = await jobLama(aktif, tautan, 'HAPUS_FILE', 'GAGAL')
     const tersisa = await jobLama(diputus, tautanDiputus, 'HAPUS_TAUTAN', 'MENUNGGU')
 
-    await jalankanMigrasi(pool!)
-    await jalankan0027Ulang()
+    await jalankanMigrasi(pool!, { sampai: 27 })
+    await jalankanUlang('0027_arsip_drive')
 
     const job = await kueri<{ id: string; selesai_pada: Date | null }>(
       'select id, target_id, tautan_id, status, selesai_pada from app.drive_job',
@@ -100,14 +100,14 @@ describe('migrasi 0027_arsip_drive', { timeout: 60_000 }, () => {
 
   it('tetap aman diulang setelah versi baru dipakai: tautan aktif dan job baru tidak tersentuh', async () => {
     const { userId } = await siapkan0026()
-    await jalankanMigrasi(pool!)
+    await jalankanMigrasi(pool!, { sampai: 27 })
     const akun = await akunLama(userId, 'AKTIF', null)
     const tautan = await tautanDriveLama(userId, akun, false)
     const job = await sisip('app.drive_job', {
       jenis: 'HAPUS_TAUTAN', akun_id: akun, target_id: tautan, prioritas: 0, status: 'MENUNGGU',
     })
 
-    await jalankan0027Ulang()
+    await jalankanUlang('0027_arsip_drive')
 
     expect(await kueri('select status from app.drive_job where id = $1', [job])).toEqual([{ status: 'MENUNGGU' }])
   })
@@ -122,10 +122,55 @@ describe('migrasi 0027_arsip_drive', { timeout: 60_000 }, () => {
     const tautan = await tautanDriveLama(userId, akun, dicabut)
     if (statusJob) await jobLama(akun, tautan, 'HAPUS_TAUTAN', statusJob)
 
-    const galat = await jalankanMigrasi(pool!).then(() => null, (error: unknown) => error as Error & { cause?: Error })
+    const galat = await jalankanMigrasi(pool!, { sampai: 27 }).then(() => null, (error: unknown) => error as Error & { cause?: Error })
     expect(`${galat?.message} ${galat?.cause?.message}`).toMatch(pesan)
     expect(await kueri(
       "select 1 from information_schema.columns where table_schema = 'app' and column_name = 'target_id'",
     )).toEqual([])
+  })
+})
+
+describe('migrasi 0028_hapus_salinan_tautan_lama', { timeout: 60_000 }, () => {
+  const kolomLama = () => kueri<{ nama: string }>(
+    `select table_name || '.' || column_name as nama from information_schema.columns where table_schema = 'app'
+      and (table_name, column_name) in (('drive_job', 'tautan_id'), ('google_drive_akun', 'root_folder_id'), ('laporan_tautan', 'drive_folder_id'),
+        ('laporan_tautan', 'drive_daftar_isi_file_id'), ('laporan_tautan', 'drive_folder_dicoba_pada'), ('laporan_tautan', 'drive_dokumen_dilewati'))`,
+  )
+  const tabelFile = async () => (await kueri("select to_regclass('app.laporan_tautan_drive_file')::text as nama"))[0].nama
+  const fileLama = (tautanId: string, status: string) => sisip('app.laporan_tautan_drive_file', {
+    tautan_id: tautanId, sumber: 'DOKUMEN', dokumen_id: randomUUID(), lampiran_index: 0, kunci_lampiran: randomUUID(),
+    nama_file: 'a.pdf', label_dokumen: 'a', urutan: 0, content_type: 'application/pdf', status,
+  })
+
+  it('membuang tabel dan kolom lama, menyisakan tautan, job, dan akun; aman diulang', async () => {
+    const { userId } = await siapkan0026()
+    const akun = await akunLama(userId, 'AKTIF', 'akar')
+    const dicabut = await tautanDriveLama(userId, akun, true)
+    await jobLama(akun, dicabut, 'HAPUS_FILE', 'SELESAI')
+    await jalankanMigrasi(pool!, { sampai: 27 })
+    await fileLama(dicabut, 'MENGHAPUS')
+    const baru = await tautanDriveLama(userId, akun, false)
+    expect(await kolomLama()).toHaveLength(6)
+
+    await jalankanMigrasi(pool!)
+    await jalankanUlang('0028_hapus_salinan_tautan_lama')
+
+    expect(await kolomLama()).toEqual([])
+    expect(await tabelFile()).toBeNull()
+    expect((await kueri<{ id: string }>('select id from app.laporan_tautan')).map(row => row.id).sort()).toEqual([dicabut, baru].sort())
+    expect(await kueri('select jenis, target_id, status from app.drive_job')).toEqual([{ jenis: 'HAPUS_FILE', target_id: dicabut, status: 'SELESAI' }])
+    expect(await kueri('select kunci, drive_id from app.drive_folder')).toEqual([{ kunci: 'AKAR', drive_id: 'akar' }])
+  })
+
+  it.each(['MENUNGGU', 'TERUNGGAH', 'MENGHAPUS'])('berhenti tanpa mengubah apa pun bila file %s tautannya belum dicabut', async (status) => {
+    const { userId } = await siapkan0026()
+    await jalankanMigrasi(pool!, { sampai: 27 })
+    const akun = await akunLama(userId, 'AKTIF', null)
+    await fileLama(await tautanDriveLama(userId, akun, false), status)
+
+    const galat = await jalankanMigrasi(pool!).then(() => null, (error: unknown) => error as Error & { cause?: Error })
+    expect(`${galat?.message} ${galat?.cause?.message}`).toMatch(/Migrasi 0028 berhenti/)
+    expect(await kolomLama()).toHaveLength(6)
+    expect(await tabelFile()).not.toBeNull()
   })
 })

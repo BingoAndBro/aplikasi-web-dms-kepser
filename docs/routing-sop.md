@@ -20,9 +20,10 @@ Pola tetap setiap handler, mengikuti `src/routes/api/ppk/kembalikan/$id.ts`:
 
 ## Tautan Laporan (`/tautan/$token`)
 
-- Token tautan diperiksa lebih dulu karena jenis akses (`LOGIN`, tampil sebagai "Terbatas", atau `PUBLIK`) menentukan perlu tidaknya sesi.
+- Token tautan diperiksa lebih dulu karena jenis akses (`LOGIN`, tampil sebagai "DMS · Wajib login", atau `PUBLIK`, "DMS · Tanpa login") menentukan perlu tidaknya sesi.
 - Tautan `LOGIN` mewajibkan login; tautan `PUBLIK` dapat dibuka tanpa akun.
 - Isi tautan dibatasi pada dokumen yang boleh dibaca pembuatnya, paling banyak `TAUTAN_MAX_DOKUMEN` (500).
+- Tautan `DRIVE` tidak punya halaman di DMS: rute ini menjawab 404 yang sama dengan token salah. Tautannya dibuka lewat link folder Google Drive.
 
 ## Rute Halaman
 

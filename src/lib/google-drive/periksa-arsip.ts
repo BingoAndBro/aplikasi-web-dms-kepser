@@ -6,20 +6,25 @@
 //   2. Isi Drive dibaca seluruhnya. Satu halaman gagal berarti pemeriksaan batal.
 //   3. Perbedaan dicatat (selaras = false, atau drive_id dikosongkan) dan dikerjakan handler biasa.
 //   4. Folder atau file dengan izin yang tidak dikenal diantrekan ke SINKRON_IZIN.
+//   5. Tautan yang rusak, gagal, atau belum terhapus diantrekan lagi.
 // Pemeriksaan ini sendiri hanya MEMBACA Drive.
-import { and, asc, eq, gt, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { driveArsipDokumen, type DriveArsipDokumenStatus, type DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { driveArsipFile } from '#/db/schema/app/drive-arsip-file'
 import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
 import { driveIzin } from '#/db/schema/app/drive-izin'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
+import { laporanTautan } from '#/db/schema/app/laporan-tautan'
+import { laporanTautanItem } from '#/db/schema/app/laporan-tautan-item'
 import { manualArsip } from '#/db/schema/arsip'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import type { DriveClient, DriveItem } from '#/lib/google-drive/drive-client'
-import { CATATAN_FILE_HILANG, catatanFolderHilang, dokumenDariKunci } from '#/lib/google-drive/folder-arsip'
+import { folderIzinTertinggal } from '#/lib/google-drive/email-akses'
+import { CATATAN_FILE_HILANG, catatanFolderHilang } from '#/lib/google-drive/folder-arsip'
 import { pemeriksaanBerikutnya } from '#/lib/google-drive/jadwal-pemeriksaan'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import { keputusanArsip, type KeputusanArsip } from '#/lib/google-drive/keadaan-arsip'
+import { dokumenDariKunci } from '#/lib/google-drive/kunci-folder'
 import { remAktif } from '#/lib/google-drive/rem-pengaman'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
@@ -56,7 +61,9 @@ export function buatHandlerPeriksaArsip(sambungan: SambunganDrive = {}): DriveJo
     const diperbaiki = await catatTemuan(db, akun.id, temuan, { rem, now: now() })
     // Folder akar selalu disamakan: pencabutan atau pemberian izin yang dulu gagal ikut terulang.
     await antrekanIzinAkar(db, { prioritas: PRIORITAS_CABUT_IZIN, now: now() })
-    for (const targetId of berizinAsing) {
+    if (!rem) await kembalikanShortcut(db, drive, akun.id, isiDrive)
+    await antrekanTautanTertinggal(db, akun.id, now())
+    for (const targetId of new Set([...berizinAsing, ...await folderIzinTertinggal(db, akun.id)])) {
       await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: akun.id, targetId, prioritas: PRIORITAS_CABUT_IZIN, now: now() })
     }
 
@@ -399,4 +406,87 @@ async function catatTemuan(
     })
   }
   return folderBeda.length + fileBeda.length
+}
+
+// ---------------------------------------------------------------------------
+// Langkah 5: tautan
+
+/** Shortcut yang hilang, dibuang, dipindah, atau salah tujuan ditandai perlu dibuat lagi oleh SINKRON_TAUTAN. */
+async function kembalikanShortcut(
+  db: DriveExecutor,
+  drive: DriveClient,
+  akunId: string,
+  isiDrive: ReadonlyMap<string, DriveItem>,
+): Promise<void> {
+  const rows = await db
+    .select({
+      id: laporanTautanItem.id,
+      shortcutDriveId: laporanTautanItem.shortcutDriveId,
+      targetDriveId: laporanTautanItem.targetDriveId,
+      indukDriveId: driveFolder.driveId,
+    })
+    .from(laporanTautanItem)
+    .innerJoin(laporanTautan, eq(laporanTautan.id, laporanTautanItem.tautanId))
+    .leftJoin(driveFolder, eq(driveFolder.id, laporanTautanItem.folderId))
+    .where(and(
+      eq(laporanTautan.driveAkunId, akunId), isNull(laporanTautan.revokedAt), eq(laporanTautanItem.status, 'SIAP'),
+    ))
+  const rusak: string[] = []
+  for (const { id, shortcutDriveId, targetDriveId, indukDriveId } of rows) {
+    const item = shortcutDriveId ? isiDrive.get(shortcutDriveId) : undefined
+    const utuh = item
+      ? !item.explicitlyTrashed && item.targetId === targetDriveId && indukDriveId !== null && item.parents.includes(indukDriveId)
+      // Daftar Drive bisa terlambat memuat shortcut baru; isi folder yang sudah hilang tidak ditanyakan.
+      : shortcutDriveId !== null && indukDriveId !== null && await drive.fileExists(shortcutDriveId)
+    if (!utuh) rusak.push(id)
+  }
+  for (const ids of bagiPer(rusak, DOKUMEN_PER_TRANSAKSI)) {
+    await db
+      .update(laporanTautanItem)
+      .set({ status: 'MENUNGGU' })
+      .where(and(inArray(laporanTautanItem.id, ids), eq(laporanTautanItem.status, 'SIAP')))
+  }
+}
+
+/**
+ * Tautan tanpa job yang belum beres: gagal, terputus di tengah, perlu dibuat ulang, atau foldernya
+ * belum terhapus (juga di akun NONAKTIF). Tautan versi lama tidak punya item dan tidak disentuh.
+ */
+async function antrekanTautanTertinggal(db: DriveExecutor, akunId: string, now: Date): Promise<void> {
+  const tanpaJob = sql`EXISTS (SELECT 1 FROM app.laporan_tautan_item i WHERE i.tautan_id = t.id)
+    AND NOT EXISTS (
+      SELECT 1 FROM app.drive_job j
+       WHERE j.target_id = t.id AND j.jenis IN ('SINKRON_TAUTAN', 'HAPUS_TAUTAN') AND j.status IN ('MENUNGGU', 'PROSES')
+    )`
+  await db.transaction(async (tx) => {
+    const { rows: sinkron } = await tx.execute<{ id: string }>(sql`
+      SELECT t.id
+        FROM app.laporan_tautan t
+        LEFT JOIN app.drive_folder f ON f.akun_id = t.drive_akun_id AND f.kunci = 'TAUTAN:' || t.id
+       WHERE t.akses = 'DRIVE' AND t.revoked_at IS NULL AND t.drive_akun_id = ${akunId} AND ${tanpaJob}
+         AND (t.drive_status <> 'SIAP' OR f.drive_id IS NULL OR f.url IS DISTINCT FROM t.drive_folder_url
+           OR EXISTS (
+             SELECT 1 FROM app.laporan_tautan_item i
+               JOIN app.drive_arsip_dokumen a ON a.id = i.arsip_dokumen_id
+               LEFT JOIN app.drive_folder d ON d.id = a.folder_id
+              WHERE i.tautan_id = t.id
+                AND (i.status = 'MENUNGGU' OR (i.status = 'SIAP' AND i.target_drive_id IS DISTINCT FROM d.drive_id))))
+       ORDER BY t.id FOR UPDATE OF t
+    `)
+    for (const { id } of sinkron) {
+      await tx.update(laporanTautan).set({ driveStatus: 'MENUNGGU' })
+        .where(and(eq(laporanTautan.id, id), eq(laporanTautan.driveStatus, 'GAGAL')))
+      await enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId, targetId: id, now })
+    }
+    const { rows: hapus } = await tx.execute<{ id: string; akun_id: string }>(sql`
+      SELECT t.id, t.drive_akun_id AS akun_id
+        FROM app.laporan_tautan t
+        JOIN app.google_drive_akun k ON k.id = t.drive_akun_id AND k.status <> 'DIPUTUS'
+       WHERE t.drive_status = 'MENGHAPUS' AND ${tanpaJob}
+       ORDER BY t.id
+    `)
+    for (const { id, akun_id: milik } of hapus) {
+      await enqueueDriveJob(tx, { jenis: 'HAPUS_TAUTAN', akunId: milik, targetId: id, now })
+    }
+  })
 }

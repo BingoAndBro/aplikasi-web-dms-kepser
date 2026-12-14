@@ -84,19 +84,21 @@ function values() {
 
 type DriveStatus = NonNullable<AppSchema['laporanTautan']['$inferSelect']['driveStatus']>
 
-/** Tautan DRIVE beserta baris salinannya, seperti peninggalan versi lama yang tampil di riwayat. */
-async function tautanDrive(tx: Tx, driveStatus: DriveStatus, statusFile: Array<'MENUNGGU' | 'TERUNGGAH' | 'DILEWATI'> = []) {
+/** Tautan DRIVE beserta satu item per status. */
+async function tautanDrive(tx: Tx, driveStatus: DriveStatus, statusItem: Array<'MENUNGGU' | 'SIAP' | 'DILEWATI'> = []) {
   const [akun] = await tx.insert(app.googleDriveAkun).values({
     email: `tautan-${randomUUID()}@example.test`, refreshTokenEnc: 'v1:enc', status: 'AKTIF', dihubungkanOleh: userId,
   }).returning({ id: app.googleDriveAkun.id })
   const [tautan] = await tx.insert(app.laporanTautan).values({
-    ...values(), akses: 'DRIVE', driveAkunId: akun.id, driveStatus, driveFolderId: 'folder-rahasia',
+    ...values(), akses: 'DRIVE', driveAkunId: akun.id, driveStatus,
   }).returning()
-  for (const [i, status] of statusFile.entries()) {
-    await tx.insert(app.laporanTautanDriveFile).values({
-      tautanId: tautan.id, sumber: 'DOKUMEN', dokumenId: DOKUMEN_A, lampiranIndex: i, kunciLampiran: `DOKUMEN:${DOKUMEN_A}:${i}`,
-      namaFile: `Lampiran ${i}.pdf`, labelDokumen: 'Dokumen', urutan: i, contentType: 'application/pdf', status,
-      driveFileId: status === 'TERUNGGAH' ? 'file-rahasia' : null,
+  for (const [i, status] of statusItem.entries()) {
+    const [arsip] = await tx.insert(app.driveArsipDokumen)
+      .values({ akunId: akun.id, sumber: 'DOKUMEN', sumberId: randomUUID() })
+      .returning({ id: app.driveArsipDokumen.id })
+    await tx.insert(app.laporanTautanItem).values({
+      tautanId: tautan.id, arsipDokumenId: arsip.id, urutan: i, status,
+      shortcutDriveId: status === 'SIAP' ? 'shortcut-rahasia' : null,
     })
   }
   return { akunId: akun.id, tautanId: tautan.id }
@@ -118,9 +120,9 @@ async function loadTautan(tx: Tx, id: string) {
 }
 
 describe('loadDriveRingkasanByTautanIds + toTautanListItem', () => {
-  it('progres = baris yang sudah tidak MENUNGGU; galat job sinkron GAGAL terbaru; non-DRIVE diabaikan', async () => {
+  it('progres = dokumen yang sudah tidak MENUNGGU; galat job sinkron GAGAL terbaru; non-DRIVE diabaikan', async () => {
     await inRollback(async (tx) => {
-      const tautan = await tautanDrive(tx, 'GAGAL', ['TERUNGGAH', 'DILEWATI', 'MENUNGGU'])
+      const tautan = await tautanDrive(tx, 'GAGAL', ['SIAP', 'DILEWATI', 'MENUNGGU'])
       await jobGagal(tx, tautan)
       const [login] = await tx.insert(app.laporanTautan).values({ ...values(), akses: 'LOGIN' }).returning()
 
@@ -136,7 +138,7 @@ describe('loadDriveRingkasanByTautanIds + toTautanListItem', () => {
         drive_galat: 'Kuota Google Drive penuh', drive_tertunda_akun: false,
       })
       const json = JSON.stringify(item)
-      for (const rahasia of ['folder-rahasia', 'file-rahasia', row.token, tautan.akunId]) expect(json).not.toContain(rahasia)
+      for (const rahasia of ['folder-rahasia', 'shortcut-rahasia', row.token, tautan.akunId]) expect(json).not.toContain(rahasia)
     })
   })
 })
@@ -153,7 +155,7 @@ describe('runner dengan antrean asli', () => {
       },
       handlers,
       pastikanJadwalPemeriksaan: async () => false,
-    tandaiPerluHubungUlang: (id, now) => akunMod.tandaiPerluHubungUlang(id, now, { executor: tx }),
+      tandaiPerluHubungUlang: (id, now) => akunMod.tandaiPerluHubungUlang(id, now, { executor: tx }),
       tandaiTautanGagal: (id) => driveRepo.tandaiTautanGagal(id, tx),
       tandaiArsipGagal: async () => undefined,
     }

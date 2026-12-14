@@ -16,6 +16,7 @@ import {
   FolderOpen,
   History,
   LayoutDashboard,
+  Link2,
   ListChecks,
   Network,
   Settings,
@@ -220,6 +221,7 @@ export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
       items: [
         { id: 'profile', label: 'Profil', icon: UserCircle, to: ROUTES.PROFILE },
         { id: 'history', label: 'Log Aktivitas', icon: History, to: ROUTES.ADMIN.ACTIVITY_LOG },
+        { id: 'tautan', label: 'Tautan Dibagikan', icon: Link2, to: ROUTES.ADMIN.TAUTAN },
         { id: 'settings', label: 'Pengaturan Aplikasi', icon: Settings, to: ROUTES.ADMIN.SETTINGS },
       ],
     },

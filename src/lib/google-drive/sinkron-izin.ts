@@ -11,9 +11,10 @@ import { KUNCI_FOLDER_AKAR, driveFolder, type DriveFolder } from '#/db/schema/ap
 import { driveIzin, type DriveIzin } from '#/db/schema/app/drive-izin'
 import type { DriveClient, DrivePermission } from '#/lib/google-drive/drive-client'
 import { classifyDriveError, isDriveNotFound, type DriveApiError } from '#/lib/google-drive/drive-errors'
-import { emailSeharusnya } from '#/lib/google-drive/email-akses'
+import { emailSeharusnya, folderDokumenKurangIzin } from '#/lib/google-drive/email-akses'
 import { muatFolder } from '#/lib/google-drive/folder-arsip'
-import { lanjutkanDriveJob } from '#/lib/google-drive/jobs'
+import { enqueueDriveJob, lanjutkanDriveJob } from '#/lib/google-drive/jobs'
+import { tautanDariKunci } from '#/lib/google-drive/kunci-folder'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { DRIVE_IRISAN_MS, bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
 
@@ -100,6 +101,13 @@ export function buatHandlerSinkronIzin(sambungan: SambunganDrive = {}): DriveJob
         } else {
           throw error
         }
+      }
+    }
+    // Email luar dicoba di folder tautannya dulu; folder dokumennya menyusul hanya untuk yang diterima Google.
+    const tautanId = tautanDariKunci(folder.kunci)
+    if (tautanId && akun.status === 'AKTIF') {
+      for (const targetId of await folderDokumenKurangIzin(db, tautanId)) {
+        await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: akun.id, targetId, now: now() })
       }
     }
     if (galat) throw galat

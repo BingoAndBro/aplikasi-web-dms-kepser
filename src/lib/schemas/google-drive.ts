@@ -47,6 +47,17 @@ export const emailArsipRequestSchema = z
   })
   .strict()
 
+/** Email luar untuk satu tautan Google Drive. */
+export const emailLuarSchema = z
+  .string({ error: 'Email wajib diisi' })
+  .trim()
+  .toLowerCase()
+  .min(1, 'Email wajib diisi')
+  .max(254, 'Email terlalu panjang')
+  .refine(email => z.email().safeParse(email).success, 'Format email tidak valid')
+
+export const tambahEmailTautanRequestSchema = z.object({ email: emailLuarSchema }).strict()
+
 export const aksiArsipRequestSchema = z
   .object({ aksi: z.enum(['PERIKSA_SEKARANG', 'COBA_LAGI', 'BUAT_ULANG'], { error: 'Aksi tidak dikenal' }) })
   .strict()

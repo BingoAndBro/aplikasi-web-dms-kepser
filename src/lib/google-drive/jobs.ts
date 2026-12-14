@@ -74,7 +74,6 @@ type DriveJobSqlRow = {
   jenis: DriveJobJenis
   akun_id: string
   target_id: string
-  tautan_id: string | null
   prioritas: number
   status: DriveJobStatus
   percobaan: number
@@ -99,7 +98,6 @@ function fromSqlRow(row: DriveJobSqlRow): DriveJob {
     jenis: row.jenis,
     akunId: row.akun_id,
     targetId: row.target_id,
-    tautanId: row.tautan_id,
     prioritas: row.prioritas,
     status: row.status,
     percobaan: row.percobaan,
@@ -376,7 +374,7 @@ export async function nextScheduledAt({ executor }: { executor?: DriveJobExecuto
 
 /**
  * "Coba lagi penghapusan" ADMIN: job HAPUS_TAUTAN GAGAL -> MENUNGGU dengan percobaan 0,
- * jadwal `now`, galat dikosongkan. Dilewati: job dari versi lama (`tautan_id` terisi; folder
+ * jadwal `now`, galat dikosongkan. Dilewati: tautan dari versi lama (tanpa item; folder
  * salinannya tidak dikenal lagi, jadi hanya bisa dihapus manual di Drive), kategori
  * AKUN_DIPUTUS dan akun yang sudah DIPUTUS, target yang sudah punya job MENUNGGU/PROSES, dan
  * tautan yang foldernya sudah DIHAPUS. Untuk GAGAL kembar hanya yang terbaru direset --
@@ -399,7 +397,7 @@ export async function resetFailedDeletionJobs(
            JOIN app.laporan_tautan t ON t.id = g.target_id
           WHERE g.jenis = 'HAPUS_TAUTAN'
             AND g.status = 'GAGAL'
-            AND g.tautan_id IS NULL
+            AND EXISTS (SELECT 1 FROM app.laporan_tautan_item i WHERE i.tautan_id = g.target_id)
             AND g.galat_kategori IS DISTINCT FROM 'AKUN_DIPUTUS'
             AND a.status <> 'DIPUTUS'
             AND t.drive_status IS DISTINCT FROM 'DIHAPUS'

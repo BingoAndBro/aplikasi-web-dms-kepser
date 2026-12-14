@@ -10,6 +10,7 @@ import type { DriveGalatKategori, DriveJobJenis } from '#/db/schema/app/drive-jo
 import { tandaiPerluHubungUlang } from '#/lib/google-drive/akun-repository'
 import { isDriveConfigured } from '#/lib/google-drive/config'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
+import { buatHandlerHapusTautan } from '#/lib/google-drive/hapus-tautan'
 import {
   claimNextDriveJob,
   completeDriveJob,
@@ -21,6 +22,7 @@ import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
 import { buatHandlerSinkronIzin } from '#/lib/google-drive/sinkron-izin'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
+import { buatHandlerSinkronTautan } from '#/lib/google-drive/sinkron-tautan'
 import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
 
 export const DRIVE_RUNNER_ANGGARAN_MS = 5 * 60_000
@@ -77,6 +79,8 @@ export function createDefaultDriveRunnerDeps(): DriveRunnerDeps {
       SINKRON_DOKUMEN: buatHandlerSinkronDokumen(),
       SINKRON_FOLDER: buatHandlerSinkronFolder(),
       SINKRON_IZIN: buatHandlerSinkronIzin(),
+      SINKRON_TAUTAN: buatHandlerSinkronTautan(),
+      HAPUS_TAUTAN: buatHandlerHapusTautan(),
       PERIKSA_ARSIP: buatHandlerPeriksaArsip(),
     },
     pastikanJadwalPemeriksaan: (now) => pastikanJadwalPemeriksaan({ now }),

@@ -214,6 +214,16 @@ export async function keputusanArsip(
   return new Map(ids.map(id => [id, putuskanKeadaanArsip(rows.get(id) ?? null)]))
 }
 
+/** Nama folder dokumen untuk ditampilkan; dokumen yang sudah dihapus tidak ada di hasilnya. */
+export async function namaFolderArsip(
+  run: KeadaanExecutor,
+  sumber: DriveArsipSumber,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  return new Map((await muatBaris(run, sumber, ids)).map(row => [row.id, namaFolderDokumen(row)]))
+}
+
 export async function keadaanArsipSeharusnya(
   run: KeadaanExecutor,
   sumber: DriveArsipSumber,

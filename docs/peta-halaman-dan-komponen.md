@@ -77,6 +77,7 @@ PJ Kegiatan tidak punya prefiks route sendiri. Halamannya berada di bawah `/pega
 | Admin | Detail Permintaan | `/admin/master-data/detail` | `routes/admin.master-data.detail.tsx` | `AdminPagePrimitives` | `admin/20-…`, `21-…` |
 | Admin | Kelengkapan Dokumen | `/admin/master-data/kelengkapan` | `routes/admin.master-data.kelengkapan.tsx` | `AdminPagePrimitives` (tanpa `AdminTableShell`/`AdminSearchPanel`) | `admin/30-…` s.d. `32-…` |
 | Admin | Pengaturan Aplikasi | `/admin/settings` | `routes/admin.settings.tsx` | `AdminPagePrimitives` | `admin/40-pengaturan-aplikasi.png` |
+| Admin | Tautan Dibagikan | `/admin/tautan` | `routes/admin.tautan.tsx` | `AdminPagePrimitives` | tidak dipotret |
 | Admin | Log Aktivitas (semua pengguna) | `/admin/activity-log` | `routes/admin.activity-log.tsx` | `ActivityLogView` (`scope="all"`) | `admin/50-log-aktivitas.png` |
 
 Semua halaman dibungkus `components/layout/AppLayout` dan `ui/confirm/ConfirmProvider` dari `routes/__root.tsx`.
@@ -231,6 +232,7 @@ Halaman lain yang memakai sebagian primitif ini: `kasubag/inbox.tsx`, `kasubag/d
 - **Kegiatan, Komponen, Kategori, Detail** (`adminContentStandardClassName`). Ada `AdminFilterSelect` (filter induk) dan `AdminRelationPill`; Kategori juga memakai `AdminCountPill`.
 - **Kelengkapan** (`adminContentWideClassName`, 826 baris). Tanpa `AdminSearchPanel`/`AdminTableShell`/`AdminActionButtons`; pengguna harus memilih konteks dulu (`admin/30-…`), lalu memakai validasi `lib/kelengkapan-validation`.
 - **User** (1.738 baris). Formulir bersekat (`adminFormSection*`, `adminRoleCardClassName`), `ConfirmDialog`, `UserAvatar`, `RoleBadge`.
+- **Tautan Dibagikan** (`adminContentStandardClassName`). Tabel tanpa tambah/ubah; dua `AdminFilterSelect`, jumlah per jenis, dan aksi Cabut.
 - **Pengaturan Aplikasi**. Hanya header, form, dan `AdminConfirmationDialog`; bukan tabel.
 
 **Tampak mirip, kode terpisah.** Master Klasifikasi KSBU (`kasubag/klasifikasi.tsx`, 1.103 baris) juga berbentuk "data master + dialog Tambah", tetapi tidak memakai `AdminPagePrimitives`. Berkas ini hanya mengimpor `PageLayout` dan `ConfirmDialog`.
@@ -291,6 +293,10 @@ Halaman lain yang memakai sebagian primitif ini: `kasubag/inbox.tsx`, `kasubag/d
 Tampak mirip, kode terpisah: pop-up detail dokumen di Detail Berkas (`kasubag-…/22b-…`) adalah fungsi lokal `DocumentMetadataDialog` di `kasubag/berkas/$id.tsx`, bukan `DokumenDetailDialog`.
 
 **K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kegiatan, Monitoring Dokumen Tim, Detail Berkas ("Ekspor ZIP Berkas"), dan halaman tautan ("Unduh Semua (ZIP)"). Bila isinya lebih dari 500 dokumen atau 2 GB, dialog menampilkan daftar bagian dengan tombol Unduh masing-masing.
+
+**K4. Bagikan Tautan dan Riwayat Tautan.** `components/laporan/BagikanTautan.tsx` (dialog buat) dan `RiwayatTautanDialog.tsx`, dipakai Laporan Saya, Laporan Kegiatan, dan Laporan Kinerja. Keduanya memakai `RincianTautanDrive.tsx` (link per dokumen) dan `EmailLuarTautan.tsx`; kolom email pegawainya `components/google-drive/FormulirEmailArsip.tsx`, sama dengan di Profil.
+
+**K5. Kartu "Arsip Kantor di Google Drive".** `components/dashboard/KartuArsipDrive.tsx`, di lima beranda selain Admin.
 
 ### Halaman tunggal (tanpa kelompok)
 

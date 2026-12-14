@@ -61,6 +61,7 @@ import { Route as ApiMasterJenisRouteImport } from './routes/api/master-jenis'
 import { Route as ApiMasterFungsiRouteImport } from './routes/api/master-fungsi'
 import { Route as ApiMasterDetailRouteImport } from './routes/api/master-detail'
 import { Route as ApiActivityLogRouteImport } from './routes/api/activity-log'
+import { Route as AdminTautanRouteImport } from './routes/admin.tautan'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminActivityLogRouteImport } from './routes/admin.activity-log'
 import { Route as PegawaiDokumenIndexRouteImport } from './routes/pegawai/dokumen/index'
@@ -136,6 +137,7 @@ import { Route as ApiKasubagManualArsipIndexRouteImport } from './routes/api/kas
 import { Route as ApiKasubagKlasifikasiIndexRouteImport } from './routes/api/kasubag/klasifikasi/index'
 import { Route as ApiKasubagBerkasIndexRouteImport } from './routes/api/kasubag/berkas/index'
 import { Route as ApiGoogleDriveArsipIndexRouteImport } from './routes/api/google-drive/arsip/index'
+import { Route as ApiAdminTautanIndexRouteImport } from './routes/api/admin/tautan.index'
 import { Route as ApiAdminGoogleDriveIndexRouteImport } from './routes/api/admin/google-drive/index'
 import { Route as PpkDokumenIdResubmitRouteImport } from './routes/ppk/dokumen/$id/resubmit'
 import { Route as PegawaiDokumenIdRevisiRouteImport } from './routes/pegawai/dokumen/$id/revisi'
@@ -170,6 +172,7 @@ import { Route as ApiAdminGoogleDriveMulaiHubungRouteImport } from './routes/api
 import { Route as ApiAdminGoogleDriveHubungkanRouteImport } from './routes/api/admin/google-drive/hubungkan'
 import { Route as ApiAdminGoogleDriveCobaLagiPenghapusanRouteImport } from './routes/api/admin/google-drive/coba-lagi-penghapusan'
 import { Route as ApiAdminGoogleDriveArsipRouteImport } from './routes/api/admin/google-drive/arsip'
+import { Route as ApiLaporanTautanIdIndexRouteImport } from './routes/api/laporan/tautan.$id.index'
 import { Route as LampiranTautanIdDokumenIdRefSigRouteImport } from './routes/lampiran.$tautanId.$dokumenId.$ref.$sig'
 import { Route as ApiUsersMeIsKetuaTimKegiatanIdRouteImport } from './routes/api/users/me/is-ketua-tim/$kegiatanId'
 import { Route as ApiPpspmDokumenIdRejectRouteImport } from './routes/api/ppspm/dokumen/$id/reject'
@@ -188,13 +191,16 @@ import { Route as ApiKasubagBerkasIdExportZipRouteImport } from './routes/api/ka
 import { Route as ApiKasubagBerkasIdCloseRouteImport } from './routes/api/kasubag/berkas/$id/close'
 import { Route as ApiDokumenIdPreviewLampiranIndexRouteImport } from './routes/api/dokumen.$id.preview.$lampiranIndex'
 import { Route as ApiDokumenIdDownloadLampiranIndexRouteImport } from './routes/api/dokumen.$id.download.$lampiranIndex'
+import { Route as ApiAdminTautanIdCabutRouteImport } from './routes/api/admin/tautan.$id.cabut'
 import { Route as ApiAdminGoogleDriveIdPutuskanRouteImport } from './routes/api/admin/google-drive/$id.putuskan'
+import { Route as ApiLaporanTautanIdEmailIndexRouteImport } from './routes/api/laporan/tautan.$id.email.index'
 import { Route as ApiPpspmDokumenIdPreviewLampiranIndexRouteImport } from './routes/api/ppspm/dokumen/$id/preview/$lampiranIndex'
 import { Route as ApiPpspmDokumenIdDownloadLampiranIndexRouteImport } from './routes/api/ppspm/dokumen/$id/download/$lampiranIndex'
 import { Route as ApiPpkDokumenIdPreviewLampiranIndexRouteImport } from './routes/api/ppk/dokumen/$id/preview/$lampiranIndex'
 import { Route as ApiPpkDokumenIdDownloadLampiranIndexRouteImport } from './routes/api/ppk/dokumen/$id/download/$lampiranIndex'
 import { Route as ApiTautanTokenDokumenDokumenIdPreviewLampiranIndexRouteImport } from './routes/api/tautan.$token.dokumen.$dokumenId.preview.$lampiranIndex'
 import { Route as ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRouteImport } from './routes/api/tautan.$token.dokumen.$dokumenId.download.$lampiranIndex'
+import { Route as ApiLaporanTautanIdEmailEmailIdCabutRouteImport } from './routes/api/laporan/tautan.$id.email.$emailId.cabut'
 import { Route as ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRouteImport } from './routes/api/laporan/manual-arsip.$id.attachments.$attachmentId.preview'
 import { Route as ApiLaporanManualArsipIdAttachmentsAttachmentIdDownloadRouteImport } from './routes/api/laporan/manual-arsip.$id.attachments.$attachmentId.download'
 import { Route as ApiKasubagManualArsipIdAttachmentsAttachmentIdPreviewRouteImport } from './routes/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview'
@@ -470,6 +476,11 @@ const ApiActivityLogRoute = ApiActivityLogRouteImport.update({
   id: '/api/activity-log',
   path: '/api/activity-log',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminTautanRoute = AdminTautanRouteImport.update({
+  id: '/tautan',
+  path: '/tautan',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
@@ -853,6 +864,11 @@ const ApiGoogleDriveArsipIndexRoute =
     path: '/api/google-drive/arsip/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAdminTautanIndexRoute = ApiAdminTautanIndexRouteImport.update({
+  id: '/api/admin/tautan/',
+  path: '/api/admin/tautan/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminGoogleDriveIndexRoute =
   ApiAdminGoogleDriveIndexRouteImport.update({
     id: '/api/admin/google-drive/',
@@ -1033,6 +1049,11 @@ const ApiAdminGoogleDriveArsipRoute =
     path: '/api/admin/google-drive/arsip',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiLaporanTautanIdIndexRoute = ApiLaporanTautanIdIndexRouteImport.update({
+  id: '/$id/',
+  path: '/$id/',
+  getParentRoute: () => ApiLaporanTautanRoute,
+} as any)
 const LampiranTautanIdDokumenIdRefSigRoute =
   LampiranTautanIdDokumenIdRefSigRouteImport.update({
     id: '/lampiran/$tautanId/$dokumenId/$ref/$sig',
@@ -1136,11 +1157,22 @@ const ApiDokumenIdDownloadLampiranIndexRoute =
     path: '/download/$lampiranIndex',
     getParentRoute: () => ApiDokumenIdRoute,
   } as any)
+const ApiAdminTautanIdCabutRoute = ApiAdminTautanIdCabutRouteImport.update({
+  id: '/api/admin/tautan/$id/cabut',
+  path: '/api/admin/tautan/$id/cabut',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminGoogleDriveIdPutuskanRoute =
   ApiAdminGoogleDriveIdPutuskanRouteImport.update({
     id: '/api/admin/google-drive/$id/putuskan',
     path: '/api/admin/google-drive/$id/putuskan',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiLaporanTautanIdEmailIndexRoute =
+  ApiLaporanTautanIdEmailIndexRouteImport.update({
+    id: '/$id/email/',
+    path: '/$id/email/',
+    getParentRoute: () => ApiLaporanTautanRoute,
   } as any)
 const ApiPpspmDokumenIdPreviewLampiranIndexRoute =
   ApiPpspmDokumenIdPreviewLampiranIndexRouteImport.update({
@@ -1177,6 +1209,12 @@ const ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRoute =
     id: '/dokumen/$dokumenId/download/$lampiranIndex',
     path: '/dokumen/$dokumenId/download/$lampiranIndex',
     getParentRoute: () => ApiTautanTokenRoute,
+  } as any)
+const ApiLaporanTautanIdEmailEmailIdCabutRoute =
+  ApiLaporanTautanIdEmailEmailIdCabutRouteImport.update({
+    id: '/$id/email/$emailId/cabut',
+    path: '/$id/email/$emailId/cabut',
+    getParentRoute: () => ApiLaporanTautanRoute,
   } as any)
 const ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRoute =
   ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRouteImport.update({
@@ -1245,6 +1283,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/admin/activity-log': typeof AdminActivityLogRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tautan': typeof AdminTautanRoute
   '/api/activity-log': typeof ApiActivityLogRoute
   '/api/master-detail': typeof ApiMasterDetailRouteWithChildren
   '/api/master-fungsi': typeof ApiMasterFungsiRouteWithChildren
@@ -1386,6 +1425,7 @@ export interface FileRoutesByFullPath {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive/': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/admin/tautan/': typeof ApiAdminTautanIndexRoute
   '/api/google-drive/arsip/': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas/': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi/': typeof ApiKasubagKlasifikasiIndexRoute
@@ -1394,6 +1434,7 @@ export interface FileRoutesByFullPath {
   '/pegawai/dokumen/$id/': typeof PegawaiDokumenIdIndexRoute
   '/ppk/dokumen/$id/': typeof PpkDokumenIdIndexRoute
   '/api/admin/google-drive/$id/putuskan': typeof ApiAdminGoogleDriveIdPutuskanRoute
+  '/api/admin/tautan/$id/cabut': typeof ApiAdminTautanIdCabutRoute
   '/api/dokumen/$id/download/$lampiranIndex': typeof ApiDokumenIdDownloadLampiranIndexRoute
   '/api/dokumen/$id/preview/$lampiranIndex': typeof ApiDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/close': typeof ApiKasubagBerkasIdCloseRoute
@@ -1412,14 +1453,17 @@ export interface FileRoutesByFullPath {
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
+  '/api/laporan/tautan/$id/': typeof ApiLaporanTautanIdIndexRoute
   '/api/ppk/dokumen/$id/download/$lampiranIndex': typeof ApiPpkDokumenIdDownloadLampiranIndexRoute
   '/api/ppk/dokumen/$id/preview/$lampiranIndex': typeof ApiPpkDokumenIdPreviewLampiranIndexRoute
   '/api/ppspm/dokumen/$id/download/$lampiranIndex': typeof ApiPpspmDokumenIdDownloadLampiranIndexRoute
   '/api/ppspm/dokumen/$id/preview/$lampiranIndex': typeof ApiPpspmDokumenIdPreviewLampiranIndexRoute
+  '/api/laporan/tautan/$id/email/': typeof ApiLaporanTautanIdEmailIndexRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdPreviewRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRoute
+  '/api/laporan/tautan/$id/email/$emailId/cabut': typeof ApiLaporanTautanIdEmailEmailIdCabutRoute
   '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRoute
   '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex': typeof ApiKasubagBerkasIdItemsItemIdDownloadLampiranIndexRoute
@@ -1436,6 +1480,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/admin/activity-log': typeof AdminActivityLogRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tautan': typeof AdminTautanRoute
   '/api/activity-log': typeof ApiActivityLogRoute
   '/api/master-detail': typeof ApiMasterDetailRouteWithChildren
   '/api/master-fungsi': typeof ApiMasterFungsiRouteWithChildren
@@ -1574,6 +1619,7 @@ export interface FileRoutesByTo {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/admin/tautan': typeof ApiAdminTautanIndexRoute
   '/api/google-drive/arsip': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi': typeof ApiKasubagKlasifikasiIndexRoute
@@ -1582,6 +1628,7 @@ export interface FileRoutesByTo {
   '/pegawai/dokumen/$id': typeof PegawaiDokumenIdIndexRoute
   '/ppk/dokumen/$id': typeof PpkDokumenIdIndexRoute
   '/api/admin/google-drive/$id/putuskan': typeof ApiAdminGoogleDriveIdPutuskanRoute
+  '/api/admin/tautan/$id/cabut': typeof ApiAdminTautanIdCabutRoute
   '/api/dokumen/$id/download/$lampiranIndex': typeof ApiDokumenIdDownloadLampiranIndexRoute
   '/api/dokumen/$id/preview/$lampiranIndex': typeof ApiDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/close': typeof ApiKasubagBerkasIdCloseRoute
@@ -1600,14 +1647,17 @@ export interface FileRoutesByTo {
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
+  '/api/laporan/tautan/$id': typeof ApiLaporanTautanIdIndexRoute
   '/api/ppk/dokumen/$id/download/$lampiranIndex': typeof ApiPpkDokumenIdDownloadLampiranIndexRoute
   '/api/ppk/dokumen/$id/preview/$lampiranIndex': typeof ApiPpkDokumenIdPreviewLampiranIndexRoute
   '/api/ppspm/dokumen/$id/download/$lampiranIndex': typeof ApiPpspmDokumenIdDownloadLampiranIndexRoute
   '/api/ppspm/dokumen/$id/preview/$lampiranIndex': typeof ApiPpspmDokumenIdPreviewLampiranIndexRoute
+  '/api/laporan/tautan/$id/email': typeof ApiLaporanTautanIdEmailIndexRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdPreviewRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRoute
+  '/api/laporan/tautan/$id/email/$emailId/cabut': typeof ApiLaporanTautanIdEmailEmailIdCabutRoute
   '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRoute
   '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex': typeof ApiKasubagBerkasIdItemsItemIdDownloadLampiranIndexRoute
@@ -1630,6 +1680,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/admin/activity-log': typeof AdminActivityLogRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/tautan': typeof AdminTautanRoute
   '/api/activity-log': typeof ApiActivityLogRoute
   '/api/master-detail': typeof ApiMasterDetailRouteWithChildren
   '/api/master-fungsi': typeof ApiMasterFungsiRouteWithChildren
@@ -1771,6 +1822,7 @@ export interface FileRoutesById {
   '/pegawai/dokumen/$id/revisi': typeof PegawaiDokumenIdRevisiRoute
   '/ppk/dokumen/$id/resubmit': typeof PpkDokumenIdResubmitRoute
   '/api/admin/google-drive/': typeof ApiAdminGoogleDriveIndexRoute
+  '/api/admin/tautan/': typeof ApiAdminTautanIndexRoute
   '/api/google-drive/arsip/': typeof ApiGoogleDriveArsipIndexRoute
   '/api/kasubag/berkas/': typeof ApiKasubagBerkasIndexRoute
   '/api/kasubag/klasifikasi/': typeof ApiKasubagKlasifikasiIndexRoute
@@ -1779,6 +1831,7 @@ export interface FileRoutesById {
   '/pegawai/dokumen/$id/': typeof PegawaiDokumenIdIndexRoute
   '/ppk/dokumen/$id/': typeof PpkDokumenIdIndexRoute
   '/api/admin/google-drive/$id/putuskan': typeof ApiAdminGoogleDriveIdPutuskanRoute
+  '/api/admin/tautan/$id/cabut': typeof ApiAdminTautanIdCabutRoute
   '/api/dokumen/$id/download/$lampiranIndex': typeof ApiDokumenIdDownloadLampiranIndexRoute
   '/api/dokumen/$id/preview/$lampiranIndex': typeof ApiDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/close': typeof ApiKasubagBerkasIdCloseRoute
@@ -1797,14 +1850,17 @@ export interface FileRoutesById {
   '/api/ppspm/dokumen/$id/reject': typeof ApiPpspmDokumenIdRejectRoute
   '/api/users/me/is-ketua-tim/$kegiatanId': typeof ApiUsersMeIsKetuaTimKegiatanIdRoute
   '/lampiran/$tautanId/$dokumenId/$ref/$sig': typeof LampiranTautanIdDokumenIdRefSigRoute
+  '/api/laporan/tautan/$id/': typeof ApiLaporanTautanIdIndexRoute
   '/api/ppk/dokumen/$id/download/$lampiranIndex': typeof ApiPpkDokumenIdDownloadLampiranIndexRoute
   '/api/ppk/dokumen/$id/preview/$lampiranIndex': typeof ApiPpkDokumenIdPreviewLampiranIndexRoute
   '/api/ppspm/dokumen/$id/download/$lampiranIndex': typeof ApiPpspmDokumenIdDownloadLampiranIndexRoute
   '/api/ppspm/dokumen/$id/preview/$lampiranIndex': typeof ApiPpspmDokumenIdPreviewLampiranIndexRoute
+  '/api/laporan/tautan/$id/email/': typeof ApiLaporanTautanIdEmailIndexRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiKasubagManualArsipIdAttachmentsAttachmentIdPreviewRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdDownloadRoute
   '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview': typeof ApiLaporanManualArsipIdAttachmentsAttachmentIdPreviewRoute
+  '/api/laporan/tautan/$id/email/$emailId/cabut': typeof ApiLaporanTautanIdEmailEmailIdCabutRoute
   '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRoute
   '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex': typeof ApiTautanTokenDokumenDokumenIdPreviewLampiranIndexRoute
   '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex': typeof ApiKasubagBerkasIdItemsItemIdDownloadLampiranIndexRoute
@@ -1828,6 +1884,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/admin/activity-log'
     | '/admin/settings'
+    | '/admin/tautan'
     | '/api/activity-log'
     | '/api/master-detail'
     | '/api/master-fungsi'
@@ -1969,6 +2026,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive/'
+    | '/api/admin/tautan/'
     | '/api/google-drive/arsip/'
     | '/api/kasubag/berkas/'
     | '/api/kasubag/klasifikasi/'
@@ -1977,6 +2035,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/'
     | '/ppk/dokumen/$id/'
     | '/api/admin/google-drive/$id/putuskan'
+    | '/api/admin/tautan/$id/cabut'
     | '/api/dokumen/$id/download/$lampiranIndex'
     | '/api/dokumen/$id/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/close'
@@ -1995,14 +2054,17 @@ export interface FileRouteTypes {
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
+    | '/api/laporan/tautan/$id/'
     | '/api/ppk/dokumen/$id/download/$lampiranIndex'
     | '/api/ppk/dokumen/$id/preview/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/download/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/preview/$lampiranIndex'
+    | '/api/laporan/tautan/$id/email/'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview'
+    | '/api/laporan/tautan/$id/email/$emailId/cabut'
     | '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex'
     | '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex'
@@ -2019,6 +2081,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/admin/activity-log'
     | '/admin/settings'
+    | '/admin/tautan'
     | '/api/activity-log'
     | '/api/master-detail'
     | '/api/master-fungsi'
@@ -2157,6 +2220,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive'
+    | '/api/admin/tautan'
     | '/api/google-drive/arsip'
     | '/api/kasubag/berkas'
     | '/api/kasubag/klasifikasi'
@@ -2165,6 +2229,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id'
     | '/ppk/dokumen/$id'
     | '/api/admin/google-drive/$id/putuskan'
+    | '/api/admin/tautan/$id/cabut'
     | '/api/dokumen/$id/download/$lampiranIndex'
     | '/api/dokumen/$id/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/close'
@@ -2183,14 +2248,17 @@ export interface FileRouteTypes {
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
+    | '/api/laporan/tautan/$id'
     | '/api/ppk/dokumen/$id/download/$lampiranIndex'
     | '/api/ppk/dokumen/$id/preview/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/download/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/preview/$lampiranIndex'
+    | '/api/laporan/tautan/$id/email'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview'
+    | '/api/laporan/tautan/$id/email/$emailId/cabut'
     | '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex'
     | '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex'
@@ -2212,6 +2280,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/admin/activity-log'
     | '/admin/settings'
+    | '/admin/tautan'
     | '/api/activity-log'
     | '/api/master-detail'
     | '/api/master-fungsi'
@@ -2353,6 +2422,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/revisi'
     | '/ppk/dokumen/$id/resubmit'
     | '/api/admin/google-drive/'
+    | '/api/admin/tautan/'
     | '/api/google-drive/arsip/'
     | '/api/kasubag/berkas/'
     | '/api/kasubag/klasifikasi/'
@@ -2361,6 +2431,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id/'
     | '/ppk/dokumen/$id/'
     | '/api/admin/google-drive/$id/putuskan'
+    | '/api/admin/tautan/$id/cabut'
     | '/api/dokumen/$id/download/$lampiranIndex'
     | '/api/dokumen/$id/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/close'
@@ -2379,14 +2450,17 @@ export interface FileRouteTypes {
     | '/api/ppspm/dokumen/$id/reject'
     | '/api/users/me/is-ketua-tim/$kegiatanId'
     | '/lampiran/$tautanId/$dokumenId/$ref/$sig'
+    | '/api/laporan/tautan/$id/'
     | '/api/ppk/dokumen/$id/download/$lampiranIndex'
     | '/api/ppk/dokumen/$id/preview/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/download/$lampiranIndex'
     | '/api/ppspm/dokumen/$id/preview/$lampiranIndex'
+    | '/api/laporan/tautan/$id/email/'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/kasubag/manual-arsip/$id/attachments/$attachmentId/preview'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/download'
     | '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview'
+    | '/api/laporan/tautan/$id/email/$emailId/cabut'
     | '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex'
     | '/api/tautan/$token/dokumen/$dokumenId/preview/$lampiranIndex'
     | '/api/kasubag/berkas/$id/items/$itemId/download/$lampiranIndex'
@@ -2475,11 +2549,13 @@ export interface RootRouteChildren {
   ApiPpkResubmitIdRoute: typeof ApiPpkResubmitIdRoute
   ApiPpspmDokumenIdRoute: typeof ApiPpspmDokumenIdRouteWithChildren
   ApiAdminGoogleDriveIndexRoute: typeof ApiAdminGoogleDriveIndexRoute
+  ApiAdminTautanIndexRoute: typeof ApiAdminTautanIndexRoute
   ApiGoogleDriveArsipIndexRoute: typeof ApiGoogleDriveArsipIndexRoute
   ApiKasubagBerkasIndexRoute: typeof ApiKasubagBerkasIndexRoute
   ApiKasubagKlasifikasiIndexRoute: typeof ApiKasubagKlasifikasiIndexRoute
   ApiKasubagManualArsipIndexRoute: typeof ApiKasubagManualArsipIndexRoute
   ApiAdminGoogleDriveIdPutuskanRoute: typeof ApiAdminGoogleDriveIdPutuskanRoute
+  ApiAdminTautanIdCabutRoute: typeof ApiAdminTautanIdCabutRoute
   LampiranTautanIdDokumenIdRefSigRoute: typeof LampiranTautanIdDokumenIdRefSigRoute
 }
 
@@ -2848,6 +2924,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/activity-log'
       preLoaderRoute: typeof ApiActivityLogRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/tautan': {
+      id: '/admin/tautan'
+      path: '/tautan'
+      fullPath: '/admin/tautan'
+      preLoaderRoute: typeof AdminTautanRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/settings': {
       id: '/admin/settings'
@@ -3374,6 +3457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGoogleDriveArsipIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/tautan/': {
+      id: '/api/admin/tautan/'
+      path: '/api/admin/tautan'
+      fullPath: '/api/admin/tautan/'
+      preLoaderRoute: typeof ApiAdminTautanIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/google-drive/': {
       id: '/api/admin/google-drive/'
       path: '/api/admin/google-drive'
@@ -3612,6 +3702,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminGoogleDriveArsipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/laporan/tautan/$id/': {
+      id: '/api/laporan/tautan/$id/'
+      path: '/$id'
+      fullPath: '/api/laporan/tautan/$id/'
+      preLoaderRoute: typeof ApiLaporanTautanIdIndexRouteImport
+      parentRoute: typeof ApiLaporanTautanRoute
+    }
     '/lampiran/$tautanId/$dokumenId/$ref/$sig': {
       id: '/lampiran/$tautanId/$dokumenId/$ref/$sig'
       path: '/lampiran/$tautanId/$dokumenId/$ref/$sig'
@@ -3738,12 +3835,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDokumenIdDownloadLampiranIndexRouteImport
       parentRoute: typeof ApiDokumenIdRoute
     }
+    '/api/admin/tautan/$id/cabut': {
+      id: '/api/admin/tautan/$id/cabut'
+      path: '/api/admin/tautan/$id/cabut'
+      fullPath: '/api/admin/tautan/$id/cabut'
+      preLoaderRoute: typeof ApiAdminTautanIdCabutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/google-drive/$id/putuskan': {
       id: '/api/admin/google-drive/$id/putuskan'
       path: '/api/admin/google-drive/$id/putuskan'
       fullPath: '/api/admin/google-drive/$id/putuskan'
       preLoaderRoute: typeof ApiAdminGoogleDriveIdPutuskanRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/laporan/tautan/$id/email/': {
+      id: '/api/laporan/tautan/$id/email/'
+      path: '/$id/email'
+      fullPath: '/api/laporan/tautan/$id/email/'
+      preLoaderRoute: typeof ApiLaporanTautanIdEmailIndexRouteImport
+      parentRoute: typeof ApiLaporanTautanRoute
     }
     '/api/ppspm/dokumen/$id/preview/$lampiranIndex': {
       id: '/api/ppspm/dokumen/$id/preview/$lampiranIndex'
@@ -3786,6 +3897,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/tautan/$token/dokumen/$dokumenId/download/$lampiranIndex'
       preLoaderRoute: typeof ApiTautanTokenDokumenDokumenIdDownloadLampiranIndexRouteImport
       parentRoute: typeof ApiTautanTokenRoute
+    }
+    '/api/laporan/tautan/$id/email/$emailId/cabut': {
+      id: '/api/laporan/tautan/$id/email/$emailId/cabut'
+      path: '/$id/email/$emailId/cabut'
+      fullPath: '/api/laporan/tautan/$id/email/$emailId/cabut'
+      preLoaderRoute: typeof ApiLaporanTautanIdEmailEmailIdCabutRouteImport
+      parentRoute: typeof ApiLaporanTautanRoute
     }
     '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview': {
       id: '/api/laporan/manual-arsip/$id/attachments/$attachmentId/preview'
@@ -3849,6 +3967,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminActivityLogRoute: typeof AdminActivityLogRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminTautanRoute: typeof AdminTautanRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminMasterDataDetailRoute: typeof AdminMasterDataDetailRoute
   AdminMasterDataFungsiRoute: typeof AdminMasterDataFungsiRoute
@@ -3864,6 +3983,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityLogRoute: AdminActivityLogRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminTautanRoute: AdminTautanRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminMasterDataDetailRoute: AdminMasterDataDetailRoute,
   AdminMasterDataFungsiRoute: AdminMasterDataFungsiRoute,
@@ -4187,11 +4307,18 @@ const ApiLaporanSayaRouteWithChildren = ApiLaporanSayaRoute._addFileChildren(
 interface ApiLaporanTautanRouteChildren {
   ApiLaporanTautanIdCobaLagiRoute: typeof ApiLaporanTautanIdCobaLagiRoute
   ApiLaporanTautanIdRevokeRoute: typeof ApiLaporanTautanIdRevokeRoute
+  ApiLaporanTautanIdIndexRoute: typeof ApiLaporanTautanIdIndexRoute
+  ApiLaporanTautanIdEmailIndexRoute: typeof ApiLaporanTautanIdEmailIndexRoute
+  ApiLaporanTautanIdEmailEmailIdCabutRoute: typeof ApiLaporanTautanIdEmailEmailIdCabutRoute
 }
 
 const ApiLaporanTautanRouteChildren: ApiLaporanTautanRouteChildren = {
   ApiLaporanTautanIdCobaLagiRoute: ApiLaporanTautanIdCobaLagiRoute,
   ApiLaporanTautanIdRevokeRoute: ApiLaporanTautanIdRevokeRoute,
+  ApiLaporanTautanIdIndexRoute: ApiLaporanTautanIdIndexRoute,
+  ApiLaporanTautanIdEmailIndexRoute: ApiLaporanTautanIdEmailIndexRoute,
+  ApiLaporanTautanIdEmailEmailIdCabutRoute:
+    ApiLaporanTautanIdEmailEmailIdCabutRoute,
 }
 
 const ApiLaporanTautanRouteWithChildren =
@@ -4466,11 +4593,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPpkResubmitIdRoute: ApiPpkResubmitIdRoute,
   ApiPpspmDokumenIdRoute: ApiPpspmDokumenIdRouteWithChildren,
   ApiAdminGoogleDriveIndexRoute: ApiAdminGoogleDriveIndexRoute,
+  ApiAdminTautanIndexRoute: ApiAdminTautanIndexRoute,
   ApiGoogleDriveArsipIndexRoute: ApiGoogleDriveArsipIndexRoute,
   ApiKasubagBerkasIndexRoute: ApiKasubagBerkasIndexRoute,
   ApiKasubagKlasifikasiIndexRoute: ApiKasubagKlasifikasiIndexRoute,
   ApiKasubagManualArsipIndexRoute: ApiKasubagManualArsipIndexRoute,
   ApiAdminGoogleDriveIdPutuskanRoute: ApiAdminGoogleDriveIdPutuskanRoute,
+  ApiAdminTautanIdCabutRoute: ApiAdminTautanIdCabutRoute,
   LampiranTautanIdDokumenIdRefSigRoute: LampiranTautanIdDokumenIdRefSigRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,6 +1,7 @@
 // Dipakai server dan klien -- jangan impor modul server di sini.
 import type { DriveGalatKategori } from '#/db/schema/app/drive-job'
 import type { GoogleDriveAkunStatus } from '#/db/schema/app/google-drive-akun'
+import type { LaporanTautanDriveStatus } from '#/db/schema/app/laporan-tautan'
 
 export type { DriveGalatKategori, GoogleDriveAkunStatus }
 
@@ -9,15 +10,59 @@ export const DRIVE_ALASAN_TIDAK_TERSEDIA = {
   BELUM_DIKONFIGURASI: 'Fitur Google Drive belum dikonfigurasi',
   BELUM_ADA_AKUN: 'Belum ada akun Google Drive terhubung — hubungi Admin',
   PERLU_HUBUNG_ULANG: 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin',
-  SEDANG_DIPERBARUI: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
 } as const
 
 export type DriveAlasan = keyof typeof DRIVE_ALASAN_TIDAK_TERSEDIA
 
-/** Peringatan kuning saat akses Google Drive dipilih (SPEC 10.1). */
-export const DRIVE_PERINGATAN_PUBLIK =
-  'Siapa saja yang memegang link Google Drive dapat melihat dan mengunduh dokumen tanpa login. '
-  + 'Salinan dihapus dari Drive saat tautan dicabut atau berkas dimusnahkan.'
+/** Email luar (bukan pegawai) paling banyak per tautan Google Drive. */
+export const TAUTAN_EMAIL_LUAR_MAKS = 10
+
+/** Penyebab satu dokumen tidak ikut, atau sementara kosong, di tautan Google Drive. */
+export const ALASAN_DILEWATI_LABEL = {
+  DIBATALKAN: 'Dokumen dibatalkan',
+  DIMUSNAHKAN: 'Berkas sudah dimusnahkan',
+  DIBERSIHKAN: 'Lampiran sudah dibersihkan',
+  DIHAPUS: 'Dokumen sudah dihapus',
+  DIKEMBALIKAN: 'Sedang diperbaiki pembuatnya',
+  TANPA_FILE: 'Tidak ada lampiran yang bisa diunggah',
+  GAGAL: 'Gagal diunggah ke arsip',
+} as const
+
+export type AlasanDilewati = keyof typeof ALASAN_DILEWATI_LABEL
+
+export type TautanEmailLuar = { id: string; email: string; status: 'MENUNGGU' | 'AKTIF' | 'DITOLAK' }
+
+export type TautanDriveDokumen = {
+  id: string
+  /** null: dokumennya sudah dihapus dari DMS. */
+  nama: string | null
+  /** Link folder dokumen di arsip; null selama belum siap atau dilewati. */
+  url: string | null
+  status: 'MENUNGGU' | 'SIAP' | 'DILEWATI'
+  alasan: AlasanDilewati | null
+  /** Foldernya pernah dibuat ulang, jadi link yang dulu disalin sudah mati. */
+  link_berubah_sejak: string | null
+}
+
+/** Respons GET /api/laporan/tautan/$id; hanya untuk pembuat tautan Google Drive. */
+export type TautanDriveRincianResponse = {
+  id: string
+  judul: string
+  drive_status: LaporanTautanDriveStatus
+  drive_url: string | null
+  drive_galat: string | null
+  drive_tertunda_akun: boolean
+  link_berubah_sejak: string | null
+  jumlah_dokumen: number
+  jumlah_siap: number
+  jumlah_dilewati: number
+  /** Akun tautan ini masih dipakai, jadi email luar masih bisa ditambahkan. */
+  bisa_tambah_email: boolean
+  email_luar: TautanEmailLuar[]
+  halaman: number
+  jumlah_halaman: number
+  dokumen: TautanDriveDokumen[]
+}
 
 /** Pesan pendek per kategori galat; disimpan di drive_job.galat_pesan dan ditampilkan ke pengguna. */
 export const DRIVE_PESAN_GALAT: Record<DriveGalatKategori, string> = {
@@ -67,8 +112,6 @@ export type PerluHapusManualItem = {
   nama_folder: string
   email_akun: string
   kategori: DriveGalatKategori | null
-  /** Jumlah file MENGHAPUS untuk job HAPUS_FILE; null untuk HAPUS_TAUTAN (seluruh folder). */
-  jumlah_file: number | null
 }
 
 /** Kartu arsip di Pengaturan ADMIN. Hanya angka dan waktu; nama dokumen tidak pernah dikirim. */

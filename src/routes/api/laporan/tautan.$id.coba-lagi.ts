@@ -6,7 +6,7 @@ import { cobaLagiTautanDrive } from '#/lib/google-drive/tautan-drive-repository'
 import { isUuid } from '#/lib/laporan/tautan'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
-// "Coba lagi" unggahan Google Drive yang GAGAL (SPEC 8.4): hanya pembuat,
+// "Coba lagi" tautan Google Drive yang GAGAL disiapkan: hanya pembuat,
 // tautan DRIVE belum dicabut. Tautan orang lain dijawab sama dengan tidak ada
 // (404) supaya id tautan milik pengguna lain tidak bisa diuji keberadaannya.
 export const Route = createFileRoute('/api/laporan/tautan/$id/coba-lagi')({
@@ -35,12 +35,12 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/coba-lagi')({
             return Response.json({ error: 'Tautan tidak dalam keadaan gagal' }, { status: 409 })
           }
 
-          console.info('[laporan/tautan] coba lagi unggah Drive', { actor: session.user.id, tautanId: params.id })
+          console.info('[laporan/tautan] coba lagi tautan Drive', { actor: session.user.id, tautanId: params.id })
           triggerDriveRunner()
           return Response.json({ success: true })
         } catch {
           console.error('[laporan/tautan/$id/coba-lagi] retry error')
-          return Response.json({ error: 'Gagal menjadwalkan ulang unggahan' }, { status: 500 })
+          return Response.json({ error: 'Gagal menjadwalkan ulang tautan' }, { status: 500 })
         }
       },
     },

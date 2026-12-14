@@ -488,24 +488,16 @@ describe('muatRingkasanAdmin', () => {
       const fileGagal = await insertTautan(tx, nonaktif.id, { driveStatus: 'SIAP', judul: 'Bukti dukung' })
       const tautanPutus = await insertTautan(tx, putus.id, { driveStatus: 'MENGHAPUS', revoked: true, judul: 'Akun putus' })
 
-      // Baris file MENGHAPUS untuk HAPUS_FILE (nama file tidak boleh bocor ke ringkasan).
-      for (const [i, status] of (['MENGHAPUS', 'MENGHAPUS', 'TERUNGGAH'] as const).entries()) {
-        await tx.insert(app.laporanTautanDriveFile).values({
-          tautanId: fileGagal, sumber: 'DOKUMEN', dokumenId: randomUUID(), lampiranIndex: 0,
-          kunciLampiran: `DOKUMEN:${randomUUID()}:${i}`, namaFile: `rahasia-nama-file-${i}.pdf`, labelDokumen: 'Dok',
-          urutan: i, contentType: 'application/pdf', status, keteranganHapus: status === 'MENGHAPUS' ? 'DIMUSNAHKAN' : null,
-        })
-      }
-
       async function jobGagal(jenis: 'HAPUS_TAUTAN' | 'HAPUS_FILE' | 'SINKRON_TAUTAN', akunId: string, tautanId: string, kategori: 'PERMANEN' | 'AKUN_DIPUTUS') {
         const [row] = await tx.insert(app.driveJob).values({
-          jenis, akunId, targetId: tautanId, tautanId, prioritas: 0, status: 'GAGAL', galatKategori: kategori, galatPesan: 'x',
+          jenis, akunId, targetId: tautanId, prioritas: 0, status: 'GAGAL', galatKategori: kategori, galatPesan: 'x',
           selesaiPada: NOW, dibuatPada: at(-MENIT),
         }).returning({ id: app.driveJob.id })
         return row.id
       }
       const j1 = await jobGagal('HAPUS_TAUTAN', aktif.id, cabutGagal, 'PERMANEN')
-      const j2 = await jobGagal('HAPUS_FILE', nonaktif.id, fileGagal, 'PERMANEN')
+      // Riwayat versi lama: tidak dihitung dan tidak ditampilkan.
+      await jobGagal('HAPUS_FILE', nonaktif.id, fileGagal, 'PERMANEN')
       const j3 = await jobGagal('HAPUS_TAUTAN', putus.id, tautanPutus, 'AKUN_DIPUTUS')
       await jobGagal('SINKRON_TAUTAN', aktif.id, cabutGagal, 'PERMANEN')
 
@@ -514,18 +506,17 @@ describe('muatRingkasanAdmin', () => {
         id: aktif.id, email: aktif.email, status: 'AKTIF', perlu_hubung_ulang: true, jumlah_tautan_aktif: 2, jumlah_job_gagal: 2,
       })
       expect(ringkasan.akun_lain).toEqual([{
-        id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF', perlu_hubung_ulang: false, jumlah_tautan_aktif: 1, jumlah_job_gagal: 1,
+        id: nonaktif.id, email: nonaktif.email, status: 'NONAKTIF', perlu_hubung_ulang: false, jumlah_tautan_aktif: 1, jumlah_job_gagal: 0,
       }])
 
       const byJob = new Map(ringkasan.perlu_hapus_manual.map((item) => [item.job_id, item]))
-      expect(ringkasan.perlu_hapus_manual).toHaveLength(3)
+      expect(ringkasan.perlu_hapus_manual).toHaveLength(2)
       expect(byJob.get(j1)).toEqual({
         job_id: j1, judul_tautan: 'Laporan: Q3/2026', nama_folder: 'Laporan- Q3-2026 (2026-10-21)',
-        email_akun: aktif.email, kategori: 'PERMANEN', jumlah_file: null,
+        email_akun: aktif.email, kategori: 'PERMANEN',
       })
-      expect(byJob.get(j2)).toMatchObject({ jumlah_file: 2, email_akun: nonaktif.email, nama_folder: 'Bukti dukung (2026-10-21)' })
       expect(byJob.get(j3)).toMatchObject({ kategori: 'AKUN_DIPUTUS', email_akun: putus.email })
-      expect(JSON.stringify(ringkasan)).not.toMatch(/rahasia-nama-file|refresh|v1:/)
+      expect(JSON.stringify(ringkasan)).not.toMatch(/refresh|v1:/)
     })
   })
 

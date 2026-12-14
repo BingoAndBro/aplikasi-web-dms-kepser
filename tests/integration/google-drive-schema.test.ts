@@ -95,24 +95,9 @@ async function insertDriveTautan(tx: Tx, akunId: string) {
   return row.id
 }
 
-function fileValues(tautanId: string, kunci = `DOKUMEN:${randomUUID()}:0`) {
-  return {
-    tautanId,
-    sumber: 'DOKUMEN' as const,
-    dokumenId: randomUUID(),
-    lampiranIndex: 0,
-    kunciLampiran: kunci,
-    namaFile: 'Lampiran.pdf',
-    labelDokumen: 'Dokumen Uji',
-    urutan: 1,
-    contentType: 'application/pdf',
-  }
-}
-
-describe('struktur migrasi 0024 dan 0027', () => {
+describe('struktur migrasi 0024, 0027, dan 0028', () => {
   it.each([
     ['google_drive_akun', () => app.googleDriveAkun],
-    ['laporan_tautan_drive_file', () => app.laporanTautanDriveFile],
     ['drive_job', () => app.driveJob],
     ['laporan_tautan', () => app.laporanTautan],
     ['drive_folder', () => app.driveFolder],
@@ -140,7 +125,7 @@ describe('struktur migrasi 0024 dan 0027', () => {
     const expectedConstraints: string[] = []
     const expectedIndexes: string[] = []
     for (const table of [
-      app.googleDriveAkun, app.laporanTautanDriveFile, app.driveJob, app.laporanTautan, app.driveFolder, app.driveArsipDokumen,
+      app.googleDriveAkun, app.driveJob, app.laporanTautan, app.driveFolder, app.driveArsipDokumen,
       app.driveArsipFile, app.driveIzin, app.driveAksesPegawai, app.laporanTautanItem, app.laporanTautanEmail,
     ]) {
       const config = getTableConfig(table as PgTable)
@@ -220,10 +205,10 @@ describe('app.google_drive_akun', () => {
 })
 
 describe('app.laporan_tautan akses DRIVE', () => {
-  it('tautan LOGIN lama tanpa kolom drive tetap bisa dibuat, drive_dokumen_dilewati bawaan []', async () => {
+  it('tautan LOGIN tanpa kolom drive tetap bisa dibuat', async () => {
     await inRollback(async (tx) => {
       const [row] = await tx.insert(app.laporanTautan).values(tautanValues()).returning()
-      expect(row).toMatchObject({ akses: 'LOGIN', driveAkunId: null, driveStatus: null, driveDokumenDilewati: [] })
+      expect(row).toMatchObject({ akses: 'LOGIN', driveAkunId: null, driveStatus: null })
     })
   })
 
@@ -267,65 +252,6 @@ describe('app.laporan_tautan akses DRIVE', () => {
         'laporan_tautan_drive_akun_id_google_drive_akun_id_fk',
         (sp) => sp.execute(sql`delete from app.google_drive_akun where id = ${akunId}`),
       )
-    })
-  })
-})
-
-describe('app.laporan_tautan_drive_file', () => {
-  it('menerima dokumen_id yang tidak ada di dokumen_transaksi (tanpa FK) dan status bawaan MENUNGGU', async () => {
-    await inRollback(async (tx) => {
-      const tautanId = await insertDriveTautan(tx, await insertAkun(tx, { status: 'NONAKTIF' }))
-      const [row] = await tx.insert(app.laporanTautanDriveFile).values(fileValues(tautanId)).returning()
-      expect(row.status).toBe('MENUNGGU')
-      await tx.insert(app.laporanTautanDriveFile).values({
-        tautanId,
-        sumber: 'MANUAL_ARSIP',
-        manualArsipId: randomUUID(),
-        attachmentId: randomUUID(),
-        kunciLampiran: `MANUAL:${randomUUID()}:${randomUUID()}`,
-        namaFile: 'Manual.pdf',
-        labelDokumen: 'Dokumen Tambahan',
-        urutan: 2,
-        contentType: 'application/pdf',
-      })
-    })
-  })
-
-  it('menolak baris kembar (tautan_id, kunci_lampiran) (23505)', async () => {
-    await inRollback(async (tx) => {
-      const tautanId = await insertDriveTautan(tx, await insertAkun(tx, { status: 'NONAKTIF' }))
-      const kunci = `DOKUMEN:${randomUUID()}:0`
-      await tx.insert(app.laporanTautanDriveFile).values(fileValues(tautanId, kunci))
-      await expectPgError(
-        tx,
-        '23505',
-        'laporan_tautan_drive_file_kunci_unique',
-        (sp) => sp.insert(app.laporanTautanDriveFile).values(fileValues(tautanId, kunci)),
-      )
-    })
-  })
-
-  it('menolak sumber DOKUMEN tanpa lampiran_index dan MANUAL_ARSIP tanpa attachment_id (23514)', async () => {
-    await inRollback(async (tx) => {
-      const tautanId = await insertDriveTautan(tx, await insertAkun(tx, { status: 'NONAKTIF' }))
-      await expectPgError(tx, '23514', 'laporan_tautan_drive_file_sumber_kolom_check', (sp) => sp
-        .insert(app.laporanTautanDriveFile)
-        .values({ ...fileValues(tautanId), lampiranIndex: null }))
-      await expectPgError(tx, '23514', 'laporan_tautan_drive_file_sumber_kolom_check', (sp) => sp
-        .insert(app.laporanTautanDriveFile)
-        .values({ ...fileValues(tautanId), sumber: 'MANUAL_ARSIP', manualArsipId: randomUUID() }))
-    })
-  })
-
-  it('menolak status dan keterangan_hapus di luar daftar (23514)', async () => {
-    await inRollback(async (tx) => {
-      const tautanId = await insertDriveTautan(tx, await insertAkun(tx, { status: 'NONAKTIF' }))
-      await expectPgError(tx, '23514', 'laporan_tautan_drive_file_status_check', (sp) => sp
-        .insert(app.laporanTautanDriveFile)
-        .values({ ...fileValues(tautanId), status: 'LAINNYA' as never }))
-      await expectPgError(tx, '23514', 'laporan_tautan_drive_file_keterangan_hapus_check', (sp) => sp
-        .insert(app.laporanTautanDriveFile)
-        .values({ ...fileValues(tautanId), keteranganHapus: 'LAINNYA' as never }))
     })
   })
 })

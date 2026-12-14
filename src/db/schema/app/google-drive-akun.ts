@@ -20,8 +20,6 @@ export const googleDriveAkun = appSchema.table(
     id: uuid('id').primaryKey().defaultRandom(),
     email: text('email').notNull(),
     refreshTokenEnc: text('refresh_token_enc'),
-    // Tidak dipakai lagi: folder akar dicatat di drive_folder berkunci AKAR. Dihapus di 0028.
-    rootFolderId: text('root_folder_id'),
     status: text('status').$type<GoogleDriveAkunStatus>().notNull(),
     // Diisi saat token ditolak Google / gagal didekripsi; job akun ini dijeda
     // sampai ADMIN menghubungkan ulang.

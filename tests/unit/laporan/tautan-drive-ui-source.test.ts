@@ -3,126 +3,64 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { DriveRiwayatStatus } from '#/components/laporan/BagikanTautan'
+import { kemajuanTautan } from '#/components/laporan/RincianTautanDrive'
+import { DriveRiwayatStatus } from '#/components/laporan/RiwayatTautanDialog'
+import { DRIVE_ALASAN_TIDAK_TERSEDIA } from '#/lib/google-drive/shared'
+import { TAUTAN_AKSES_LABEL, type TautanListItem } from '#/lib/laporan/tautan-shared'
 
-import { DRIVE_ALASAN_TIDAK_TERSEDIA, DRIVE_PERINGATAN_PUBLIK } from '#/lib/google-drive/shared'
-import type { TautanListItem } from '#/lib/laporan/tautan-shared'
+// Repo belum punya renderer DOM untuk dialog ini, jadi yang dijaga di sini hanya janji di layar yang
+// mudah hilang tanpa sengaja. Perilakunya diuji di tes rute, layanan, dan integrasi.
+const baca = (nama: string) => readFileSync(`src/components/laporan/${nama}.tsx`, 'utf8')
+const dialog = baca('BagikanTautan')
+const rincian = baca('RincianTautanDrive')
+const riwayat = baca('RiwayatTautanDialog')
+const emailLuar = baca('EmailLuarTautan')
 
-// Source guard UI Google Drive di dialog Bagikan Tautan + Riwayat Tautan (SPEC 10.1–10.2).
-// Repo belum punya renderer DOM untuk komponen ini; pola sama dengan tautan-wiring-source.test.ts.
-const source = readFileSync('src/components/laporan/BagikanTautan.tsx', 'utf8')
-
-describe('Dialog Bagikan Tautan — pilihan Google Drive', () => {
-  it('menampilkan tiga pilihan akses dalam sm:grid-cols-3 dengan kartu Google Drive', () => {
-    expect(source).toContain('role="radiogroup"')
-    expect(source).toContain('sm:grid-cols-3')
-    expect(source).not.toContain('sm:grid-cols-2')
-    expect(source).toContain('onSelect={() => setAkses(TAUTAN_AKSES.DRIVE)}')
-    expect(source).toContain('title="Google Drive"')
-    expect(source).toContain('Bisa dibuka dari internet lewat link Google Drive')
+describe('Dialog Bagikan Tautan', () => {
+  it('mengelompokkan link DMS dan link Google Drive menurut tempat bisa dibukanya', () => {
+    expect(dialog).toContain('Link DMS (hanya dari jaringan kantor)')
+    expect(dialog).toContain('Link Google Drive (bisa dari mana saja)')
+    expect(TAUTAN_AKSES_LABEL).toEqual({ LOGIN: 'DMS · Wajib login', PUBLIK: 'DMS · Tanpa login', DRIVE: 'Google Drive' })
   })
 
-  it('memakai konstanta peringatan Drive (teks persis SPEC 10.1)', () => {
-    expect(DRIVE_PERINGATAN_PUBLIK).toBe(
-      'Siapa saja yang memegang link Google Drive dapat melihat dan mengunduh dokumen tanpa login. '
-      + 'Salinan dihapus dari Drive saat tautan dicabut atau berkas dimusnahkan.',
-    )
-    expect(source).toContain('{DRIVE_PERINGATAN_PUBLIK}')
-    expect(source).toContain('akses === TAUTAN_AKSES.DRIVE && (')
+  it('peringatan Tanpa login menyebut server yang sedang dibuka ke internet', () => {
+    expect(dialog).toMatch(/dibuka ke internet, misalnya lewat ngrok, tautan ini benar-benar terbuka/)
   })
 
-  it('memuat status Drive dari GOOGLE_DRIVE_API.STATUS dan memakai pesan alasan bersama', () => {
-    expect(source).toContain('apiFetch<GoogleDriveStatusResponse>(GOOGLE_DRIVE_API.STATUS)')
-    expect(source).toContain('DRIVE_ALASAN_TIDAK_TERSEDIA[')
-    expect(source).toContain('Status Google Drive tidak dapat dimuat')
-    // Alasan datang dari konstanta bersama, bukan ditulis ulang di komponen.
-    expect(Object.keys(DRIVE_ALASAN_TIDAK_TERSEDIA).sort()).toEqual(['BELUM_ADA_AKUN', 'BELUM_DIKONFIGURASI', 'PERLU_HUBUNG_ULANG', 'SEDANG_DIPERBARUI'])
-    for (const pesan of Object.values(DRIVE_ALASAN_TIDAK_TERSEDIA)) {
-      expect(source).not.toContain(pesan)
-    }
+  it('alasan Drive nonaktif datang dari konstanta bersama', () => {
+    expect(dialog).toContain('DRIVE_ALASAN_TIDAK_TERSEDIA[')
+    for (const pesan of Object.values(DRIVE_ALASAN_TIDAK_TERSEDIA)) expect(dialog).not.toContain(pesan)
   })
 
-  it('menonaktifkan kartu Drive (aria-disabled + disabled) bila tidak tersedia', () => {
-    expect(source).toContain('aria-disabled={disabled}')
-    expect(source).toContain('disabled={disabled}')
-    expect(source).toContain('disabled={!driveTersedia}')
-    expect(source).toContain('hint={driveHint}')
-  })
-
-  it('mengembalikan akses ke Terbatas setiap kali dialog dibuka', () => {
-    expect(source).toContain('useState<LaporanTautanAkses>(TAUTAN_AKSES.LOGIN)')
-    expect(source).toContain('setAkses(TAUTAN_AKSES.LOGIN)')
-  })
-
-  it('memakai kode alasan pada 409 untuk menandai kartu Drive tidak tersedia', () => {
-    expect(source).toContain('err.status !== 409')
-    expect(source).toContain("'kode' in payload")
-    expect(source).toContain('Object.hasOwn(DRIVE_ALASAN_TIDAK_TERSEDIA, payload.kode)')
-  })
-
-  it('menampilkan progres unggah dan polling 3000 ms yang dibersihkan', () => {
-    expect(source).toContain('Sedang diunggah ke Google Drive (')
-    expect(source).toContain('DRIVE_POLL_DIALOG_MS = 3000')
-    expect(source).toContain('setTimeout(')
-    expect(source).toContain('clearTimeout(')
-    expect(source).toContain('Unggahan tetap berjalan bila dialog ditutup')
-  })
-
-  it('SIAP memakai label tombol Drive, GAGAL dan tertunda akun punya teks sendiri', () => {
-    expect(source).toContain('copyLabel="Salin link Drive"')
-    expect(source).toContain('openLabel="Buka di Drive"')
-    expect(source).toContain('Lihat Riwayat Tautan untuk mencoba lagi')
-    expect(source).toContain('Tertunda: akun Drive perlu dihubungkan ulang')
+  it('pembuat tanpa email mengisinya di dialog, dan email luar yang belum ditambahkan tidak hilang diam-diam', () => {
+    expect(dialog).toContain('<EmailPembuat onSiap={setEmailPembuatSiap} />')
+    expect(dialog).toContain('belum ditambahkan. Tekan Tambah dulu')
   })
 })
 
-describe('Riwayat Tautan — status Google Drive', () => {
-  it('memuat semua teks status SPEC 10.2', () => {
-    for (const teks of [
-      'Mengunggah ',
-      'Google Drive · Siap',
-      'Gagal: ',
-      'Coba lagi',
-      'Salin link Drive',
-      'Buka di Drive',
-      'Tertunda: akun Drive perlu dihubungkan ulang',
-      'Dicabut · menghapus dari Drive…',
-      'Dicabut · terhapus dari Drive',
-    ]) {
-      expect(source).toContain(teks)
-    }
+describe('Email luar', () => {
+  it('dikonfirmasi dulu: dokumen negara, email benar, penerima bisa mengunduh', () => {
+    expect(emailLuar).toMatch(/Ini dokumen negara\. Pastikan emailnya benar: penerima bisa melihat dan mengunduh/)
+    expect(emailLuar).toContain('Ditolak Google. Hapus, lalu tambahkan email yang benar.')
+  })
+})
+
+describe('Rincian dan Riwayat', () => {
+  it('menyebut kemajuan, pengingat membuka link, dan link yang berubah', () => {
+    expect(kemajuanTautan({ jumlah_siap: 120, jumlah_dokumen: 350, jumlah_dilewati: 0 })).toBe('120 dari 350 dokumen siap')
+    expect(kemajuanTautan({ jumlah_siap: 3, jumlah_dokumen: 5, jumlah_dilewati: 2 })).toBe('3 dari 5 dokumen siap, 2 dilewati')
+    expect(rincian).toContain('Segera buka link ini untuk memastikan bisa diakses.')
+    expect(rincian).toContain('Link berubah sejak {formatDate(dokumen.link_berubah_sejak)}')
+    expect(rincian).toContain('Salin semua link')
   })
 
-  it('coba lagi memanggil TAUTAN_API.cobaLagi lalu memuat ulang daftar', () => {
-    expect(source).toContain('apiMutation(TAUTAN_API.cobaLagi(item.id))')
-    expect(source).toMatch(/cobaLagi\(item\.id\)\)[\s\S]{0,800}await reload\(\)/)
-  })
-
-  it('konfirmasi cabut untuk DRIVE menyebut penghapusan salinan di Drive', () => {
-    expect(source).toContain('Salinan di Google Drive akan dihapus permanen.')
-  })
-
-  it('polling 5000 ms hanya selama ada baris berproses, dan timer dibersihkan', () => {
-    expect(source).toContain('RIWAYAT_POLL_MS = 5000')
-    expect(source).toMatch(/MENUNGGU[\s\S]{0,80}MENGUNGGAH[\s\S]{0,80}MENGHAPUS/)
-    expect(source).toContain('const reload = useCallback(')
+  it('konfirmasi cabut menjelaskan bahwa arsip kantor tidak ikut dihapus', () => {
+    expect(riwayat).toContain('Dokumen di arsip kantor tidak ikut dihapus.')
   })
 
   it('tidak menampilkan path DMS maupun hitungan dibuka untuk tautan DRIVE', () => {
-    expect(source).toContain('const isDrive = item.akses === TAUTAN_AKSES.DRIVE')
-    expect(source).toContain('!isDrive && item.path')
-    expect(source).toMatch(/isDrive \? '' : ` · dibuka \$\{item\.jumlah_akses\}×`/)
-  })
-
-  it('badge Google Drive memakai token tema info (tanpa warna arbitrary baru)', () => {
-    expect(source).toContain('border-info-border bg-info-surface')
-    expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
-  })
-
-  it('TautanUrlField menerima label tombol dan aria-label opsional', () => {
-    expect(source).toMatch(/copyLabel = 'Salin'/)
-    expect(source).toMatch(/openLabel = 'Buka'/)
-    expect(source).toMatch(/ariaLabel = 'Alamat tautan'/)
+    expect(riwayat).toContain('!isDrive && item.path')
+    expect(riwayat).toMatch(/isDrive \? '' : ` · dibuka \$\{item\.jumlah_akses\}×`/)
   })
 })
 
@@ -148,8 +86,8 @@ describe('DriveRiwayatStatus — render per status', () => {
   const render = (patch: Partial<TautanListItem>) => renderToStaticMarkup(createElement(DriveRiwayatStatus, { item: { ...base, ...patch } }))
 
   it('menampilkan teks yang benar untuk setiap status', () => {
-    expect(render({})).toContain('Mengunggah 12/40')
-    expect(render({ drive_status: 'MENUNGGU', drive_progres: null })).toContain('Mengunggah…')
+    expect(render({})).toContain('Menyiapkan 12/40')
+    expect(render({ drive_status: 'MENUNGGU', drive_progres: null })).toContain('Menyiapkan…')
     expect(render({ drive_status: 'SIAP', drive_url: 'https://drive.google.com/drive/folders/x' })).toContain('Google Drive · Siap')
     expect(render({ drive_status: 'GAGAL', drive_galat: 'Kuota Google Drive penuh' })).toContain('Gagal: Kuota Google Drive penuh')
     expect(render({ drive_tertunda_akun: true })).toContain('Tertunda: akun Drive perlu dihubungkan ulang')

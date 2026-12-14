@@ -23,8 +23,8 @@ bertentangan dengan kode, ikuti kode, lalu perbarui dokumennya.
 | Paket | **pnpm saja** — jangan `npm`/`yarn` |
 | Integrasi | Google Drive API v3 (`@googleapis/drive`, `google-auth-library`) — opsional, koneksi keluar saja |
 
-Aplikasi berjalan di jaringan lokal kantor (server lokal satuan kerja). Satu-satunya layanan luar adalah Google Drive
-untuk Tautan Laporan berakses `DRIVE` (opsional; tanpa env Google fitur ini nonaktif). Lihat §3A.
+Aplikasi berjalan di jaringan lokal kantor (server lokal satuan kerja). Satu-satunya layanan luar adalah Google Drive,
+tempat arsip kantor dan Tautan Laporan berakses `DRIVE` (opsional; tanpa env Google fitur ini nonaktif). Lihat §3A.
 
 ---
 
@@ -39,7 +39,7 @@ Konstanta: `src/lib/constants/roles.ts`.
 | `PPSPM` | PPSPM | Persetujuan akhir dokumen material, Nominal Realisasi |
 | `KEPALA_SUB_BAGIAN_UMUM` | Kepala Sub Bagian Umum | Pemberkasan, berkas, klasifikasi, penambahan dokumen, pembersihan berkas |
 | `PENANGGUNG_JAWAB_KINERJA` | Penanggung Jawab Kinerja | Laporan Kinerja (baca saja, termasuk lampiran dokumen final), tautan laporan, log aktivitas semua pengguna |
-| `ADMIN` | Administrator | Pengguna, peran, penugasan PJ Kegiatan, data master, pengaturan |
+| `ADMIN` | Administrator | Pengguna, peran, penugasan PJ Kegiatan, data master, pengaturan, akun Google Drive, melihat dan mencabut semua tautan |
 
 Aturan:
 - Pengguna boleh punya beberapa peran non-admin dan berpindah peran aktif lewat header.
@@ -94,37 +94,40 @@ Aturan:
 ### Tautan Laporan (`src/lib/laporan/tautan-shared.ts`)
 
 - "Bagikan Tautan" di Laporan Saya / Laporan Kegiatan / Laporan Kinerja menyimpan snapshot daftar dokumen ke
-  `app.laporan_tautan`. Akses: `LOGIN` (wajib login, role apa pun), `PUBLIK` (tanpa akun), `DRIVE` (salinan di Google Drive).
-- Tautan berlaku sampai dicabut pembuatnya (Riwayat Tautan). Isinya tetap dicek ulang terhadap status terkini saat dibuka.
+  `app.laporan_tautan`. Akses dan labelnya: `LOGIN` = "DMS · Wajib login" (role apa pun), `PUBLIK` = "DMS · Tanpa login",
+  `DRIVE` = "Google Drive" (folder berisi shortcut ke arsip; lihat §3A). Dua yang pertama hanya bisa dibuka dari jaringan kantor.
+- Tautan berlaku sampai dicabut pembuatnya (Riwayat Tautan) atau ADMIN. Isinya tetap dicek ulang terhadap status terkini saat dibuka.
+- ADMIN → **Tautan Dibagikan** (`/admin/tautan`) memuat tautan aktif semua pengguna dengan penanda `Lewat 1 tahun` (> 365 hari) dan
+  `Akun nonaktif` (pembuatnya). Penanda tidak mencabut apa pun. ADMIN tidak melihat daftar dokumen, link, atau token. Pencabutannya
+  (`revokeTautanByAdmin`) memakai langkah yang sama dengan pembuat, ditambah audit `TAUTAN_DICABUT_ADMIN`.
 
 ---
 
-## 3A. Google Drive (Tautan Laporan berakses `DRIVE`)
+## 3A. Google Drive (arsip kantor dan Tautan Laporan berakses `DRIVE`)
 
-Modul `src/lib/google-drive/`.
+Modul `src/lib/google-drive/`. Spec: `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`.
 
-> **Sedang dibangun ulang** menjadi arsip kantor (spec `docs/superpowers/specs/2026-12-13-arsip-drive-design.md`, rencana
-> `docs/superpowers/plans/2026-12-13-arsip-drive/rencana.md`). Keadaan setelah bagian A5: setiap dokumen yang selesai, termasuk
-> dokumen lama, otomatis disalin ke arsip di akun `AKTIF`, dan dihapus dari sana saat dokumennya dikembalikan, dibatalkan, dibersihkan,
-> dimusnahkan, atau dihapus. Isi Drive diperiksa setiap hari. Pegawai yang mengonfirmasi email Google-nya di
-> Profil bisa membuka seluruh arsip. Tautan DRIVE baru masih ditolak (409 `SEDANG_DIPERBARUI`, A6). Migrasi `0027` menolak berjalan selama masih ada tautan DRIVE aktif.
+Setiap dokumen yang selesai, termasuk dokumen lama, otomatis disalin **satu kali** ke arsip di akun `AKTIF`, dan dihapus dari sana saat
+dokumennya dikembalikan, dibatalkan, dibersihkan, dimusnahkan, atau dihapus. Isi Drive diperiksa setiap hari. Pegawai yang
+mengonfirmasi email Google-nya di Profil bisa membuka seluruh arsip. Tautan `DRIVE` hanya folder berisi shortcut ke arsip itu.
+
 > **Jangan menghubungkan akun Google asli di komputer pengembangan**: semua dokumen di basis datanya langsung terunggah ke sana
-> dan pegawai yang emailnya terdaftar mendapat akses. Uraian di bawah yang bertanda † adalah perilaku lama (spec `2026-10-22-tautan-google-drive-design.md`), dipertahankan
-> sampai A8 sebagai acuan.
+> dan pegawai yang emailnya terdaftar mendapat akses. Enam hal tentang Google asli belum terbukti dan diuji lewat
+> `docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`.
 
-**Tabel** (skema `app`, migrasi `0024` dan `0027`):
+**Tabel** (skema `app`, migrasi `0024`, `0027`, `0028`):
 
 | Tabel | Isi | Status |
 |---|---|---|
 | `google_drive_akun` | Akun Google yang dihubungkan ADMIN; refresh token terenkripsi AES-256-GCM (`DMS_DRIVE_TOKEN_KEY`), `NULL` setelah diputus | `AKTIF` (paling banyak satu) / `NONAKTIF` / `DIPUTUS`; `perlu_hubung_ulang_sejak` bila token ditolak |
-| `laporan_tautan` (kolom `drive_*`) | Folder tautan di Drive, link folder, ID `DAFTAR_ISI.txt` | `drive_status`: `MENUNGGU` → `MENGUNGGAH` → `SIAP` / `GAGAL`; setelah dicabut `MENGHAPUS` → `DIHAPUS` |
-| `laporan_tautan_drive_file` † | Satu baris per lampiran yang disalin | `MENUNGGU` → `TERUNGGAH` / `DILEWATI`; `TERUNGGAH` → `MENGHAPUS` → `DIHAPUS` (`keterangan_hapus`: `DICABUT`, `DIMUSNAHKAN`, `DIBERSIHKAN`, `DIHAPUS_PEMILIK`, `DIKEMBALIKAN`) |
-| `drive_job` | Antrean umum: `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `SINKRON_TAUTAN`, `HAPUS_TAUTAN`, `PERIKSA_ARSIP` (`HAPUS_FILE` hanya riwayat). `target_id` menunjuk dokumen arsip, folder, tautan, atau akun, tanpa FK | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (akun, jenis, target); satu target tidak pernah `PROSES` di dua job |
-| `drive_folder` | Folder buatan DMS per akun, dikenali lewat `kunci` (`AKAR`, `ARSIP`, `FUNGSI:…`, `KEGIATAN:…`, `PERIODE:…`, `DOKUMEN:…`, `MANUAL:…`) | `selaras = false`: perlu disamakan; `drive_id` `NULL`: belum dibuat |
+| `drive_folder` | Folder buatan DMS per akun, dikenali lewat `kunci` (`kunci-folder.ts`: `AKAR`, `ARSIP`, `FUNGSI:…`, `KEGIATAN:…`, `PERIODE:…`, `DOKUMEN:…`, `MANUAL:…`, `KUMPULAN`, `TAUTAN:…`) | `selaras = false`: perlu disamakan; `drive_id` `NULL`: belum dibuat |
 | `drive_arsip_dokumen`, `drive_arsip_file` | Satu dokumen (`DOKUMEN` atau `MANUAL_ARSIP`) dan file-filenya di arsip satu akun | dokumen: `MENUNGGU` → `LENGKAP` / `KOSONG` / `DIHAPUS` / `GAGAL`; file: `MENUNGGU` → `TERUNGGAH` / `TIDAK_TERSEDIA` |
 | `drive_akses_pegawai` | Email Google yang dikonfirmasi pegawai sendiri; unik antarpegawai | `bisa_dibuka_pada`: pegawai sudah menjawab "Ya, bisa" |
 | `drive_izin` | Pelihat yang diberikan DMS per folder | `AKTIF` / `DITOLAK` (bukan akun Google) |
-| `laporan_tautan_item`, `laporan_tautan_email` | Tautan baru; baru tabelnya (A6) | lihat spec §5 |
+| `laporan_tautan` (`drive_akun_id`, `drive_status`, `drive_folder_url`) | Tautan Drive | `MENUNGGU` → `MENGUNGGAH` ("Menyiapkan") → `SIAP` / `GAGAL`; setelah dicabut `MENGHAPUS` → `DIHAPUS` |
+| `laporan_tautan_item` | Satu dokumen di satu tautan beserta shortcut-nya | `MENUNGGU` → `SIAP` / `DILEWATI` (beserta alasan) |
+| `laporan_tautan_email` | Email di luar pegawai, maksimal 10 aktif per tautan | aktif selama `dicabut_pada` `NULL` |
+| `drive_job` | Antrean: `SINKRON_DOKUMEN`, `SINKRON_FOLDER`, `SINKRON_IZIN`, `SINKRON_TAUTAN`, `HAPUS_TAUTAN`, `PERIKSA_ARSIP` (`HAPUS_FILE` hanya riwayat versi lama). `target_id` menunjuk dokumen arsip, folder, tautan, atau akun, tanpa FK | `MENUNGGU` → `PROSES` → `SELESAI` / `GAGAL` / `DIBATALKAN`; satu `MENUNGGU` per (akun, jenis, target); satu target tidak pernah `PROSES` di dua job |
 
 **Arsip dokumen.** Susunan: `DMS Kepser/Arsip/<fungsi>/<kegiatan>/<periode>/<tanggal nama dokumen>/<lampiran>` (aturan nama di
 `src/lib/susunan/nama-arsip.ts`). Yang seharusnya ada di Drive ditentukan **satu fungsi**, `putuskanKeadaanArsip()` di
@@ -135,47 +138,42 @@ dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus per
   kegiatan memakai `tandaiFolderBergantiNama`. Tanpa akun Drive keduanya tidak melakukan apa-apa.
 - Handler `SINKRON_DOKUMEN` dan `SINKRON_FOLDER` membaca keadaan terkini sendiri, jadi job ganda atau terlambat aman.
 - **Pemeriksaan harian** (`PERIKSA_ARSIP`, `periksa-arsip.ts`) pukul 15.00 WIB: mengantrekan dokumen yang belum ada atau tertinggal,
-  lalu membandingkan seluruh isi Drive dengan catatan DMS. Pemeriksa hanya membaca Drive; perbaikannya dikerjakan dua handler tadi.
+  membandingkan seluruh isi Drive dengan catatan DMS, memperbaiki shortcut dan izin tautan, dan mengulang penghapusan folder tautan
+  yang tertinggal. Pemeriksa hanya membaca Drive; perbaikannya dikerjakan handler lain.
   Jadwal yang terlewat dikerjakan saat server menyala; menghubungkan akun langsung memulai pemeriksaan.
 - **Rem pengaman** (`rem-pengaman.ts`): bila yang hilang lebih dari 20 item **dan** lebih dari 10%, tidak ada yang dibuat ulang sampai
   ADMIN menekan **Buat ulang** (`perlu_tinjauan_sejak`).
 - Akun `NONAKTIF` hanya menerima penghapusan dan pencabutan izin. Email yang pernah diputus memakai baris akun dan catatan foldernya yang lama.
 
-**Akses pegawai ke arsip.** Yang boleh membuka folder `DMS Kepser` ditentukan **satu fungsi**, `emailSeharusnya()` di `email-akses.ts`:
-akun aktif, bukan ADMIN, dan emailnya dikonfirmasi pemiliknya di Profil. Handler `SINKRON_IZIN` (`sinkron-izin.ts`) menyamakan daftar
-Pelihat di Drive dengannya dan **mencabut semua izin lain**, termasuk yang ditambahkan manual dan "siapa saja yang punya link".
+**Akses ke arsip.** Siapa yang boleh membuka sebuah folder ditentukan **satu fungsi**, `emailSeharusnya()` di `email-akses.ts`:
+folder akar untuk pegawai (akun aktif, bukan ADMIN, emailnya dikonfirmasi pemiliknya di Profil); folder tautan dan folder dokumennya
+untuk email luar dari tautan Drive yang masih aktif. Handler `SINKRON_IZIN` (`sinkron-izin.ts`) menyamakan daftar Pelihat di Drive
+dengannya dan **mencabut semua izin lain**, termasuk yang ditambahkan manual dan "siapa saja yang punya link".
 - Pegawai: `GET /api/google-drive/arsip` (keadaan kartu, link hanya bila `SIAP`), `PUT …/arsip/email`, `POST …/arsip/bisa-dibuka`; ADMIN 403.
   Kepala Sub Bagian Umum boleh mengosongkan email karena memegang akun kantor. Audit `EMAIL_DRIVE_DIUBAH`.
 - ADMIN tidak bisa mengisi atau mengubah email pengguna: API pengguna menolak `email` dengan 400.
 - Nonaktif, aktif lagi, atau ganti peran memanggil `tandaiAksesPenggunaBerubah` di transaksinya (pencabutan prioritas 0).
 - Pemeriksaan harian selalu menyamakan folder akar, dan mengantrekan folder atau file lain yang punya izin tidak dikenal.
-- Log tidak pernah memuat email pegawai.
+- Log tidak pernah memuat email.
 
-**Akses tautan DRIVE.** Tautan DRIVE **tidak** bisa dibuka lewat DMS: `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan
-`/lampiran/...` menjawab 404 identik untuk tautan DRIVE. Riwayat mengembalikan `path: null`; satu-satunya jalan buka adalah
-link folder Drive (`drive_url`, siapa saja yang memegang link dapat melihat/mengunduh — peringatan wajib di UI). Hanya
-pembuat yang bisa melihat riwayat, **Coba lagi** (`TAUTAN_API.cobaLagi`, 404 untuk tautan orang lain), dan mencabut.
-Respons API dan log tidak pernah memuat token, client secret, atau ID folder/file Drive; ADMIN tidak melihat nama file
-maupun daftar dokumen (hanya judul tautan, nama folder, email akun).
+**Tautan `DRIVE`.** Folder `DMS Kepser/Kumpulan Tautan/<judul> (<tanggal>)/<fungsi>/<kegiatan>/` berisi shortcut ke folder dokumen di
+arsip; tidak ada file yang diunggah dua kali.
+- Pembuatnya harus sudah mengonfirmasi email (409 `EMAIL_BELUM_DIKONFIRMASI`; Kepala Sub Bagian Umum dilewati). Tautan, item, email luar, dan
+  job-nya lahir dalam satu transaksi (`tautan-arsip.ts`).
+- `SINKRON_TAUTAN` (`sinkron-tautan.ts`) menunggu dokumen yang belum ada di arsip. Dokumen yang tidak bisa dibagikan menjadi `DILEWATI`.
+- Email luar hanya bisa membuka dokumen di tautannya. Haknya adalah gabungan **semua** tautan aktif yang memuat dokumen itu, jadi
+  mencabut satu tautan tidak memutus akses lewat tautan lain (`email-tautan.ts`). Audit `TAUTAN_EMAIL_DITAMBAHKAN` / `TAUTAN_EMAIL_DICABUT`.
+- Mencabut (`cabutTautanDrive`, dipakai pembuat dan ADMIN) menghapus folder kumpulannya (`HAPUS_TAUTAN`) dan akses email luarnya. Arsip
+  tidak disentuh. Job hapus yang `GAGAL` tampil di ADMIN → Pengaturan → "Perlu dihapus manual di Drive".
+- `/tautan/<token>`, pratinjau/unduh, ekspor ZIP, dan `/lampiran/...` menjawab 404 identik untuk tautan `DRIVE`. Riwayat mengembalikan
+  `path: null`. Rincian (`GET /api/laporan/tautan/$id`, link per dokumen, 100 per halaman), email luar, dan **Coba lagi** hanya untuk pembuatnya; selain itu 404.
+- Respons API tidak pernah memuat token Google, client secret, atau ID Drive sebagai field; link folder hanya dikirim ke yang berhak
+  membukanya. ADMIN melihat judul, email luar, dan jumlah, tidak pernah nama dokumen.
 
-**Pemicu hapus Drive** † — dibuat di transaksi yang sama dengan perubahan statusnya (`src/lib/google-drive/penghapusan.ts`):
-1. **Cabut tautan** (`revokeTautanByCreator`) → `HAPUS_TAUTAN` (seluruh folder), job sinkron/hapus file yang menunggu dibatalkan.
-2. **Pemusnahan berkas** (`approve_destruction`) → file isi berkas `MENGHAPUS` (`DIMUSNAHKAN`) + `HAPUS_FILE`.
-   `transitionBerkasArchiveStatus` kini **transaksional** (`runInRepositoryTransaction`): update status bersyarat + hook
-   Drive + riwayat berkas commit bersama.
-3. **Pembersihan Dokumen** → `DIBERSIHKAN` + `HAPUS_FILE`.
-4. **Hapus permanen dokumen non-material `TERSIMPAN`** → `DIHAPUS_PEMILIK` + `HAPUS_FILE`.
-5. **Pengembalian dokumen PJ Kegiatan** → `DIKEMBALIKAN` + `HAPUS_FILE`.
-6. **Pembatalan dokumen** → `DIBERSIHKAN` + `HAPUS_FILE` (bila masih ada salinan).
-
-`HAPUS_FILE` juga menulis ulang `DAFTAR_ISI.txt`. Job hapus yang `GAGAL` tampil di ADMIN → Pengaturan → "Perlu dihapus manual
-di Drive" (termasuk `HAPUS_TAUTAN` kategori `AKUN_DIPUTUS` dengan `jumlah_file: null`).
-
-**Runner.** Single-flight di proses server, dipicu oleh: buat tautan DRIVE, GET riwayat, coba lagi, cabut, pemusnahan,
-pembersihan, hapus permanen (yang menyangkut tautan †), setiap aksi yang memanggil `tandaiDokumenBerubah`, hubungkan akun,
-aksi arsip ADMIN, saat server menyala (plugin Nitro `src/server/plugins/drive-runner.ts`, didaftarkan di `vite.config.ts`), plus timer
-ke jadwal job berikutnya (maks 1 jam). Satu putaran ≤ 5 menit.
-Saat server mati atau sebagai penjadwal: `pnpm drive:sync` (Windows Task Scheduler). Jeda coba ulang `SEMENTARA`:
+**Runner.** Single-flight di proses server, dipicu oleh: buat/cabut/coba lagi tautan `DRIVE` dan email luarnya, GET riwayat, setiap aksi yang
+memanggil `tandaiDokumenBerubah` atau `tandaiAksesPenggunaBerubah`, email arsip pegawai, hubungkan akun, aksi arsip ADMIN, saat server menyala
+(plugin Nitro `src/server/plugins/drive-runner.ts`, didaftarkan di `vite.config.ts`), plus timer ke jadwal job berikutnya (maks 1 jam).
+Satu putaran ≤ 5 menit. Saat server mati atau sebagai penjadwal: `pnpm drive:sync` (Windows Task Scheduler). Jeda coba ulang `SEMENTARA`:
 1 m, 5 m, 15 m, 1 j, 3 j, 6 j, 12 j, 24 j → `GAGAL`. `TOKEN_TIDAK_VALID` menjeda job sampai akun dihubungkan ulang.
 
 **Akun (ADMIN → Pengaturan).** Kartu "Arsip dokumen" menampilkan jumlah dan hasil pemeriksaan terakhir saja, dengan aksi **Periksa
@@ -196,7 +194,7 @@ memaksa logout seperti simpan tema/identitas.
 6. **Rahasia hanya di env.** Jangan menulis atau mencetak isi `.env`, `DATABASE_URL`, hash kata sandi, token sesi, token file, token tautan, atau path fisik penyimpanan.
 7. **File tidak pernah dilayani statis.** Semua pratinjau/unduhan lewat rute API yang memeriksa ulang hak akses dan status terkini; cegah path traversal.
 8. **Perubahan skema lewat Drizzle.** Ubah `src/db/schema/**` → `pnpm db:local:generate` → baca SQL → `pnpm db:local:migrate`. Jangan `drizzle-kit push`, jangan mengedit migrasi lama.
-   Catatan: migrasi `0001`–`0027` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
+   Catatan: migrasi `0001`–`0028` ditulis tangan dan didaftarkan manual di `drizzle/meta/_journal.json`; snapshot meta
    hanya sampai `0000`, sehingga `db:local:generate` belum bisa dipakai sampai snapshot diperbaiki. Migrasi baru ditulis
    tangan dengan pola idempoten yang sama (`IF NOT EXISTS`, blok `DO $$`).
 
@@ -208,11 +206,12 @@ memaksa logout seperti simpan tema/identitas.
 |---|---|---|
 | Ukuran unggahan per file | 5 MB | `src/lib/upload/document-upload-policy.ts` |
 | Ekspor ZIP | 500 dokumen dan 2 GB per ZIP; selebihnya dibagi per triwulan, per fungsi, lalu bernomor. Maks 2.000 dokumen sekali ekspor | `src/lib/export/bagian-zip.ts`, `src/lib/schemas/export.ts` |
-| Tautan laporan | 500 dokumen | `src/lib/laporan/tautan-shared.ts` |
+| Tautan laporan | `LOGIN` dan `PUBLIK` 500 dokumen; `DRIVE` 2.000 per daftar | `src/lib/laporan/tautan-shared.ts`, `src/lib/schemas/tautan.ts` |
+| Email luar per tautan `DRIVE` | 10 | `src/lib/google-drive/shared.ts` |
 | Pembersihan per batch | 200 dokumen | `src/lib/dokumen/pembersihan.ts` |
 | Lampiran per dokumen di Penambahan Dokumen (PJ Kegiatan dan Kepala Sub Bagian Umum) | 1–20 file; pengajuan biasa tanpa batas | `src/lib/upload/document-upload-policy.ts` |
 | Catatan penolakan dan pengembalian, alasan pembatalan | ≥ 10 karakter | `src/lib/schemas/dokumen.ts` |
-| Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah); ≤ 500 dokumen per tautan | `document-upload-policy.ts`, `tautan-shared.ts` |
+| Lampiran disalin ke Google Drive | ≤ 5 MB per file (mengikuti batas unggah) | `document-upload-policy.ts` |
 | Putaran runner Drive | ≤ 5 menit per putaran | `src/lib/google-drive/runner.ts` |
 
 Ekspor ZIP hanya membungkus file yang sudah boleh dibuka peminta satu per satu, dan `DAFTAR_ISI.txt` tidak memuat path penyimpanan.
@@ -227,15 +226,18 @@ Hak akses dan status diperiksa ulang di setiap langkah.
 src/routes/<peran>/...            halaman per peran (pegawai, ppk, ppspm, kasubag, penanggung-jawab-kinerja, admin.*)
 src/routes/api/...                rute API (pola: same-origin -> sesi -> peran -> Zod -> DB)
 src/routes/tautan.$token.tsx      halaman tautan laporan (LOGIN/PUBLIK; DRIVE selalu 404)
-src/routes/api/laporan/tautan*.ts rute buat/riwayat/cabut/coba lagi tautan laporan
+src/routes/api/laporan/tautan*.ts rute buat/riwayat/rincian/email luar/cabut/coba lagi tautan laporan
+src/routes/admin.tautan.tsx, src/routes/api/admin/tautan*  ADMIN: Tautan Dibagikan
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
 src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner,
                                   tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip,
                                   email-akses (siapa yang boleh, keadaan kartu), sinkron-izin (Pelihat di Drive),
+                                  tautan-arsip (buat dan cabut tautan), sinkron-tautan, hapus-tautan, email-tautan, rincian-tautan,
                                   periksa-arsip (pemeriksaan harian), rem-pengaman, jadwal-pemeriksaan, arsip-admin (kartu ADMIN)
 src/routes/api/google-drive/arsip/  akses arsip milik pegawai; layar: dashboard/KartuArsipDrive.tsx, profile/EmailArsipSection.tsx
 src/server/plugins/drive-runner.ts  menyalakan runner Drive saat server menyala
-src/components/laporan/BagikanTautan.tsx, src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx  UI tautan dan pengaturan Drive
+src/components/laporan/BagikanTautan.tsx, RiwayatTautanDialog.tsx, RincianTautanDrive.tsx, EmailLuarTautan.tsx  UI tautan
+src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx  UI pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
 src/lib/fsm.ts                    transisi status dokumen
 src/lib/auth/                     sesi, kata sandi, rate limit login, resolusi peran
@@ -285,8 +287,9 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - Mulai dari tes terkecil yang relevan; sebutkan bila tes tidak dijalankan.
 - FSM: `pnpm test tests/fsm.test.ts`. Unit: `pnpm test`. Integrasi: `pnpm test:integration` (butuh PostgreSQL lokal; membuat basis data
   sementara sendiri lalu menghapusnya, basis data pengembangan tidak disentuh). E2E: `npx playwright test`. Tipe: `pnpm typecheck`.
-- E2E alur PJ Kegiatan: `npx tsx tests/e2e/jalankan-terisolasi.ts`. Skrip ini membuat basis data, folder penyimpanan, dan server
-  (port 3100) sementara lalu menghapusnya lagi; basis data pengembangan tidak disentuh. Spec E2E lain sudah usang (login email).
+- E2E terisolasi: `npx tsx tests/e2e/jalankan-terisolasi.ts` (semua alur), atau dengan nama alur `pj-kegiatan` / `arsip-drive`. Skrip ini
+  membuat basis data, folder penyimpanan, dan server (port 3100) sementara lalu menghapusnya lagi; basis data pengembangan tidak
+  disentuh. Google Drive-nya tiruan (`google-tiruan.ts`), jadi tidak ada permintaan ke Google. Spec E2E lain sudah usang (login email).
 - Detail pola tes: skill `webapp-testing` dan `tests/TEST-CLASSIFICATION.md`.
 
 ---
@@ -306,7 +309,9 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - Rate limit login hanya di memori proses.
 - Tautan laporan tanpa masa berlaku, token tidak di-hash, pembuka tautan `PUBLIK` tidak tercatat identitasnya.
 - Google Drive:
-  - Link Drive masih bisa dibuka sampai job hapus berhasil (mis. saat internet putus atau akun perlu dihubungkan ulang).
+  - Link Drive masih bisa dibuka sampai job hapus atau pencabutan izin berhasil (mis. saat internet putus atau akun perlu dihubungkan ulang).
+  - File yang sudah diunduh dari Drive tidak bisa ditarik kembali.
+  - Enam perilaku Google dan Nitro belum terbukti dengan akun asli (`docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`).
   - Pembuka link Drive tidak tercatat; hitungan "dibuka N×" tidak ada untuk tautan DRIVE.
   - OAuth client mode *Testing* di Google Cloud membuat refresh token kedaluwarsa 7 hari (akun perlu dihubungkan ulang);
     publikasikan aplikasi OAuth untuk pemakaian tetap.

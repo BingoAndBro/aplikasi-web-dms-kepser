@@ -32,8 +32,8 @@ export const TAUTAN_AKSES = {
 } as const satisfies Record<LaporanTautanAkses, LaporanTautanAkses>
 
 export const TAUTAN_AKSES_LABEL: Record<LaporanTautanAkses, string> = {
-  LOGIN: 'Terbatas',
-  PUBLIK: 'Publik',
+  LOGIN: 'DMS · Wajib login',
+  PUBLIK: 'DMS · Tanpa login',
   DRIVE: 'Google Drive',
 }
 
@@ -43,7 +43,33 @@ export const TAUTAN_AKSES_LABEL: Record<LaporanTautanAkses, string> = {
  */
 export const TAUTAN_LOGIN_REQUIRED_CODE = 'LOGIN_REQUIRED'
 
-/** Sama dengan batas ekspor ZIP (EXPORT_MAX_DOCUMENTS), supaya "Unduh Semua" di tautan selalu bisa. */
+/** Penanda di halaman ADMIN "Tautan Dibagikan". Hanya penanda: tidak ada tautan yang dicabut otomatis. */
+export const LABEL_TAUTAN = { LEWAT_1_TAHUN: 'Lewat 1 tahun', AKUN_NONAKTIF: 'Akun nonaktif' } as const
+export type LabelTautan = keyof typeof LABEL_TAUTAN
+
+const MS_PER_HARI = 24 * 60 * 60 * 1000
+export const umurHari = (createdAt: Date, now: Date): number => Math.floor((now.getTime() - createdAt.getTime()) / MS_PER_HARI)
+
+export function labelTautan({ umur, pembuatAktif }: { umur: number; pembuatAktif: boolean }): LabelTautan[] {
+  return [...(umur > 365 ? ['LEWAT_1_TAHUN' as const] : []), ...(pembuatAktif ? [] : ['AKUN_NONAKTIF' as const])]
+}
+
+/** Satu tautan aktif untuk ADMIN. Sengaja tanpa token, link, dan daftar dokumen. */
+export type TautanAdminItem = {
+  id: string
+  judul: string
+  pembuat: string
+  akses: LaporanTautanAkses
+  jumlah_dokumen: number
+  email_luar: string[]
+  created_at: string
+  umur_hari: number
+  label: LabelTautan[]
+}
+
+export type TautanAdminResponse = { tautan: TautanAdminItem[]; jumlah_per_jenis: Record<LaporanTautanAkses, number> }
+
+/** Batas tautan DMS, sama dengan batas ekspor ZIP supaya "Unduh Semua" selalu bisa. Tidak berlaku untuk DRIVE. */
 export const TAUTAN_MAX_DOKUMEN = 500
 export const TAUTAN_JUDUL_MAX_LENGTH = 200
 export const TAUTAN_KETERANGAN_MAX_LENGTH = 500
@@ -187,7 +213,7 @@ export type TautanCreateResponse = {
   jumlah_diabaikan: number
 }
 
-/** Lampiran yang sudah diproses (terunggah/dilewati/dihapus) dari seluruh lampiran tautan. */
+/** Dokumen yang sudah siap atau dilewati dari seluruh dokumen tautan. */
 export type TautanDriveProgres = { selesai: number; total: number }
 
 export type TautanListItem = {
@@ -211,7 +237,7 @@ export type TautanListItem = {
   drive_url: string | null
   /** Pesan pendek galat terakhir, hanya bila GAGAL. */
   drive_galat: string | null
-  /** Unggahan dijeda karena akun Drive perlu dihubungkan ulang. */
+  /** Dijeda karena akun Drive perlu dihubungkan ulang. */
   drive_tertunda_akun: boolean
 }
 

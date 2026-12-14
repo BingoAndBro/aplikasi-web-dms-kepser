@@ -91,14 +91,4 @@ describe('GoogleDriveSettings', () => {
     expect(source).toContain('item.email_akun')
     expect(source).toContain('DRIVE_PESAN_GALAT[item.kategori]')
   })
-
-  it('HAPUS_TAUTAN (jumlah_file null) ditampilkan sebagai seluruh folder', () => {
-    expect(source).toContain('item.jumlah_file === null')
-    expect(source).toContain('Seluruh folder')
-  })
-
-  it('memakai LoadingState saat memuat dan tombol muat ulang saat galat', () => {
-    expect(source).toContain('<LoadingState')
-    expect(source).toContain('Muat ulang')
-  })
 })

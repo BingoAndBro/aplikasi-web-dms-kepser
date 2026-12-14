@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { getLocalServerSession } from '#/lib/auth/local-server-auth'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { isUuid } from '#/lib/laporan/tautan'
 import { revokeTautanByCreator } from '#/lib/laporan/tautan-repository'
 import { requireSameOrigin } from '#/lib/security/same-origin'
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/revoke')({
 
           if (result === 'revoked') {
             console.info('[laporan/tautan] tautan dicabut', { actor: session.user.id, tautanId: params.id })
+            triggerDriveRunner()
           }
 
           return Response.json({ success: true })

@@ -22,7 +22,10 @@ import {
 } from '#/lib/export/unduh-zip'
 import { buildFormalFilename } from '#/lib/file-helpers'
 import { getDriveAvailability } from '#/lib/google-drive/availability'
-import { DRIVE_ALASAN_TIDAK_TERSEDIA } from '#/lib/google-drive/shared'
+import { sudahKonfirmasiEmail } from '#/lib/google-drive/email-akses'
+import { TautanEmailError } from '#/lib/google-drive/email-tautan'
+import { DRIVE_ALASAN_TIDAK_TERSEDIA, type DriveAlasan } from '#/lib/google-drive/shared'
+import { AkunDriveBergantiError, buatTautanDrive } from '#/lib/google-drive/tautan-arsip'
 import { loadDestroyedArchiveIds } from '#/lib/laporan/manual-realisasi'
 import { ROUTES } from '#/lib/constants/routes'
 import {
@@ -69,10 +72,10 @@ import { createLogicalPathFileResponse } from '#/lib/storage/internal-file-acces
  *   Yang diperiksa ulang hanya tautan masih aktif, dokumen termasuk snapshot,
  *   dan file belum dimusnahkan/dibersihkan (pemeriksaan file yang sama dengan
  *   ekspor ZIP).
- * - Akses DRIVE: dibuka lewat link folder Google Drive, dan untuk sementara belum
- *   bisa dibuat (sedang diperbarui). Tautan DRIVE TIDAK PERNAH bisa dibuka
- *   lewat jalur DMS (/tautan, /api/tautan, /lampiran): semuanya menjawab 404
- *   yang sama dengan tautan yang tidak ada.
+ * - Akses DRIVE: folder berisi shortcut ke arsip kantor di Google Drive, dibuka
+ *   oleh pegawai yang punya akses arsip dan email luar yang ditambahkan pembuat.
+ *   Tautan DRIVE TIDAK PERNAH bisa dibuka lewat jalur DMS (/tautan, /api/tautan,
+ *   /lampiran): semuanya menjawab 404 yang sama dengan tautan yang tidak ada.
  * - Tautan berlaku sampai dicabut pembuatnya.
  */
 
@@ -122,6 +125,23 @@ function keepInOrder(ids: readonly string[], allowed: readonly string[]): string
 
 // ---- Membuat tautan ----
 
+/** Pembuat belum mengonfirmasi email Google-nya, jadi ia sendiri tidak bisa membuka tautannya. */
+export const KODE_EMAIL_BELUM_DIKONFIRMASI = 'EMAIL_BELUM_DIKONFIRMASI'
+
+const driveTidakTersedia = (kode: DriveAlasan): Failure =>
+  ({ ok: false, status: 409, error: DRIVE_ALASAN_TIDAK_TERSEDIA[kode], kode })
+
+async function periksaSyaratDrive(session: LocalServerSession): Promise<Failure | null> {
+  const { alasan } = await getDriveAvailability()
+  if (alasan) return driveTidakTersedia(alasan)
+  // Kepala Sub Bagian Umum memegang akun kantor, jadi emailnya opsional.
+  if (hasLocalRole(session, ROLES.KEPALA_SUB_BAGIAN_UMUM) || await sudahKonfirmasiEmail(session.user.id)) return null
+  return {
+    ok: false, status: 409, kode: KODE_EMAIL_BELUM_DIKONFIRMASI,
+    error: 'Isi email Google Anda dulu supaya Anda bisa membuka tautan ini.',
+  }
+}
+
 export async function createTautanForSession(
   session: LocalServerSession,
   input: CreateTautanRequest,
@@ -130,7 +150,9 @@ export async function createTautanForSession(
   const requestedManualIds = unique(input.manual_arsip_ids)
   const requestedCount = requestedDokumenIds.length + requestedManualIds.length
 
-  if (requestedCount > TAUTAN_MAX_DOKUMEN) {
+  const keDrive = input.akses === TAUTAN_AKSES.DRIVE
+  // Batas ini milik "Unduh Semua" di halaman tautan DMS; folder Drive tidak punya batas itu.
+  if (!keDrive && requestedCount > TAUTAN_MAX_DOKUMEN) {
     return {
       ok: false,
       status: 413,
@@ -138,12 +160,9 @@ export async function createTautanForSession(
     }
   }
 
-  // Tautan Drive versi baru (shortcut ke arsip kantor) belum ada, jadi selalu ditolak dengan
-  // alasan yang sama dengan GET /api/google-drive/status.
-  if (input.akses === TAUTAN_AKSES.DRIVE) {
-    const { alasan } = await getDriveAvailability()
-    const kode = alasan ?? 'SEDANG_DIPERBARUI'
-    return { ok: false, status: 409, error: DRIVE_ALASAN_TIDAK_TERSEDIA[kode], kode }
+  if (keDrive) {
+    const galat = await periksaSyaratDrive(session)
+    if (galat) return galat
   }
 
   const scoped = await scopeSnapshotToCreator(session, input.sumber, requestedDokumenIds, requestedManualIds)
@@ -157,18 +176,26 @@ export async function createTautanForSession(
     return { ok: false, status: 400, error: 'Tidak ada dokumen yang bisa dibagikan dari filter ini.' }
   }
 
-  const tautan = await repository.insertTautan({
+  const isi = {
     token: generateTautanToken(),
     sumber: input.sumber,
-    akses: input.akses,
     judul: input.judul,
     keterangan: input.keterangan,
     dokumenIds,
     manualArsipIds,
     createdBy: session.user.id,
-  })
-
-  return { ok: true, tautan, jumlahDiabaikan: requestedCount - keptCount }
+  }
+  const jumlahDiabaikan = requestedCount - keptCount
+  if (input.akses !== TAUTAN_AKSES.DRIVE) {
+    return { ok: true, tautan: await repository.insertTautan({ ...isi, akses: input.akses }), jumlahDiabaikan }
+  }
+  try {
+    return { ok: true, tautan: await buatTautanDrive({ ...isi, emailLuar: input.email_luar, now: new Date() }), jumlahDiabaikan }
+  } catch (error) {
+    if (error instanceof TautanEmailError) return { ok: false, status: 409, error: error.message, kode: error.kode }
+    if (error instanceof AkunDriveBergantiError) return driveTidakTersedia('BELUM_ADA_AKUN')
+    throw error
+  }
 }
 
 /** Aturan cakupan per halaman asal, sama dengan ekspor ZIP halaman tersebut. */

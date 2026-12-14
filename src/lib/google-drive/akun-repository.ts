@@ -379,15 +379,13 @@ type PerluHapusRow = {
   created_at: Date | string
   email_akun: string
   kategori: DriveGalatKategori | null
-  jumlah_file: number | null
 }
 
 /**
  * Data bagian Google Drive di Pengaturan ADMIN. Daftar "perlu dihapus manual"
- * hanya memuat job HAPUS_* GAGAL yang masih relevan, termasuk peninggalan versi lama
- * (HAPUS_FILE): satu entri per (tautan, jenis) -- yang terbaru --, tidak sedang
- * dicoba ulang, folder belum DIHAPUS (HAPUS_TAUTAN) atau masih ada file MENGHAPUS (HAPUS_FILE). Tidak memuat nama
- * file atau dokumen.
+ * hanya memuat job HAPUS_TAUTAN GAGAL yang masih relevan: satu entri per tautan -- yang
+ * terbaru --, tidak sedang dicoba ulang, dan folder kumpulannya belum DIHAPUS. Tidak memuat
+ * nama file atau dokumen.
  */
 export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor } = {}): Promise<{
   akun_aktif: GoogleDriveAkunSummary | null
@@ -402,7 +400,7 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
              WHERE t.drive_akun_id = a.id AND t.revoked_at IS NULL
                AND t.drive_status IN ('MENUNGGU', 'MENGUNGGAH', 'SIAP', 'GAGAL')) AS jumlah_tautan_aktif,
            (SELECT count(*)::int FROM app.drive_job j
-             WHERE j.akun_id = a.id AND j.status = 'GAGAL'
+             WHERE j.akun_id = a.id AND j.status = 'GAGAL' AND j.jenis <> 'HAPUS_FILE'
                -- Yang sudah diantrekan ulang atau berhasil sesudahnya tidak dihitung lagi.
                AND NOT EXISTS (
                  SELECT 1 FROM app.drive_job b
@@ -414,26 +412,21 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
   `)
 
   const hapusResult = await run.execute<PerluHapusRow>(sql`
-    SELECT job_id, judul_tautan, created_at, email_akun, kategori, jumlah_file FROM (
-      SELECT DISTINCT ON (j.target_id, j.jenis)
-             j.id AS job_id, j.jenis, t.judul AS judul_tautan, t.created_at, a.email AS email_akun,
-             j.galat_kategori AS kategori, j.selesai_pada, t.drive_status,
-             CASE WHEN j.jenis = 'HAPUS_FILE' THEN (
-               SELECT count(*)::int FROM app.laporan_tautan_drive_file f
-                WHERE f.tautan_id = j.target_id AND f.status = 'MENGHAPUS'
-             ) END AS jumlah_file
+    SELECT job_id, judul_tautan, created_at, email_akun, kategori FROM (
+      SELECT DISTINCT ON (j.target_id)
+             j.id AS job_id, t.judul AS judul_tautan, t.created_at, a.email AS email_akun,
+             j.galat_kategori AS kategori, j.selesai_pada, t.drive_status
         FROM app.drive_job j
         JOIN app.laporan_tautan t ON t.id = j.target_id
         JOIN app.google_drive_akun a ON a.id = j.akun_id
-       WHERE j.jenis IN ('HAPUS_TAUTAN', 'HAPUS_FILE') AND j.status = 'GAGAL'
+       WHERE j.jenis = 'HAPUS_TAUTAN' AND j.status = 'GAGAL'
          AND NOT EXISTS (
            SELECT 1 FROM app.drive_job s
             WHERE s.target_id = j.target_id AND s.jenis = j.jenis AND s.status IN ('MENUNGGU', 'PROSES')
          )
-       ORDER BY j.target_id, j.jenis, j.selesai_pada DESC NULLS LAST, j.dibuat_pada DESC
+       ORDER BY j.target_id, j.selesai_pada DESC NULLS LAST, j.dibuat_pada DESC
     ) terbaru
-     WHERE (jenis = 'HAPUS_TAUTAN' AND drive_status IS DISTINCT FROM 'DIHAPUS')
-        OR (jenis = 'HAPUS_FILE' AND jumlah_file > 0)
+     WHERE drive_status IS DISTINCT FROM 'DIHAPUS'
      ORDER BY selesai_pada DESC NULLS LAST, job_id
   `)
 
@@ -455,7 +448,6 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
       nama_folder: buildDriveFolderName(row.judul_tautan, row.created_at instanceof Date ? row.created_at : new Date(row.created_at)),
       email_akun: row.email_akun,
       kategori: row.kategori,
-      jumlah_file: row.jumlah_file === null ? null : Number(row.jumlah_file),
     })),
   }
 }

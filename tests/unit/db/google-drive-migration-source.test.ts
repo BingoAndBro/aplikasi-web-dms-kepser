@@ -9,12 +9,6 @@ import {
   LAPORAN_TAUTAN_DRIVE_STATUS_VALUES,
   laporanTautan,
 } from '#/db/schema/app/laporan-tautan'
-import {
-  LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES,
-  LAPORAN_TAUTAN_DRIVE_FILE_SUMBER_VALUES,
-  LAPORAN_TAUTAN_DRIVE_FILE_STATUS_VALUES,
-  laporanTautanDriveFile,
-} from '#/db/schema/app/laporan-tautan-drive-file'
 import { AUDIT_ENTITY_TYPE_VALUES, AUDIT_LOG_AKSI_VALUES, auditLog } from '#/db/schema/audit/audit-log'
 import { TAUTAN_AKSES, TAUTAN_AKSES_LABEL } from '#/lib/laporan/tautan-shared'
 import { createTautanRequestSchema } from '#/lib/schemas/tautan'
@@ -25,7 +19,6 @@ const dialect = new PgDialect()
 
 // CHECK yang nilainya diperluas migrasi sesudah 0024: SQL yang berlaku ada di sana.
 const CHECK_DIGANTI: Record<string, string> = {
-  laporan_tautan_drive_file_keterangan_hapus_check: 'drizzle/0025_dokumen_jalur_ketua_tim.sql',
   drive_job_jenis_check: 'drizzle/0027_arsip_drive.sql',
   drive_job_galat_kategori_check: 'drizzle/0027_arsip_drive.sql',
   audit_log_entity_type_check: 'drizzle/0027_arsip_drive.sql',
@@ -66,13 +59,6 @@ const VALUE_CHECKS: Array<[PgTable, string, readonly string[]]> = [
   [laporanTautan, 'laporan_tautan_akses_check', LAPORAN_TAUTAN_AKSES_VALUES],
   [laporanTautan, 'laporan_tautan_drive_status_check', LAPORAN_TAUTAN_DRIVE_STATUS_VALUES],
   [googleDriveAkun, 'google_drive_akun_status_check', GOOGLE_DRIVE_AKUN_STATUS_VALUES],
-  [laporanTautanDriveFile, 'laporan_tautan_drive_file_sumber_check', LAPORAN_TAUTAN_DRIVE_FILE_SUMBER_VALUES],
-  [laporanTautanDriveFile, 'laporan_tautan_drive_file_status_check', LAPORAN_TAUTAN_DRIVE_FILE_STATUS_VALUES],
-  [
-    laporanTautanDriveFile,
-    'laporan_tautan_drive_file_keterangan_hapus_check',
-    LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES,
-  ],
   [driveJob, 'drive_job_jenis_check', DRIVE_JOB_JENIS_VALUES],
   [driveJob, 'drive_job_status_check', DRIVE_JOB_STATUS_VALUES],
   [driveJob, 'drive_job_galat_kategori_check', DRIVE_GALAT_KATEGORI_VALUES],
@@ -101,7 +87,7 @@ describe(`${MIGRATION_TAG} migration`, () => {
     },
   )
 
-  it('memuat constraint konsistensi DRIVE dan sumber file yang sama dengan Drizzle', () => {
+  it('memuat constraint konsistensi DRIVE yang sama dengan Drizzle', () => {
     const sql = readMigration()
     const normalize = (body: string) => body
       .replace(/"app"\."[a-z_]+"\./g, '')
@@ -111,7 +97,6 @@ describe(`${MIGRATION_TAG} migration`, () => {
 
     for (const [table, name] of [
       [laporanTautan, 'laporan_tautan_drive_check'],
-      [laporanTautanDriveFile, 'laporan_tautan_drive_file_sumber_kolom_check'],
     ] as const) {
       expect(normalize(sqlCheckBody(sql, name))).toBe(normalize(drizzleCheckBody(table, name)))
     }
@@ -120,7 +105,7 @@ describe(`${MIGRATION_TAG} migration`, () => {
   it('membuat setiap index, unique, dan foreign key baru dengan nama yang sama persis dengan Drizzle', () => {
     const sql = readMigration() + readMigration('drizzle/0027_arsip_drive.sql')
     const names: string[] = []
-    for (const table of [googleDriveAkun, laporanTautanDriveFile, driveJob]) {
+    for (const table of [googleDriveAkun, driveJob]) {
       const config = getTableConfig(table)
       names.push(...config.indexes.map((i) => i.config.name!))
       names.push(...config.uniqueConstraints.map((u) => u.getName()!))
@@ -146,7 +131,7 @@ describe(`${MIGRATION_TAG} migration`, () => {
     const driveColumns = getTableConfig(laporanTautan).columns
       .map((c) => c.name)
       .filter((n) => n.startsWith('drive_'))
-    expect(driveColumns).toHaveLength(7)
+    expect(driveColumns).toEqual(['drive_akun_id', 'drive_folder_url', 'drive_status'])
     for (const column of driveColumns) {
       expect(sql).toContain(`ADD COLUMN IF NOT EXISTS "${column}"`)
     }

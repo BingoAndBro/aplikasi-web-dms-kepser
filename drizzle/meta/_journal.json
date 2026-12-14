@@ -197,6 +197,13 @@
       "when": 1791007434780,
       "tag": "0027_arsip_drive",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1791093834780,
+      "tag": "0028_hapus_salinan_tautan_lama",
+      "breakpoints": true
     }
   ]
 }

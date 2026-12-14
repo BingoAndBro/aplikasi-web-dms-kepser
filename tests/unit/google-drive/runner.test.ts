@@ -32,7 +32,7 @@ class FakeJobs {
 
   add(jenis: DriveJobJenis = 'SINKRON_TAUTAN', overrides: Partial<DriveJob> = {}): DriveJob {
     const job: DriveJob = {
-      id: `job-${this.jobs.length + 1}`, jenis, akunId: AKUN_ID, targetId: TAUTAN_ID, tautanId: null, prioritas: 10, status: 'MENUNGGU',
+      id: `job-${this.jobs.length + 1}`, jenis, akunId: AKUN_ID, targetId: TAUTAN_ID, prioritas: 10, status: 'MENUNGGU',
       percobaan: 0, jadwalBerikut: NOW, dikunciPada: null, galatKategori: null, galatPesan: null, dibuatPada: NOW, selesaiPada: null,
       ...overrides,
     }
@@ -414,8 +414,10 @@ describe('nasib job selain SELESAI', () => {
     expect(tautanGagal).toEqual([])
   })
 
-  it('deps bawaan punya handler arsip dokumen, folder, izin, dan pemeriksaan', async () => {
+  it('deps bawaan punya handler arsip dokumen, folder, izin, tautan, dan pemeriksaan', async () => {
     const { createDefaultDriveRunnerDeps } = await import('#/lib/google-drive/runner')
-    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual(['SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'SINKRON_IZIN', 'PERIKSA_ARSIP'])
+    expect(Object.keys(createDefaultDriveRunnerDeps().handlers)).toEqual([
+      'SINKRON_DOKUMEN', 'SINKRON_FOLDER', 'SINKRON_IZIN', 'SINKRON_TAUTAN', 'HAPUS_TAUTAN', 'PERIKSA_ARSIP',
+    ])
   })
 })

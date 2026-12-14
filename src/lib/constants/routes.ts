@@ -63,6 +63,7 @@ export const ROUTES = {
     MASTER_KATEGORI: '/admin/master-data/kategori',
     MASTER_DETAIL: '/admin/master-data/detail',
     MASTER_KELENGKAPAN: '/admin/master-data/kelengkapan',
+    TAUTAN: '/admin/tautan',
     SETTINGS: '/admin/settings',
     ACTIVITY_LOG: '/admin/activity-log',
   },
@@ -95,6 +96,11 @@ export const DOKUMEN_API = {
 } as const
 
 export const TAUTAN_API = {
+  ADMIN: '/api/admin/tautan',
+  cabutOlehAdmin: (id: string) => `/api/admin/tautan/${encodeURIComponent(id)}/cabut`,
+  rincian: (id: string, halaman = 1) => `/api/laporan/tautan/${encodeURIComponent(id)}?halaman=${halaman}`,
+  tambahEmail: (id: string) => `/api/laporan/tautan/${encodeURIComponent(id)}/email`,
+  cabutEmail: (id: string, emailId: string) => `/api/laporan/tautan/${encodeURIComponent(id)}/email/${encodeURIComponent(emailId)}/cabut`,
   cobaLagi: (id: string) => `/api/laporan/tautan/${encodeURIComponent(id)}/coba-lagi`,
 } as const
 

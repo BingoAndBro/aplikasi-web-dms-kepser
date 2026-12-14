@@ -108,7 +108,7 @@ describe('enqueueDriveJob', () => {
       const hapus = await jobs.enqueueDriveJob(tx, { jenis: 'HAPUS_FILE', akunId, targetId, now: NOW })
 
       expect(await loadJob(tx, sinkron)).toMatchObject({
-        jenis: 'SINKRON_TAUTAN', status: 'MENUNGGU', prioritas: 15, percobaan: 0, jadwalBerikut: NOW, akunId, targetId, tautanId: null,
+        jenis: 'SINKRON_TAUTAN', status: 'MENUNGGU', prioritas: 15, percobaan: 0, jadwalBerikut: NOW, akunId, targetId,
       })
       expect(await loadJob(tx, hapus)).toMatchObject({ jenis: 'HAPUS_FILE', status: 'MENUNGGU', prioritas: 0 })
     })
@@ -357,9 +357,13 @@ describe('resetFailedDeletionJobs', () => {
     }).returning({ id: app.driveJob.id })
     return row.id
   }
-  async function cabut(tx: Tx, tautanId: string) {
-    await tx.update(app.laporanTautan).set({ revokedAt: NOW, revokedBy: userId, driveStatus: 'MENGHAPUS' })
-      .where(eq(app.laporanTautan.id, tautanId))
+  async function cabut(tx: Tx, tautanId: string, { versiLama = false } = {}) {
+    const [tautan] = await tx.update(app.laporanTautan).set({ revokedAt: NOW, revokedBy: userId, driveStatus: 'MENGHAPUS' })
+      .where(eq(app.laporanTautan.id, tautanId)).returning({ akunId: app.laporanTautan.driveAkunId })
+    if (versiLama) return
+    const [arsip] = await tx.insert(app.driveArsipDokumen)
+      .values({ akunId: tautan.akunId!, sumber: 'DOKUMEN', sumberId: randomUUID() }).returning({ id: app.driveArsipDokumen.id })
+    await tx.insert(app.laporanTautanItem).values({ tautanId, arsipDokumenId: arsip.id, urutan: 0 })
   }
   it('HAPUS_TAUTAN GAGAL (bukan AKUN_DIPUTUS) -> MENUNGGU, percobaan 0, jadwal now, galat dikosongkan', async () => {
     await inRollback(async (tx) => {
@@ -384,12 +388,11 @@ describe('resetFailedDeletionJobs', () => {
     })
   })
 
-  it('job versi lama (tautan_id terisi) tidak direset, supaya tetap tampil di "Perlu dihapus manual"', async () => {
+  it('tautan versi lama (tanpa item) tidak direset, supaya tetap tampil di "Perlu dihapus manual"', async () => {
     await inRollback(async (tx) => {
       const a = await fixture(tx)
-      await cabut(tx, a.targetId)
+      await cabut(tx, a.targetId, { versiLama: true })
       const id = await gagal(tx, a, 'HAPUS_TAUTAN', 'PERMANEN')
-      await tx.update(app.driveJob).set({ tautanId: a.targetId }).where(eq(app.driveJob.id, id))
 
       expect(await jobs.resetFailedDeletionJobs({ now: NOW, executor: tx })).toBe(0)
       expect((await loadJob(tx, id)).status).toBe('GAGAL')

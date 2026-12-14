@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { DRIVE_GALAT_KATEGORI_VALUES } from '#/db/schema/app/drive-job'
 import {
+  ALASAN_DILEWATI_LABEL,
   DRIVE_ALASAN_TIDAK_TERSEDIA,
-  DRIVE_PERINGATAN_PUBLIK,
   DRIVE_PESAN_GALAT,
   buildDriveFolderName,
 } from '#/lib/google-drive/shared'
@@ -35,15 +35,13 @@ describe('teks dan pesan Drive', () => {
       BELUM_DIKONFIGURASI: 'Fitur Google Drive belum dikonfigurasi',
       BELUM_ADA_AKUN: 'Belum ada akun Google Drive terhubung — hubungi Admin',
       PERLU_HUBUNG_ULANG: 'Akun Google Drive perlu dihubungkan ulang — hubungi Admin',
-      SEDANG_DIPERBARUI: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
     })
   })
 
-  it('memuat peringatan publik persis SPEC 10.1', () => {
-    expect(DRIVE_PERINGATAN_PUBLIK).toBe(
-      'Siapa saja yang memegang link Google Drive dapat melihat dan mengunduh dokumen tanpa login. '
-      + 'Salinan dihapus dari Drive saat tautan dicabut atau berkas dimusnahkan.',
-    )
+  it('setiap alasan dokumen tidak bisa diunggah punya penjelasan untuk pembuat tautan', () => {
+    for (const alasan of ['DIBATALKAN', 'DIMUSNAHKAN', 'DIBERSIHKAN', 'DIHAPUS', 'DIKEMBALIKAN', 'TANPA_FILE', 'GAGAL'] as const) {
+      expect(ALASAN_DILEWATI_LABEL[alasan].length, alasan).toBeGreaterThan(10)
+    }
   })
 
   it('punya pesan untuk setiap kategori galat', () => {

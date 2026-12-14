@@ -27,9 +27,6 @@ export const LAPORAN_TAUTAN_DRIVE_STATUS_VALUES = [
 ] as const
 export type LaporanTautanDriveStatus = typeof LAPORAN_TAUTAN_DRIVE_STATUS_VALUES[number]
 
-// Dokumen snapshot yang tidak ikut disalin ke Drive (mis. berkasnya sudah dimusnahkan).
-export type LaporanTautanDriveDilewati = { label: string; alasan: string }
-
 // Tautan laporan yang dibagikan ke aplikasi lain (lihat src/lib/laporan/tautan.ts).
 // Isinya snapshot: daftar dokumen dikunci saat tautan dibuat dan sudah
 // diotorisasi terhadap pembuatnya. Pembuka cukup login (role apa pun) untuk
@@ -62,17 +59,9 @@ export const laporanTautan = appSchema.table(
     // Akun yang dipakai saat tautan dibuat; tidak berubah walau akun aktif diganti.
     driveAkunId: uuid('drive_akun_id')
       .references(() => googleDriveAkun.id, { onDelete: 'restrict', onUpdate: 'no action' }),
-    // Disimpan sebelum file pertama diunggah supaya percobaan ulang memakai folder yang sama.
-    driveFolderId: text('drive_folder_id'),
     // webViewLink folder; diisi saat SIAP.
     driveFolderUrl: text('drive_folder_url'),
     driveStatus: text('drive_status').$type<LaporanTautanDriveStatus>(),
-    driveDaftarIsiFileId: text('drive_daftar_isi_file_id'),
-    driveFolderDicobaPada: timestamp('drive_folder_dicoba_pada', { withTimezone: true }),
-    driveDokumenDilewati: jsonb('drive_dokumen_dilewati')
-      .$type<LaporanTautanDriveDilewati[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
   },
   (table) => [
     index('idx_laporan_tautan_created_by_created_at').on(table.createdBy, table.createdAt),

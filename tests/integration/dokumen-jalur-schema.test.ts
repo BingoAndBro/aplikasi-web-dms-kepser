@@ -84,16 +84,3 @@ describe('dokumen_transaksi.jalur (0025)', () => {
       .rejects.toMatchObject({ code: '23514', constraint: 'dokumen_transaksi_jalur_ketua_tim_material_check' })
   })
 })
-
-describe('laporan_tautan_drive_file.keterangan_hapus (0025)', () => {
-  it('CHECK memuat semua nilai konstanta', async () => {
-    const { LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES } = await import('#/db/schema/app')
-    const { rows } = await pool.query<{ def: string }>(
-      `select pg_get_constraintdef(oid) as def from pg_constraint
-       where conname = 'laporan_tautan_drive_file_keterangan_hapus_check'`,
-    )
-    for (const nilai of LAPORAN_TAUTAN_DRIVE_FILE_KETERANGAN_HAPUS_VALUES) {
-      expect(rows[0].def).toContain(`'${nilai}'`)
-    }
-  })
-})

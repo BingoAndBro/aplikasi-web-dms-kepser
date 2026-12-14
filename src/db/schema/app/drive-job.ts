@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { check, index, integer, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { googleDriveAkun } from './google-drive-akun'
-import { laporanTautan } from './laporan-tautan'
 
 const appSchema = pgSchema('app')
 
@@ -54,9 +53,6 @@ export const driveJob = appSchema.table(
       .references(() => googleDriveAkun.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     // Tanpa FK: tabelnya tergantung jenis, dan job hapus boleh hidup lebih lama dari barisnya.
     targetId: uuid('target_id').notNull(),
-    // Hanya terisi pada job lama; dihapus di migrasi 0028. Kode baru memakai targetId.
-    tautanId: uuid('tautan_id')
-      .references(() => laporanTautan.id, { onDelete: 'no action', onUpdate: 'no action' }),
     // Angka kecil lebih dulu; nilai bawaannya di DRIVE_JOB_PRIORITAS (jobs.ts).
     prioritas: integer('prioritas').notNull(),
     status: text('status').$type<DriveJobStatus>().notNull(),
@@ -70,7 +66,6 @@ export const driveJob = appSchema.table(
   },
   (table) => [
     index('idx_drive_job_antrean').on(table.status, table.prioritas, table.jadwalBerikut),
-    index('idx_drive_job_tautan').on(table.tautanId),
     index('idx_drive_job_target').on(table.targetId, table.status),
     // Satu job MENUNGGU per (akun, jenis, target); enqueue kedua cukup memajukannya.
     uniqueIndex('drive_job_satu_menunggu')

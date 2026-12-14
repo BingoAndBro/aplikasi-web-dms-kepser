@@ -190,17 +190,46 @@ describe('POST /api/laporan/tautan — akses DRIVE', () => {
 
   it('maps Drive unavailability to 409 with the reason code, without triggering the runner', async () => {
     mocks.createTautanForSession.mockResolvedValue({
-      ok: false, status: 409, error: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai', kode: 'SEDANG_DIPERBARUI',
+      ok: false, status: 409, error: 'Belum ada akun Google Drive terhubung — hubungi Admin', kode: 'BELUM_ADA_AKUN',
     })
 
     const response = await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, akses: 'DRIVE' }) })
 
     expect(response.status).toBe(409)
     await expect(response.json()).resolves.toEqual({
-      error: 'Tautan Google Drive sedang diperbarui dan belum bisa dipakai',
-      kode: 'SEDANG_DIPERBARUI',
+      error: 'Belum ada akun Google Drive terhubung — hubungi Admin',
+      kode: 'BELUM_ADA_AKUN',
     })
     expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
+  })
+
+  it('DRIVE: email luar dinormalkan, lalu runner dipicu setelah tautan tersimpan', async () => {
+    mocks.createTautanForSession.mockResolvedValue({
+      ok: true,
+      tautan: { id: TAUTAN_ID, token: TOKEN, sumber: 'LAPORAN_SAYA', akses: 'DRIVE', dokumenIds: [DOC_A], manualArsipIds: [] },
+      jumlahDiabaikan: 0,
+    })
+    const body = { ...validBody, akses: 'DRIVE', email_luar: [' Mitra@Luar.test', 'mitra@luar.test'] }
+
+    const response = await post({ request: postRequest('http://localhost/api/laporan/tautan', body) })
+
+    expect(response.status).toBe(201)
+    expect(mocks.createTautanForSession.mock.calls[0][1]).toMatchObject({ email_luar: ['mitra@luar.test'] })
+    expect(mocks.triggerDriveRunner).toHaveBeenCalledOnce()
+    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain('mitra')
+  })
+
+  it('400 untuk email luar yang tidak sah, lebih dari 10, atau dipakai di tautan DMS', async () => {
+    const sebelas = Array.from({ length: 11 }, (_, i) => `mitra${i}@luar.test`)
+    for (const isi of [
+      { akses: 'DRIVE', email_luar: ['bukan email'] },
+      { akses: 'DRIVE', email_luar: sebelas },
+      { akses: 'LOGIN', email_luar: ['mitra@luar.test'] },
+    ]) {
+      const response = await post({ request: postRequest('http://localhost/api/laporan/tautan', { ...validBody, ...isi }) })
+      expect(response.status, JSON.stringify(isi)).toBe(400)
+    }
+    expect(mocks.createTautanForSession).not.toHaveBeenCalled()
   })
 
   it('logs only ids, sumber, akses, and count — never the token', async () => {
