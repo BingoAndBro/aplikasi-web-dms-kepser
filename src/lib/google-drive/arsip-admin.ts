@@ -9,9 +9,11 @@ import { driveFolder } from '#/db/schema/app/drive-folder'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import { keputusanArsip } from '#/lib/google-drive/keadaan-arsip'
+import { galatIzinTetap } from '#/lib/google-drive/email-akses'
+import { bacaKunciRobot, type HasilKunciRobot } from '#/lib/google-drive/robot'
 import { KUNCI_PERSETUJUAN } from '#/lib/google-drive/periksa-arsip'
 import type { DriveExecutor } from '#/lib/google-drive/sambungan'
-import type { DokumenPerluHapus, DriveGalatKategori, RingkasanArsip } from '#/lib/google-drive/shared'
+import { ROBOT_PESAN, type DokumenPerluHapus, type DriveGalatKategori, type MasalahRobot, type RingkasanArsip } from '#/lib/google-drive/shared'
 import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 
 type Aksi = { akunId: string; now: Date; executor?: DriveExecutor }
@@ -65,15 +67,19 @@ export async function cobaLagiArsip({ akunId, now, executor }: Aksi): Promise<nu
   })
 }
 
-export async function muatArsipAdmin({ executor }: { executor?: DriveExecutor } = {}): Promise<{
+export async function muatArsipAdmin({ executor, kunciRobot = bacaKunciRobot() }: {
+  executor?: DriveExecutor
+  kunciRobot?: HasilKunciRobot
+} = {}): Promise<{
   arsip: RingkasanArsip | null
   dokumen_perlu_hapus: DokumenPerluHapus[]
 }> {
   const db = await ambilDb(executor)
-  return { arsip: await muatRingkasan(db), dokumen_perlu_hapus: await hitungPerluHapus(db) }
+  return { arsip: await muatRingkasan(db, kunciRobot), dokumen_perlu_hapus: await hitungPerluHapus(db) }
 }
 
 type RingkasanRow = {
+  akar_id: string | null
   terunggah: number
   menunggu: number
   gagal: number
@@ -89,9 +95,10 @@ type RingkasanRow = {
 
 const keIso = (nilai: Date | string | null) => (nilai === null ? null : new Date(nilai).toISOString())
 
-async function muatRingkasan(db: DriveExecutor): Promise<RingkasanArsip | null> {
+async function muatRingkasan(db: DriveExecutor, kunciRobot: HasilKunciRobot): Promise<RingkasanArsip | null> {
   const { rows: [row] } = await db.execute<RingkasanRow>(sql`
     SELECT d.terunggah, d.menunggu, d.gagal,
+           (SELECT f.id FROM app.drive_folder f WHERE f.akun_id = a.id AND f.kunci = 'AKAR') AS akar_id,
            (SELECT count(*)::int FROM app.drive_arsip_file f
               JOIN app.drive_arsip_dokumen x ON x.id = f.arsip_dokumen_id
              WHERE x.akun_id = a.id AND f.status = 'TIDAK_TERSEDIA') AS file_tidak_tersedia,
@@ -126,6 +133,7 @@ async function muatRingkasan(db: DriveExecutor): Promise<RingkasanArsip | null> 
     gagal: row.gagal,
     file_tidak_tersedia: row.file_tidak_tersedia,
     perlu_tinjauan_sejak: keIso(row.perlu_tinjauan_sejak),
+    robot: await muatRobot(db, kunciRobot, row.akar_id),
     pemeriksaan: {
       berjalan,
       terakhir_pada: keIso(row.terakhir_pada),
@@ -139,6 +147,14 @@ async function muatRingkasan(db: DriveExecutor): Promise<RingkasanArsip | null> 
       },
     },
   }
+}
+
+async function muatRobot(db: DriveExecutor, kunciRobot: HasilKunciRobot, akarId: string | null): Promise<RingkasanArsip['robot']> {
+  if (!kunciRobot.ok) return { email: null, masalah: kunciRobot.masalah }
+  const pesan = akarId && await galatIzinTetap(db, akarId)
+  // BELUM_DIPASANG dari sebelum kuncinya dipasang sudah tidak berlaku; pemeriksaan berikutnya yang membuktikan.
+  const masalah = (['KUNCI_DITOLAK', 'BELUM_DIBAGIKAN'] as const satisfies MasalahRobot[]).find(item => ROBOT_PESAN[item] === pesan)
+  return { email: kunciRobot.kunci.email, masalah: masalah ?? null }
 }
 
 /**

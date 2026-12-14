@@ -18,7 +18,7 @@ const isiDrive = async (page: Page) =>
   (await (await page.request.get(`${GOOGLE}/drive/v3/files`)).json() as { files: Item[] }).files
 const pelihat = async (page: Page, id: string) =>
   (await (await page.request.get(`${GOOGLE}/drive/v3/files/${id}/permissions`)).json() as { permissions: { role: string; emailAddress?: string }[] })
-    .permissions.filter(izin => izin.role !== 'owner').map(izin => izin.emailAddress).sort()
+    .permissions.filter(izin => izin.role === 'reader').map(izin => izin.emailAddress).sort()
 const folderDokumen = async (page: Page) =>
   (await isiDrive(page)).filter(item => /^2026-12-01 E2E Translok/.test(item.name) && !item.shortcutDetails)
 

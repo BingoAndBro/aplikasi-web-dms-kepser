@@ -8,16 +8,17 @@
 // interface yang sama.
 import type { Readable } from 'node:stream'
 import { drive as createDriveApi, type drive_v3 } from '@googleapis/drive'
-import { OAuth2Client } from 'google-auth-library'
+import { JWT, OAuth2Client } from 'google-auth-library'
 
 import {
   DRIVE_FOLDER_MIME_TYPE,
   DRIVE_HTTP_TIMEOUT_MS,
   DRIVE_SHORTCUT_MIME_TYPE,
+  GOOGLE_DRIVE_ROBOT_SCOPE,
   GOOGLE_OAUTH_REDIRECT_URI,
   type DriveConfig,
 } from '#/lib/google-drive/config'
-import { DriveApiError, classifyDriveError } from '#/lib/google-drive/drive-errors'
+import { DriveApiError, classifyDriveError, classifyShareError, isDriveNotFound, isIsiDitolak } from '#/lib/google-drive/drive-errors'
 
 export type DriveAppProperties = Record<string, string>
 export type DriveUploadBody = NodeJS.ReadableStream | Readable | string
@@ -63,15 +64,15 @@ export interface DriveClient {
     targetId: string
     appProperties: DriveAppProperties
   }): Promise<{ id: string }>
-  /** Pelihat untuk satu email, tanpa email pemberitahuan dari Google. */
-  createPermission(input: { fileId: string; email: string }): Promise<{ id: string }>
+  /** Pelihat (atau Editor) untuk satu email, tanpa email pemberitahuan dari Google. */
+  createPermission(input: { fileId: string; email: string; role?: 'reader' | 'writer' }): Promise<{ id: string }>
   listPermissions(fileId: string): Promise<DrivePermission[]>
   /** 404 (izin atau filenya sudah tidak ada) dilempar sebagai TIDAK_DITEMUKAN; pemanggil memutuskan. */
   deletePermission(input: { fileId: string; permissionId: string }): Promise<void>
   /** Semua item buatan DMS, termasuk di Sampah. Satu halaman gagal menggagalkan seluruhnya. */
   listAll(): Promise<DriveItem[]>
   getWebViewLink(fileId: string): Promise<string>
-  /** Hapus permanen (bukan ke tempat sampah). 404 dilempar sebagai TIDAK_DITEMUKAN; pemanggil memutuskan. */
+  /** Hapus permanen beserta isinya (bukan ke tempat sampah). 404 dilempar sebagai TIDAK_DITEMUKAN; pemanggil memutuskan. */
   deleteFile(fileId: string): Promise<void>
   /** Cabut refresh token di Google (dipakai saat akun diputus). */
   revokeToken(): Promise<void>
@@ -104,6 +105,100 @@ function requireId(id: string | null | undefined): string {
   // Respons sukses tanpa id tidak bisa dipakai melanjutkan sinkron.
   if (!id) throw new DriveApiError('PERMANEN')
   return id
+}
+
+/** Bagian DriveClient yang mengatur izin; hanya ini yang bisa dilakukan akun robot. */
+export type IzinClient = Pick<DriveClient, 'createPermission' | 'listPermissions' | 'deletePermission'>
+
+function izinClient(api: DriveApi): IzinClient {
+  return {
+    createPermission: async ({ fileId, email, role = 'reader' }) => {
+      try {
+        const response = await api.permissions.create({
+          fileId,
+          requestBody: { type: 'user', role, emailAddress: email },
+          sendNotificationEmail: false,
+          fields: 'id',
+        })
+        return { id: requireId(response.data.id) }
+      } catch (error) {
+        throw classifyShareError(error)
+      }
+    },
+
+    listPermissions: (fileId) => guarded(async () => {
+      const hasil: DrivePermission[] = []
+      let pageToken: string | undefined
+      do {
+        const { data }: { data: drive_v3.Schema$PermissionList } = await api.permissions.list({
+          fileId,
+          fields: 'nextPageToken, permissions(id, type, role, emailAddress)',
+          pageSize: PERMISSION_PAGE_SIZE,
+          pageToken,
+        })
+        for (const izin of data.permissions ?? []) {
+          hasil.push({
+            id: requireId(izin.id),
+            type: izin.type ?? '',
+            role: izin.role ?? '',
+            email: izin.emailAddress?.toLowerCase() ?? null,
+          })
+        }
+        pageToken = data.nextPageToken ?? undefined
+      } while (pageToken)
+      return hasil
+    }),
+
+    deletePermission: ({ fileId, permissionId }) => guarded(async () => {
+      await api.permissions.delete({ fileId, permissionId })
+    }),
+  }
+}
+
+const HAPUS_BERSAMAAN = 5
+
+/**
+ * Folder yang isinya banyak tidak bisa dihapus sekaligus dengan scope drive.file, jadi isinya dihapus dulu.
+ * Yang terlihat di sini hanya buatan DMS: file yang ditaruh orang tidak ikut terhapus, dan foldernya tetap ditolak.
+ * Aman diulang; percobaan berikutnya melanjutkan sisanya.
+ */
+async function hapusBesertaIsi(api: DriveApi, fileId: string): Promise<void> {
+  try {
+    await api.files.delete({ fileId })
+    return
+  } catch (error) {
+    if (!isIsiDitolak(error) || !QUERY_VALUE_PATTERN.test(fileId)) throw error
+  }
+  // Seluruh daftarnya dibaca dulu: yang baru dihapus masih bisa muncul di daftar Drive beberapa saat.
+  const anak: string[] = []
+  let pageToken: string | undefined
+  do {
+    const { data }: { data: drive_v3.Schema$FileList } = await api.files.list({
+      q: `'${fileId}' in parents`, fields: 'nextPageToken, files(id)', pageSize: LIST_ALL_PAGE_SIZE, pageToken, spaces: 'drive',
+    })
+    anak.push(...(data.files ?? []).map(item => requireId(item.id)))
+    pageToken = data.nextPageToken ?? undefined
+  } while (pageToken)
+  const hapusAnak = async () => {
+    for (let id = anak.pop(); id; id = anak.pop()) {
+      await hapusBesertaIsi(api, id).catch((error: unknown) => { if (!isDriveNotFound(error)) throw error })
+    }
+  }
+  await Promise.all(Array.from({ length: HAPUS_BERSAMAAN }, hapusAnak))
+  await api.files.delete({ fileId })
+}
+
+/** Klien akun robot: login dengan kuncinya sendiri, tanpa refresh token. */
+export function createRobotDriveClient({ kunci, driveFactory = options => createDriveApi(options) }: {
+  kunci: { email: string; privateKey: string }
+  driveFactory?: (options: drive_v3.Options) => DriveApi
+}): IzinClient {
+  return izinClient(driveFactory({
+    version: 'v3',
+    auth: new JWT({ email: kunci.email, key: kunci.privateKey, scopes: [GOOGLE_DRIVE_ROBOT_SCOPE] }),
+    retry: false,
+    timeout: DRIVE_HTTP_TIMEOUT_MS,
+  }))
 }
 
 export function createGoogleDriveClient({
@@ -220,42 +315,7 @@ export function createGoogleDriveClient({
       return { id: requireId(response.data.id) }
     }),
 
-    createPermission: ({ fileId, email }) => guarded(async () => {
-      const response = await api.permissions.create({
-        fileId,
-        requestBody: { type: 'user', role: 'reader', emailAddress: email },
-        sendNotificationEmail: false,
-        fields: 'id',
-      })
-      return { id: requireId(response.data.id) }
-    }),
-
-    listPermissions: (fileId) => guarded(async () => {
-      const hasil: DrivePermission[] = []
-      let pageToken: string | undefined
-      do {
-        const { data }: { data: drive_v3.Schema$PermissionList } = await api.permissions.list({
-          fileId,
-          fields: 'nextPageToken, permissions(id, type, role, emailAddress)',
-          pageSize: PERMISSION_PAGE_SIZE,
-          pageToken,
-        })
-        for (const izin of data.permissions ?? []) {
-          hasil.push({
-            id: requireId(izin.id),
-            type: izin.type ?? '',
-            role: izin.role ?? '',
-            email: izin.emailAddress?.toLowerCase() ?? null,
-          })
-        }
-        pageToken = data.nextPageToken ?? undefined
-      } while (pageToken)
-      return hasil
-    }),
-
-    deletePermission: ({ fileId, permissionId }) => guarded(async () => {
-      await api.permissions.delete({ fileId, permissionId })
-    }),
+    ...izinClient(api),
 
     listAll: () => guarded(async () => {
       const hasil: DriveItem[] = []
@@ -296,9 +356,7 @@ export function createGoogleDriveClient({
       return link
     }),
 
-    deleteFile: (fileId) => guarded(async () => {
-      await api.files.delete({ fileId })
-    }),
+    deleteFile: (fileId) => guarded(() => hapusBesertaIsi(api, fileId)),
 
     revokeToken: () => guarded(async () => {
       await auth.revokeToken(refreshToken)

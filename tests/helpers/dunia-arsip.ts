@@ -20,6 +20,7 @@ import { tambahEmailTautan } from '#/lib/google-drive/email-tautan'
 import { buatHandlerHapusTautan } from '#/lib/google-drive/hapus-tautan'
 import * as jobs from '#/lib/google-drive/jobs'
 import { buatHandlerPeriksaArsip, pastikanJadwalPemeriksaan } from '#/lib/google-drive/periksa-arsip'
+import type { RobotDrive } from '#/lib/google-drive/robot'
 import { runDriveRunnerOnce, type DriveRunnerDeps } from '#/lib/google-drive/runner'
 import { buatHandlerSinkronDokumen, tandaiArsipGagal } from '#/lib/google-drive/sinkron-dokumen'
 import { buatHandlerSinkronFolder } from '#/lib/google-drive/sinkron-folder'
@@ -38,6 +39,8 @@ const MENIT = 60_000
 
 /** Pengguna pertama di basis data sementara. */
 export let userId: string
+export const EMAIL_ROBOT = 'robot@proyek-uji.iam.gserviceaccount.com'
+export const IZIN_ROBOT = { id: `izin-${EMAIL_ROBOT}`, type: 'user', role: 'writer', email: EMAIL_ROBOT }
 /** Pengguna itu sebagai pengelola tautannya sendiri. */
 export const pegawaiIni = () => ({ userId, roles: ['PEGAWAI'] })
 let akarStorage: string
@@ -70,6 +73,8 @@ type NilaiDokumen = Partial<(typeof dokumenSchema)['dokumenTransaksi']['$inferIn
 
 export class Dunia {
   readonly drive = new FakeDrive()
+  /** null: kunci akun robot belum dipasang di server. */
+  robot: RobotDrive | null = { email: EMAIL_ROBOT, drive: this.drive.sebagaiRobot(EMAIL_ROBOT) }
   sekarang = MULAI
   akunId = ''
   /** Runner asli menjamin akun AKTIF punya jadwal pemeriksaan; kebanyakan tes tidak membutuhkannya. */
@@ -91,6 +96,7 @@ export class Dunia {
     }).returning({ id: app.googleDriveAkun.id })
     if (status === 'AKTIF') {
       const { id } = await this.drive.createFolder({ name: 'DMS Kepser', appProperties: {} })
+      this.drive.objects.get(id)!.permissions.push({ ...IZIN_ROBOT })
       await this.tx.insert(app.driveFolder).values({
         akunId: akun.id, kunci: 'AKAR', nama: 'DMS Kepser', driveId: id, url: 'https://drive.google.com/akar',
       })
@@ -142,10 +148,10 @@ export class Dunia {
     }).from(app.driveIzin).where(eq(app.driveIzin.folderId, folder.id)).orderBy(asc(app.driveIzin.email))
   }
 
-  /** Email Pelihat di Drive, tanpa pemilik. */
+  /** Yang bisa membuka folder di Drive, selain pemilik dan akun robot. */
   async pelihatDiDrive(kunci = 'AKAR') {
     const folder = await this.folder(kunci)
-    return this.drive.permissionsOf(folder.driveId!).filter(izin => izin.role !== 'owner').map(izin => izin.email ?? izin.type).sort()
+    return this.drive.permissionsOf(folder.driveId!).filter(izin => izin.role !== 'owner' && izin.email !== EMAIL_ROBOT).map(izin => izin.email ?? izin.type).sort()
   }
 
   private idKomponen: string | null = null
@@ -211,7 +217,7 @@ export class Dunia {
   }
 
   deps(): DriveRunnerDeps {
-    const sambungan = { executor: this.tx, driveUntuk: async () => this.drive }
+    const sambungan = { executor: this.tx, driveUntuk: async () => this.drive, robot: () => this.robot }
     return {
       isConfigured: () => true,
       jobs: {

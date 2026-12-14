@@ -22,6 +22,7 @@ import {
   tukarCode,
   type OAuthDeps,
 } from '#/lib/google-drive/oauth'
+import { cobaBagikanKeRobot, robotDariEnv, type RobotDrive } from '#/lib/google-drive/robot'
 import { encryptRefreshToken } from '#/lib/google-drive/token-crypto'
 
 export type AkunConnectRepo = {
@@ -34,6 +35,7 @@ export type AkunConnectDeps = {
   config: DriveConfig
   createOAuthClient?: OAuthDeps['createOAuthClient']
   driveClientForToken?: (refreshToken: string) => DriveClient
+  robot?: () => RobotDrive | null
   repo?: AkunConnectRepo
 }
 
@@ -43,7 +45,7 @@ const defaultRepo: AkunConnectRepo = { cariAkunMenurutEmail, muatAkunUntukJob, s
  * Folder akar lama dipakai bila masih ada, termasuk yang ada di Sampah: seluruh arsip ada di
  * dalamnya. Selain itu dibuat baru (SPEC 7.1 langkah 5, P5).
  */
-async function pastikanFolderAkar(drive: DriveClient, akarLama: string | null): Promise<string> {
+async function pastikanFolderAkar(drive: DriveClient, robot: RobotDrive | null, akarLama: string | null): Promise<string> {
   if (akarLama) {
     try {
       await drive.updateItem({ fileId: akarLama, trashed: false })
@@ -53,6 +55,7 @@ async function pastikanFolderAkar(drive: DriveClient, akarLama: string | null): 
     }
   }
   const { id } = await drive.createFolder({ name: DRIVE_ROOT_FOLDER_NAME, appProperties: { dmsJenis: 'AKAR' } })
+  await cobaBagikanKeRobot(drive, robot, id)
   return id
 }
 
@@ -85,7 +88,7 @@ export async function hubungkanDariAlamat({
   const dipakaiUlang = await repo.cariAkunMenurutEmail(email)
   const drive = (deps.driveClientForToken
     ?? ((token: string) => createGoogleDriveClient({ refreshToken: token, config: deps.config })))(refreshToken)
-  const akarDriveId = await pastikanFolderAkar(drive, dipakaiUlang?.akarDriveId ?? null)
+  const akarDriveId = await pastikanFolderAkar(drive, (deps.robot ?? robotDariEnv)(), dipakaiUlang?.akarDriveId ?? null)
 
   return repo.simpanAkunTerhubung({
     email,

@@ -62,7 +62,7 @@ describe('langkah 1: database dengan catatan arsip', () => {
       d.majuMenit(1)
       const jumlah = d.drive.calls.length
       await d.periksa()
-      expect(d.drive.calls.slice(jumlah).map(call => call.method)).toEqual(['listAll', 'listPermissions', 'listPermissions'])
+      expect(d.drive.calls.slice(jumlah).map(call => call.method)).toEqual(['listAll', 'listPermissions', 'listPermissions', 'listPermissions'])
       expect((await d.dataAkun()).pemeriksaanRingkasan).toMatchObject({ dokumen_diantrekan: 0, diperbaiki: 0, hilang: 0 })
     })
   })
@@ -150,7 +150,7 @@ describe('langkah 2 dan 3: isi Drive', () => {
       const jumlah = d.drive.calls.length
       d.majuMenit(1)
       await d.periksa()
-      expect(d.drive.calls.slice(jumlah).map(call => call.method)).toEqual(['listAll', 'listPermissions', 'listPermissions', 'updateItem'])
+      expect(d.drive.calls.slice(jumlah).map(call => call.method)).toEqual(['listAll', 'listPermissions', 'listPermissions', 'listPermissions', 'updateItem'])
       expect((await d.drive.listAll()).every(item => !item.trashed)).toBe(true)
     })
   })

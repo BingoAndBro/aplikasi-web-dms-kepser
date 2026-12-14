@@ -18,6 +18,8 @@ export type DriveConfigResult = { ok: true; config: DriveConfig } | { ok: false 
 // sengaja tidak didengarkan, lalu ADMIN menempel alamat dari tab yang gagal dimuat.
 export const GOOGLE_OAUTH_REDIRECT_URI = 'http://127.0.0.1:53682/'
 export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+/** Hanya untuk akun robot (robot.ts); akun kantor tidak pernah diminta izin sebesar ini. */
+export const GOOGLE_DRIVE_ROBOT_SCOPE = 'https://www.googleapis.com/auth/drive'
 export const GOOGLE_OAUTH_SCOPES = [GOOGLE_DRIVE_FILE_SCOPE, 'openid', 'email'] as const
 
 export const DRIVE_ROOT_FOLDER_NAME = 'DMS Kepser'

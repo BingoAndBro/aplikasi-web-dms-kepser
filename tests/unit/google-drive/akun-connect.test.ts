@@ -91,6 +91,26 @@ describe('hubungkanDariAlamat', () => {
     expect(repo.simpanAkunTerhubung.mock.calls[0][0]).toMatchObject({ akarDriveId: rootLama, mode: 'GANTI' })
   })
 
+  it('folder akar baru langsung dibagikan ke akun robot; kegagalannya tidak membatalkan sambungan', async () => {
+    const email = 'robot@proyek.iam.gserviceaccount.com'
+    const hubungkan = async (drive: FakeDrive) => {
+      const { client, alamat } = await siapkan()
+      const repo = fakeRepo()
+      await hubungkanDariAlamat({ alamat, session, now: NOW, deps: {
+        config, createOAuthClient: () => client, driveClientForToken: () => drive, repo, robot: () => ({ email, drive: drive.sebagaiRobot(email) }),
+      } })
+      return [...drive.objects.values()][0].permissions
+    }
+    expect(await hubungkan(new FakeDrive())).toEqual([{ id: `izin-${email}`, type: 'user', role: 'writer', email }])
+
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const gagal = new FakeDrive()
+    gagal.failNext('createPermission', 'SEMENTARA')
+    expect(await hubungkan(gagal)).toEqual([])
+    expect(log).toHaveBeenCalledOnce()
+    log.mockRestore()
+  })
+
   it('akun yang pernah DIPUTUS: folder akarnya dipakai lagi, juga bila ada di Sampah', async () => {
     const { client, alamat } = await siapkan()
     const drive = new FakeDrive()

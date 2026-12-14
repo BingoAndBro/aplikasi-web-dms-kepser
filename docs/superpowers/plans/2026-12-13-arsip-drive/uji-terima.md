@@ -19,13 +19,19 @@ terunggah ke sana. Siapkan paling sedikit 3 dokumen selesai dan 2 pengguna pegaw
 
 Buka akun P dan L di jendela penyamaran yang terpisah supaya tidak tertukar dengan akun K.
 
+Pasang juga **akun robot** (`docs/panduan-instalasi-server-satker.md` bagian 11 langkah 4). Robot dan akun K tidak boleh dipakai bersama
+pemasangan kantor: buat robot yang berbeda untuk kantor.
+
+> **Sudah terbukti 14 Des 2026 dengan akun asli:** akun robot bisa memberi dan mencabut akses pada folder berisi 300 dokumen, perubahannya
+> merata ke file terdalam dalam 17–24 detik, dan ia tidak bisa melihat folder yang tidak dibagikan kepadanya.
+
 ### 1.1 Menghubungkan dan arsip terisi (hal 6, `pnpm dev`)
 
 1. Masuk sebagai ADMIN → **Pengaturan Aplikasi** → **Google Drive** → **Hubungkan**, lalu ikuti langkahnya dengan akun K.
 2. Tunggu beberapa menit. Kartu "Arsip dokumen" menampilkan jumlah terunggah.
 3. Buka Google Drive akun K.
 
-**Benar bila:** ada folder `DMS Kepser/Arsip/...` berisi dokumennya, dan kartunya menyebut pemeriksaan terakhir.
+**Benar bila:** ada folder `DMS Kepser/Arsip/...` berisi dokumennya, dan kartunya menyebut pemeriksaan terakhir tanpa peringatan akun robot.
 
 4. Matikan server, ganti nama satu folder dokumen di Drive, lalu nyalakan server lagi sesudah pukul 15.00 pada hari berikutnya.
 
@@ -37,7 +43,7 @@ Buka akun P dan L di jendela penyamaran yang terpisah supaya tidak tertukar deng
 2. Tunggu sekitar satu menit, lalu buka Beranda.
 
 **Benar bila:** kartunya berbunyi "Email … tidak bisa dipakai" dengan tombol **Ganti email**.
-**Bila kartunya terus "Akses sedang disiapkan":** kode galat dari Google ternyata berbeda. Catat baris log server yang memuat `SINKRON_IZIN`.
+**Catat** baris log server `[google-drive/izin] email ditolak Google` atau `job gagal`: isian `kode` adalah kode asli dari Google (tanpa email).
 
 ### 1.3 Siapa bisa membuka apa (hal 2)
 
@@ -105,7 +111,7 @@ A2 sampai A8, Laporan Kinerja gabungan (Spec B), dan tautan berkas (Spec C) dipa
 2. Cadangkan basis data **dan** folder penyimpanan. Coba buka hasil cadangannya. Migrasi `0028` membuang tabel lama secara permanen.
 3. Hentikan aplikasi, pasang versi baru, jalankan migrasi (`0027`, `0028`, lalu `0029`), bangun ulang, dan nyalakan.
 4. Periksa login, pengajuan, dan laporan seperti biasa sebelum menghubungkan Drive. Tanpa akun Drive, aplikasi bekerja seperti sebelumnya.
-5. Hubungkan akun kantor 1 TB **sekali saja**. Dokumen lama terisi bertahap; ribuan dokumen bisa memakan waktu berjam-jam.
+5. Pasang akun robot, lalu hubungkan akun kantor 1 TB **sekali saja**. Jangan membagikan folder lain di akun itu ke robot. Dokumen lama terisi bertahap; ribuan dokumen bisa memakan waktu berjam-jam.
 6. Minta setiap pegawai mengisi email Google di Profil, lalu menekan **Buka Arsip Kantor** dari Beranda.
 
 Bila perlu kembali ke versi lama: pulihkan basis data dari cadangan langkah 2. Versi lama tidak berjalan di atas basis data yang sudah

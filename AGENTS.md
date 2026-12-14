@@ -132,7 +132,7 @@ dokumennya dikembalikan, dibatalkan, dibersihkan, dimusnahkan, atau dihapus. Isi
 mengonfirmasi email Google-nya di Profil bisa membuka seluruh arsip. Tautan `DRIVE` hanya folder berisi shortcut ke arsip itu.
 
 > **Jangan menghubungkan akun Google asli di komputer pengembangan**: semua dokumen di basis datanya langsung terunggah ke sana
-> dan pegawai yang emailnya terdaftar mendapat akses. Enam hal tentang Google asli belum terbukti dan diuji lewat
+> dan pegawai yang emailnya terdaftar mendapat akses. Sebagian perilaku Google asli belum terbukti dan diuji lewat
 > `docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`.
 
 **Tabel** (skema `app`, migrasi `0024`, `0027`–`0029`):
@@ -169,6 +169,13 @@ dibatalkan, dibersihkan, dimusnahkan, atau dihapus berarti foldernya dihapus per
 folder akar untuk pegawai (akun aktif, bukan ADMIN, emailnya dikonfirmasi pemiliknya di Profil); folder tautan dan folder dokumennya
 untuk email luar dari tautan Drive yang masih aktif. Handler `SINKRON_IZIN` (`sinkron-izin.ts`) menyamakan daftar Pelihat di Drive
 dengannya dan **mencabut semua izin lain**, termasuk yang ditambahkan manual dan "siapa saja yang punya link".
+- **Yang mengubah izin hanya akun robot** (service account, `robot.ts`, kuncinya di `DMS_DRIVE_ROBOT_KEY_FILE`). Akun kantor tetap memakai
+  scope `drive.file`: dengan scope itu Google menolak memberi dan mencabut izin folder yang isinya banyak (403 `appNotAuthorizedToChild`,
+  terbukti 14 Des 2026), walau isinya buatan DMS. Robot ber-scope penuh, tetapi hanya menjangkau folder yang dibagikan kepadanya. Jangan
+  meminta scope `drive` untuk akun kantor, dan jangan membagikan folder lain ke robot.
+- Folder `AKAR` dibagikan ke robot (Editor) tepat setelah dibuat, selagi masih kosong. Bila gagal atau foldernya sudah terisi, kartu ADMIN
+  menampilkan langkah membagikannya manual (`ROBOT_PESAN` di `shared.ts`). Izin robot tidak pernah dicabut handler.
+- Batas yang sama berlaku untuk menghapus folder; `deleteFile` mengosongkan isinya dari bawah lebih dulu. `FakeDrive` meniru batas izinnya.
 - Pegawai: `GET /api/google-drive/arsip` (keadaan kartu, link hanya bila `SIAP`), `PUT …/arsip/email`, `POST …/arsip/bisa-dibuka`; ADMIN 403.
   Kepala Sub Bagian Umum boleh mengosongkan email karena memegang akun kantor. Audit `EMAIL_DRIVE_DIUBAH`.
 - ADMIN tidak bisa mengisi atau mengubah email pengguna: API pengguna menolak `email` dengan 400.
@@ -255,14 +262,14 @@ src/routes/admin.tautan.tsx, src/routes/api/admin/tautan*  ADMIN: Tautan Dibagik
 src/routes/api/google-drive/status.ts, src/routes/api/admin/google-drive/*  status Drive + aksi akun ADMIN
 src/lib/google-drive/             config, token-crypto, oauth, akun, drive-client (satu-satunya pemanggil Google), jobs, runner,
                                   tandai-perubahan (pemicu), keadaan-arsip (aturan), sinkron-dokumen, sinkron-folder, folder-arsip,
-                                  email-akses (siapa yang boleh, keadaan kartu), sinkron-izin (Pelihat di Drive),
+                                  email-akses (siapa yang boleh, keadaan kartu), sinkron-izin (Pelihat di Drive), robot (akun pengatur izin),
                                   tautan-arsip (buat dan cabut tautan), tautan-berkas (isi berkas bertambah, pemusnahan), sinkron-tautan, hapus-tautan, email-tautan, rincian-tautan,
                                   periksa-arsip (pemeriksaan harian), rem-pengaman, jadwal-pemeriksaan, arsip-admin (kartu ADMIN)
 src/routes/api/google-drive/arsip/  akses arsip milik pegawai; layar: dashboard/KartuArsipDrive.tsx, profile/EmailArsipSection.tsx
 src/server/plugins/drive-runner.ts  menyalakan runner Drive saat server menyala
 src/components/laporan/BagikanTautan.tsx, RiwayatTautanDialog.tsx, RincianTautanDrive.tsx, EmailLuarTautan.tsx, PilihanAkses.tsx  UI tautan laporan
 src/components/arsip/TautanBerkas.tsx (rincian berkas), src/components/laporan/IsiTautanBerkas.tsx (halaman tautan)  UI tautan berkas
-src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx  UI pengaturan Drive
+src/components/admin/GoogleDriveSettings.tsx, ArsipDriveCard.tsx, RobotDrive.tsx  UI pengaturan Drive
 src/scripts/drive-sync.ts         `pnpm drive:sync` (satu putaran antrean Drive)
 src/lib/fsm.ts                    transisi status dokumen
 src/lib/auth/                     sesi, kata sandi, rate limit login, resolusi peran
@@ -339,7 +346,8 @@ Dokumen pendukung: `docs/peta-halaman-dan-komponen.md`, `docs/routing-sop.md`,
 - Google Drive:
   - Link Drive masih bisa dibuka sampai job hapus atau pencabutan izin berhasil (mis. saat internet putus atau akun perlu dihubungkan ulang).
   - File yang sudah diunduh dari Drive tidak bisa ditarik kembali.
-  - Enam perilaku Google dan Nitro belum terbukti dengan akun asli (`docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`).
+  - Siapa pun yang memegang file kunci robot bisa membaca dan mengubah isi folder `DMS Kepser` (bukan isi lain akun kantor).
+  - Sebagian perilaku Google dan Nitro belum terbukti dengan akun asli (`docs/superpowers/plans/2026-12-13-arsip-drive/uji-terima.md`).
   - Pembuka link Drive tidak tercatat; hitungan "dibuka N×" tidak ada untuk tautan DRIVE.
   - OAuth client mode *Testing* di Google Cloud membuat refresh token kedaluwarsa 7 hari (akun perlu dihubungkan ulang);
     publikasikan aplikasi OAuth untuk pemakaian tetap.

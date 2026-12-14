@@ -198,7 +198,7 @@ describe('runDriveRunnerOnce', () => {
     expect(jobs.failed).toEqual([{ id: 'job-1', kategori: 'PERMANEN', pesan: 'Gagal memproses salinan Google Drive' }])
     expect(jobs.completed).toEqual([{ id: 'job-2', status: 'SELESAI' }])
     expect(ringkasan).toMatchObject({ diproses: 2, selesai: 1, gagal: 1 })
-    expect(console.error).toHaveBeenCalledWith('[google-drive/runner] job gagal', { jenis: 'SINKRON_TAUTAN', kategori: 'PERMANEN' })
+    expect(console.error).toHaveBeenCalledWith('[google-drive/runner] job gagal', { jenis: 'SINKRON_TAUTAN', kategori: 'PERMANEN', kode: null })
     for (const call of vi.mocked(console.error).mock.calls) {
       expect(call.some((arg) => arg instanceof Error)).toBe(false)
       expect(JSON.stringify(call)).not.toContain('rahasia')

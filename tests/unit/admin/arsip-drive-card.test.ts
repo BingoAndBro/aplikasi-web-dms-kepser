@@ -13,6 +13,7 @@ const sehat: RingkasanArsip = {
   gagal: 0,
   file_tidak_tersedia: 0,
   perlu_tinjauan_sejak: null,
+  robot: { email: 'robot@proyek.iam.gserviceaccount.com', masalah: null },
   pemeriksaan: {
     berjalan: false,
     terakhir_pada: '2026-12-13T12:04:00.000Z',
@@ -25,6 +26,7 @@ const tampil = (ubah: Partial<RingkasanArsip> = {}, pemeriksaan: Partial<Ringkas
   renderToStaticMarkup(
     createElement(ArsipDriveCard, {
       arsip: { ...sehat, ...ubah, pemeriksaan: { ...sehat.pemeriksaan, ...pemeriksaan } },
+      emailAkun: 'kantor@contoh.test',
       bisaDijalankan,
       onBerubah: async () => undefined,
       pesanGalat: () => '',
@@ -52,6 +54,18 @@ describe('ArsipDriveCard', () => {
     expect(html).toContain('belum membuat ulang apa pun')
     expect(html).toContain('Buat ulang')
     expect(html).not.toContain('dan dibuat ulang')
+  })
+
+  it('akun robot: diam bila sehat, menjelaskan langkahnya bila folder belum dibagikan', () => {
+    expect(tampil()).not.toContain('robot')
+    const html = tampil({ robot: { email: 'robot@proyek.iam.gserviceaccount.com', masalah: 'BELUM_DIBAGIKAN' } })
+    for (const teks of ['kantor@contoh.test', 'robot@proyek.iam.gserviceaccount.com', 'Bagikan', 'Editor', 'Salin email robot']) {
+      expect(html).toContain(teks)
+    }
+    for (const masalah of ['BELUM_DIPASANG', 'TIDAK_TERBACA'] as const) {
+      expect(tampil({ robot: { email: null, masalah } })).toContain('DMS_DRIVE_ROBOT_KEY_FILE')
+    }
+    expect(tampil({ robot: { email: 'r@x.test', masalah: 'KUNCI_DITOLAK' } })).toContain('jam komputer server')
   })
 
   it('sedang memeriksa, gagal, dan belum pernah diperiksa', () => {

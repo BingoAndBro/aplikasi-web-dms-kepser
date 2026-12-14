@@ -22,12 +22,12 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
 import { buatBasisDataSementara, isiDataDasar, jalankanMigrasi } from '../helpers/basis-data-sementara'
-import { nyalakanGoogleTiruan } from './google-tiruan'
+import { buatKunciRobot, nyalakanGoogleTiruan } from './google-tiruan'
 import { envServer, nyalakanServer } from './server-sementara'
 
 const PORT = 3100
 
-type Google = Awaited<ReturnType<typeof nyalakanGoogleTiruan>> & { kunci: Buffer }
+type Google = Awaited<ReturnType<typeof nyalakanGoogleTiruan>> & { kunci: Buffer; kunciRobot: string }
 type Bahan = { databaseUrl: string; storageRoot: string; kataSandi: string; google?: Google }
 type Alur = { spec: string; pakaiGoogle?: boolean; isiData: (bahan: Bahan) => Promise<void> }
 
@@ -142,8 +142,10 @@ async function isiAlurArsipDrive({ databaseUrl, storageRoot, kataSandi, google }
 async function jalankan({ spec, isiData, pakaiGoogle }: Alur): Promise<number> {
   const basisData = await buatBasisDataSementara('e2e')
   const storageRoot = mkdtempSync(join(tmpdir(), 'dms-e2e-'))
+  const folderKunci = mkdtempSync(join(tmpdir(), 'dms-e2e-kunci-'))
   const kataSandi = `E2e-${randomBytes(12).toString('hex')}`
-  const google = pakaiGoogle ? { ...await nyalakanGoogleTiruan(), kunci: randomBytes(32) } : undefined
+  const google = pakaiGoogle ? { ...await nyalakanGoogleTiruan(), kunci: randomBytes(32), kunciRobot: join(folderKunci, 'robot.json') } : undefined
+  if (google) writeFileSync(google.kunciRobot, buatKunciRobot())
   let matikanServer: (() => Promise<void>) | undefined
 
   try {
@@ -173,6 +175,7 @@ async function jalankan({ spec, isiData, pakaiGoogle }: Alur): Promise<number> {
     await google?.tutup()
     await basisData.hapus()
     rmSync(storageRoot, { recursive: true, force: true })
+    rmSync(folderKunci, { recursive: true, force: true })
     console.log('Server, basis data, dan folder sementara sudah dihapus.')
   }
 }

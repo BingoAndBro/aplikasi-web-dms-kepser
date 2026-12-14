@@ -10,12 +10,15 @@ import { DRIVE_PESAN_GALAT } from '#/lib/google-drive/shared'
 export class DriveApiError extends Error {
   readonly kategori: DriveGalatKategori
   readonly pesan: string
+  /** Status dan kode alasan dari Google, mis. "403 rateLimitExceeded". Hanya untuk log. */
+  readonly kode: string | null
 
-  constructor(kategori: DriveGalatKategori, pesan: string = DRIVE_PESAN_GALAT[kategori]) {
+  constructor(kategori: DriveGalatKategori, pesan: string = DRIVE_PESAN_GALAT[kategori], kode: string | null = null) {
     super(pesan)
     this.name = 'DriveApiError'
     this.kategori = kategori
     this.pesan = pesan
+    this.kode = kode
   }
 }
 
@@ -87,25 +90,54 @@ function isNetworkOrTimeout(error: Record<string, unknown>): boolean {
 
 export function classifyDriveError(error: unknown): DriveApiError {
   if (error instanceof DriveApiError) return error
-  if (error instanceof TokenCryptoError) return new DriveApiError('TOKEN_TIDAK_VALID')
+  const kategori = tentukanKategori(error)
+  return new DriveApiError(kategori, DRIVE_PESAN_GALAT[kategori], kodeGoogle(error))
+}
+
+/**
+ * Galat saat memberi akses ke satu email. Email adalah satu-satunya isian dari pengguna di permintaan itu,
+ * jadi 400 dengan alasan apa pun berarti emailnya yang tidak diterima.
+ */
+export function classifyShareError(error: unknown): DriveApiError {
+  const galat = classifyDriveError(error)
+  if (galat.kategori !== 'PERMANEN' || !galat.kode?.startsWith('400')) return galat
+  return new DriveApiError('EMAIL_DITOLAK', DRIVE_PESAN_GALAT.EMAIL_DITOLAK, galat.kode)
+}
+
+/** Google menolak karena isi foldernya banyak atau bertingkat, atau ada isi yang bukan buatan DMS. */
+export function isIsiDitolak(error: unknown): boolean {
+  return classifyDriveError(error).kode === '403 appNotAuthorizedToChild'
+}
+
+/** Alasan yang bukan kata kunci (bisa memuat teks bebas) tidak disalin. */
+function kodeGoogle(error: unknown): string | null {
+  const record = asRecord(error)
+  const status = record && readStatus(record)
+  if (!status) return null
+  const { reason } = readResponseError(record)
+  return reason && /^[A-Za-z]{1,60}$/.test(reason) ? `${status} ${reason}` : String(status)
+}
+
+function tentukanKategori(error: unknown): DriveGalatKategori {
+  if (error instanceof TokenCryptoError) return 'TOKEN_TIDAK_VALID'
 
   const record = asRecord(error)
-  if (!record) return new DriveApiError('PERMANEN')
+  if (!record) return 'PERMANEN'
 
   const status = readStatus(record)
   const { reason, oauthError } = readResponseError(record)
 
-  if (oauthError === 'invalid_grant' || status === 401) return new DriveApiError('TOKEN_TIDAK_VALID')
-  if (status === 403 && reason === 'storageQuotaExceeded') return new DriveApiError('KUOTA_PENUH')
-  if (status === 403 && reason !== null && RATE_LIMIT_REASONS.has(reason)) return new DriveApiError('SEMENTARA')
+  if (oauthError === 'invalid_grant' || status === 401) return 'TOKEN_TIDAK_VALID'
+  if (status === 403 && reason === 'storageQuotaExceeded') return 'KUOTA_PENUH'
+  if (status === 403 && reason !== null && RATE_LIMIT_REASONS.has(reason)) return 'SEMENTARA'
   if ((status === 400 || status === 403) && reason !== null && EMAIL_DITOLAK_REASONS.has(reason)) {
-    return new DriveApiError('EMAIL_DITOLAK')
+    return 'EMAIL_DITOLAK'
   }
-  if (status === 408 || status === 429 || (status !== null && status >= 500)) return new DriveApiError('SEMENTARA')
-  if (status === 404) return new DriveApiError('TIDAK_DITEMUKAN')
-  if (status === null && isNetworkOrTimeout(record)) return new DriveApiError('SEMENTARA')
+  if (status === 408 || status === 429 || (status !== null && status >= 500)) return 'SEMENTARA'
+  if (status === 404) return 'TIDAK_DITEMUKAN'
+  if (status === null && isNetworkOrTimeout(record)) return 'SEMENTARA'
 
-  return new DriveApiError('PERMANEN')
+  return 'PERMANEN'
 }
 
 export function isDriveNotFound(error: unknown): boolean {

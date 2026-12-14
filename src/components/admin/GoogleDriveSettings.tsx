@@ -270,6 +270,7 @@ export function GoogleDriveSettings() {
           {data.akun_aktif && data.arsip && (
             <ArsipDriveCard
               arsip={data.arsip}
+              emailAkun={data.akun_aktif.email}
               bisaDijalankan={!data.akun_aktif.perlu_hubung_ulang}
               onBerubah={load}
               pesanGalat={errorMessage}

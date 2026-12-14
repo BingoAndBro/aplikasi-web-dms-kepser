@@ -3,11 +3,12 @@
 // Siapa yang boleh membuka arsip kantor di Google Drive, dan email Google yang dikonfirmasi
 // pegawai sendiri di Profil. Lihat bagian 8 di
 // docs/superpowers/specs/2026-12-13-arsip-drive-design.md. Email tidak pernah dicetak ke log.
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { driveAksesPegawai } from '#/db/schema/app/drive-akses-pegawai'
 import { driveArsipDokumen } from '#/db/schema/app/drive-arsip-dokumen'
 import { KUNCI_FOLDER_AKAR, driveFolder, type DriveFolder } from '#/db/schema/app/drive-folder'
 import { driveIzin } from '#/db/schema/app/drive-izin'
+import { driveJob } from '#/db/schema/app/drive-job'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
 import { laporanTautan } from '#/db/schema/app/laporan-tautan'
 import { laporanTautanEmail } from '#/db/schema/app/laporan-tautan-email'
@@ -241,6 +242,17 @@ function melanggarEmailUnik(error: unknown): boolean {
   return false
 }
 
+/** Pesan galat bila percobaan terakhir menyamakan izin folder ini gagal tetap dan tidak ada yang sedang menunggu. */
+export async function galatIzinTetap(db: DriveExecutor, folderId: string): Promise<string | null> {
+  const [terakhir] = await db
+    .select({ status: driveJob.status, kategori: driveJob.galatKategori, pesan: driveJob.galatPesan })
+    .from(driveJob)
+    .where(and(eq(driveJob.jenis, 'SINKRON_IZIN'), eq(driveJob.targetId, folderId)))
+    .orderBy(desc(sql`${driveJob.status} in ('MENUNGGU', 'PROSES')`), desc(driveJob.dibuatPada))
+    .limit(1)
+  return terakhir?.status === 'GAGAL' && terakhir.kategori === 'PERMANEN' ? terakhir.pesan ?? '' : null
+}
+
 /** Keadaan kartu "Arsip Kantor" untuk satu pegawai. Link hanya keluar bila ia memang bisa membukanya. */
 export async function muatArsipPegawai({ userId, kasubag, executor, dikonfigurasi = isDriveConfigured() }: {
   userId: string
@@ -269,13 +281,17 @@ export async function muatArsipPegawai({ userId, kasubag, executor, dikonfiguras
         .where(and(eq(driveIzin.folderId, arsip.folderId), eq(driveIzin.email, email)))
     : []
 
+  // Jangan menampilkan "sedang disiapkan" terus. Penyebabnya belum tentu emailnya, jadi bukan DITOLAK;
+  // pemeriksaan harian mencobanya lagi.
+  const gagalTetap = Boolean(arsip && email && !izin && await galatIzinTetap(db, arsip.folderId) !== null)
+
   const url = arsip?.driveId ? arsip.url : null
   const tentukan = (): KeadaanArsipPegawai => {
     if (!arsip?.driveId) return 'BELUM_TERSEDIA'
     if (!email) return 'BELUM_DIISI'
     if (url && (izin?.status === 'AKTIF' || email === arsip.emailAkun)) return 'SIAP'
     if (izin?.status === 'DITOLAK') return 'DITOLAK'
-    return dikonfigurasi && !arsip.perluHubungUlangSejak ? 'DIPROSES' : 'BELUM_TERSEDIA'
+    return dikonfigurasi && !arsip.perluHubungUlangSejak && !gagalTetap ? 'DIPROSES' : 'BELUM_TERSEDIA'
   }
   const keadaan = tentukan()
   return {

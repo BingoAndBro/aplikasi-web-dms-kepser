@@ -333,10 +333,18 @@ nonaktif.
    ```
 
 3. Tambahkan ke `.env`: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `DMS_DRIVE_TOKEN_KEY`. Simpan
-   salinan kunci di tempat aman; mengganti kunci membuat akun harus dihubungkan ulang.
-4. Restart aplikasi. ADMIN → Pengaturan → **Hubungkan akun Google**, lalu ikuti alur salin-tempel alamat
+   salinan kunci di tempat aman; mengganti `DMS_DRIVE_TOKEN_KEY` membuat akun harus dihubungkan ulang.
+4. Buat **akun robot**, yaitu akun yang memberi dan mencabut akses pegawai ke folder `DMS Kepser`. Ia tidak bisa melihat isi lain
+   akun Google kantor.
+   1. Google Cloud Console → **IAM & Admin** → **Service Accounts** → **Create service account**. Isi nama (mis. `dms-kepser-robot`),
+      lalu **Done** tanpa memilih peran.
+   2. Klik akun itu → **Keys** → **Add key** → **Create new key** → **JSON**. Simpan filenya di luar folder aplikasi, mis.
+      `D:\kunci-dms\robot.json`, dan batasi folder itu hanya untuk akun Windows yang menjalankan aplikasi.
+   3. Tambahkan ke `.env`: `DMS_DRIVE_ROBOT_KEY_FILE=D:/kunci-dms/robot.json` (garis miring biasa).
+5. Restart aplikasi. ADMIN → Pengaturan → **Hubungkan akun Google**, lalu ikuti alur salin-tempel alamat
    `http://127.0.0.1:53682/...`.
-5. Tambahkan tugas terjadwal tiap 15 menit yang menjalankan `pnpm drive:sync` (pola sama dengan `start-sweep.cmd`).
+   Folder `DMS Kepser` otomatis dibagikan ke robot. Bila kartu **Arsip dokumen** memuat peringatan akun robot, ikuti langkah di kartu itu.
+6. Tambahkan tugas terjadwal tiap 15 menit yang menjalankan `pnpm drive:sync` (pola sama dengan `start-sweep.cmd`).
 
 Server perlu akses internet keluar ke Google untuk fitur ini.
 

@@ -11,6 +11,7 @@ import { emailSeharusnya } from '#/lib/google-drive/email-akses'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
 import type { LokasiArsip } from '#/lib/google-drive/keadaan-arsip'
 import { KUNCI_FOLDER_ARSIP } from '#/lib/google-drive/kunci-folder'
+import { cobaBagikanKeRobot } from '#/lib/google-drive/robot'
 import type { DriveExecutor, KonteksDrive } from '#/lib/google-drive/sambungan'
 import { BATAS_NAMA, NAMA_CADANGAN, bersihkanNama, buatPenamaUnik } from '#/lib/susunan/nama-arsip'
 
@@ -131,6 +132,7 @@ async function buatFolder(
     .update(driveFolder)
     .set({ driveId, url: null, nama, indukId: induk?.id ?? null, dicobaPada: null, selaras: true })
     .where(eq(driveFolder.id, folder.id))
+  if (folder.kunci === KUNCI_FOLDER_AKAR) await cobaBagikanKeRobot(drive, ctx.robot, driveId)
   // Folder baru hanya mewarisi izin induknya; yang punya izin sendiri (akar, tautan, dokumen yang dibagikan) diberi sekarang.
   if (folder.kunci === KUNCI_FOLDER_AKAR || (await emailSeharusnya(db, { folder, emailAkun: ctx.akun.email })).length > 0) {
     await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: folder.akunId, targetId: folder.id, now: now() })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DriveApiError, classifyDriveError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
+import { DriveApiError, classifyDriveError, classifyShareError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
 import { TokenCryptoError } from '#/lib/google-drive/token-crypto'
 
 /** Tiruan bentuk GaxiosError: status di error dan di response, isi respons di response.data. */
@@ -98,6 +98,19 @@ describe('classifyDriveError', () => {
     const error = classifyDriveError(input)
     expect(error.kategori).toBe('PERMANEN')
     expect(error.message).toBe('Google Drive menolak permintaan')
+  })
+
+  it('memberi akses: 400 apa pun berarti emailnya ditolak; galat lain tidak berubah', () => {
+    expect(classifyShareError(driveReason(400, 'alasanBaru'))).toMatchObject({ kategori: 'EMAIL_DITOLAK', kode: '400 alasanBaru' })
+    expect(classifyShareError(gaxiosError(400)).kategori).toBe('EMAIL_DITOLAK')
+    expect(classifyShareError(gaxiosError(400, { error: 'invalid_grant' })).kategori).toBe('TOKEN_TIDAK_VALID')
+    expect(classifyShareError(driveReason(403, 'insufficientFilePermissions'))).toMatchObject({ kategori: 'PERMANEN', kode: '403 insufficientFilePermissions' })
+    expect(classifyShareError(gaxiosError(503)).kategori).toBe('SEMENTARA')
+  })
+
+  it('kode untuk log hanya status dan kata kunci, tidak pernah teks bebas', () => {
+    expect(classifyDriveError(driveReason(403, 'email budi@contoh.test ditolak')).kode).toBe('403')
+    expect(classifyDriveError(new Error('aneh')).kode).toBeNull()
   })
 
   it('pesan galat tidak memuat isi response.data', () => {

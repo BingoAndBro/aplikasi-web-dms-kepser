@@ -3,6 +3,7 @@
 // Handler SINKRON_IZIN: daftar Pelihat satu folder di Drive disamakan dengan yang seharusnya.
 // Semua izin lain dicabut, termasuk "siapa saja yang punya link" dan Editor. Targetnya baris
 // drive_folder, atau baris drive_arsip_file bila izin asingnya dipasang langsung di satu file.
+// Yang mengubah izin adalah akun robot (robot.ts), dan izin robot itu sendiri tidak disentuh.
 // Bila keadaan pegawai berubah saat job ini berjalan, perubahan itu membuat job baru.
 import { and, eq } from 'drizzle-orm'
 import { driveArsipDokumen } from '#/db/schema/app/drive-arsip-dokumen'
@@ -15,12 +16,13 @@ import { emailSeharusnya, folderDokumenKurangIzin } from '#/lib/google-drive/ema
 import { muatFolder } from '#/lib/google-drive/folder-arsip'
 import { enqueueDriveJob, lanjutkanDriveJob } from '#/lib/google-drive/jobs'
 import { tautanDariKunci } from '#/lib/google-drive/kunci-folder'
+import { siapkanPengatur, type PengaturIzin } from '#/lib/google-drive/robot'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { DRIVE_IRISAN_MS, bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
 
 export function buatHandlerSinkronIzin(sambungan: SambunganDrive = {}): DriveJobHandler {
   return async ({ job, now }) => {
-    const { db, drive, akun } = await bukaSambungan(job.akunId, sambungan)
+    const { db, drive, akun, robot } = await bukaSambungan(job.akunId, sambungan)
     const target = await muatTarget(db, job.targetId)
     // Folder yang belum ada di Drive tidak punya izin untuk disamakan.
     if (!target?.driveId) return { hasil: 'DIBATALKAN' }
@@ -49,28 +51,64 @@ export function buatHandlerSinkronIzin(sambungan: SambunganDrive = {}): DriveJob
     }
 
     const sah = new Set(idMilik.values())
-    let asing = diDrive.filter(izin => izin.role !== 'owner' && !sah.has(izin.id))
+    let asing = diDrive.filter(izin => izin.role !== 'owner' && !sah.has(izin.id) && !(robot && izin.email === robot.email))
     if (asing.length > 0 && indukDriveId) {
       // Izin warisan tidak bisa dicabut di sini; itu urusan folder induknya.
       const warisan = new Set((await bacaIzin(drive, indukDriveId))?.map(izin => izin.id))
       asing = asing.filter(izin => !warisan.has(izin.id))
     }
-    for (const { id } of asing) {
-      if (waktuHabis()) return lanjutNanti()
-      await cabut(drive, driveId, id)
+    // Akun lama (setelah ganti akun) tidak menerima izin baru. Email yang ditolak menunggu pemiliknya.
+    const belumDiberi = akun.status !== 'AKTIF' ? [] : seharusnya.filter(({ email }) =>
+      !idMilik.has(email) && catatan.find(row => row.email === email)?.status !== 'DITOLAK')
+
+    // Satu izin atau email yang bermasalah tidak boleh menghalangi yang lain; galatnya dilaporkan di akhir.
+    let galat: DriveApiError | null = null
+    let pengatur: PengaturIzin | null = null
+    const akar = folder?.kunci === KUNCI_FOLDER_AKAR
+    // Di folder akar aktif robot selalu diperiksa, supaya masalahnya ketahuan sebelum ada pegawai yang menunggu.
+    if (asing.length > 0 || belumDiberi.length > 0 || (akar && akun.status === 'AKTIF')) {
+      try {
+        pengatur = await siapkanPengatur({ drive, robot, driveId, akar })
+      } catch (error) {
+        const terklasifikasi = classifyDriveError(error)
+        if (terklasifikasi.kategori !== 'PERMANEN') throw error
+        console.error('[google-drive/izin] akun robot belum bisa mengatur izin', { kode: terklasifikasi.kode })
+        galat = terklasifikasi
+      }
     }
-    if (!folder) return { hasil: 'SELESAI' }
+    const gagalDicabut = new Set<string>()
+    for (const { id, type, role } of asing) {
+      if (!pengatur) {
+        gagalDicabut.add(id)
+        continue
+      }
+      if (waktuHabis()) return lanjutNanti()
+      try {
+        await cabut(pengatur, driveId, id)
+      } catch (error) {
+        const terklasifikasi = classifyDriveError(error)
+        if (terklasifikasi.kategori !== 'PERMANEN') throw error
+        console.error('[google-drive/izin] gagal mencabut izin', { kode: terklasifikasi.kode, type, role })
+        gagalDicabut.add(id)
+        galat = terklasifikasi
+      }
+    }
+    if (!folder) {
+      if (galat) throw galat
+      return { hasil: 'SELESAI' }
+    }
 
     const emailSah = new Set(seharusnya.map(item => item.email))
     for (const row of catatan) {
-      if (!emailSah.has(row.email)) await db.delete(driveIzin).where(eq(driveIzin.id, row.id))
+      // Catatannya dipertahankan selama izinnya masih ada di Drive.
+      if (emailSah.has(row.email) || (row.permissionId && gagalDicabut.has(row.permissionId))) continue
+      await db.delete(driveIzin).where(eq(driveIzin.id, row.id))
     }
-    if (folder.kunci === KUNCI_FOLDER_AKAR && !folder.url) {
+    if (akar && !folder.url) {
       const url = await drive.getWebViewLink(driveId)
       await db.update(driveFolder).set({ url }).where(and(eq(driveFolder.id, folder.id), eq(driveFolder.driveId, driveId)))
     }
 
-    let galat: DriveApiError | null = null
     for (const { email, userId } of seharusnya) {
       const row = catatan.find(item => item.email === email)
       const catat = (nilai: Pick<DriveIzin, 'permissionId' | 'status' | 'diberikanPada'>) => db
@@ -85,18 +123,18 @@ export function buatHandlerSinkronIzin(sambungan: SambunganDrive = {}): DriveJob
         }
         continue
       }
-      // Akun lama (setelah ganti akun) tidak menerima izin baru. Email yang ditolak menunggu pemiliknya.
-      if (akun.status !== 'AKTIF' || row?.status === 'DITOLAK') continue
+      if (!pengatur || !belumDiberi.some(item => item.email === email)) continue
       if (waktuHabis()) return lanjutNanti()
       try {
-        const { id } = await drive.createPermission({ fileId: driveId, email })
+        const { id } = await pengatur.createPermission({ fileId: driveId, email })
         await catat({ permissionId: id, status: 'AKTIF', diberikanPada: now() })
       } catch (error) {
         const terklasifikasi = classifyDriveError(error)
         if (terklasifikasi.kategori === 'EMAIL_DITOLAK') {
+          console.warn('[google-drive/izin] email ditolak Google', { kode: terklasifikasi.kode })
           await catat({ permissionId: null, status: 'DITOLAK', diberikanPada: null })
         } else if (terklasifikasi.kategori === 'PERMANEN') {
-          // Satu email yang bermasalah tidak boleh menghalangi pegawai lain; galatnya dilaporkan di akhir.
+          console.error('[google-drive/izin] gagal memberi izin', { kode: terklasifikasi.kode })
           galat = terklasifikasi
         } else {
           throw error
@@ -140,9 +178,9 @@ async function bacaIzin(drive: DriveClient, fileId: string): Promise<DrivePermis
   }
 }
 
-async function cabut(drive: DriveClient, fileId: string, permissionId: string): Promise<void> {
+async function cabut(pengatur: PengaturIzin, fileId: string, permissionId: string): Promise<void> {
   try {
-    await drive.deletePermission({ fileId, permissionId })
+    await pengatur.deletePermission({ fileId, permissionId })
   } catch (error) {
     // Sudah dicabut: memang itu tujuannya.
     if (!isDriveNotFound(error)) throw error

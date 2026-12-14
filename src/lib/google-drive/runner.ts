@@ -134,7 +134,7 @@ export async function runDriveRunnerOnce({
       else ringkasan.dibatalkan += 1
     } catch (error) {
       const galat = error instanceof DriveApiError ? error : new DriveApiError('PERMANEN', DRIVE_RUNNER_PESAN_UMUM)
-      console.error('[google-drive/runner] job gagal', { jenis: job.jenis, kategori: galat.kategori })
+      console.error('[google-drive/runner] job gagal', { jenis: job.jenis, kategori: galat.kategori, kode: galat.kode })
 
       const nasib = await deps.jobs.fail(job.id, { kategori: galat.kategori, pesan: galat.pesan, now: now() })
       if (galat.kategori === 'TOKEN_TIDAK_VALID') await deps.tandaiPerluHubungUlang(job.akunId, now())

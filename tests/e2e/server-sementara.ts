@@ -10,7 +10,7 @@ export function envServer({ port, databaseUrl, storageRoot, google }: {
   port: number
   databaseUrl: string
   storageRoot: string
-  google?: { url: string; kunci: Buffer }
+  google?: { url: string; kunci: Buffer; kunciRobot: string }
 }): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -22,6 +22,7 @@ export function envServer({ port, databaseUrl, storageRoot, google }: {
     GOOGLE_OAUTH_CLIENT_ID: google ? 'tiruan.apps.googleusercontent.com' : '',
     GOOGLE_OAUTH_CLIENT_SECRET: google ? 'tiruan' : '',
     DMS_DRIVE_TOKEN_KEY: google ? google.kunci.toString('base64') : '',
+    DMS_DRIVE_ROBOT_KEY_FILE: google?.kunciRobot ?? '',
     E2E_GOOGLE_URL: google?.url ?? '',
     HOST: '127.0.0.1',
     PORT: String(port),

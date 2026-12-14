@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { AlertTriangle, Loader2, RefreshCw, RotateCcw, ScanSearch } from 'lucide-react'
 
 import { AdminConfirmationDialog, adminFormLabelClassName } from '#/components/admin/AdminPagePrimitives'
+import { RobotDrive } from '#/components/admin/RobotDrive'
 import { useAppToast } from '#/components/ui/AppToast'
 import { Button } from '#/components/ui/button'
 import { apiMutation } from '#/lib/api-mutation'
@@ -59,11 +60,13 @@ function StatusPemeriksaan({ arsip }: { arsip: RingkasanArsip }) {
 
 export function ArsipDriveCard({
   arsip,
+  emailAkun,
   bisaDijalankan,
   onBerubah,
   pesanGalat,
 }: {
   arsip: RingkasanArsip
+  emailAkun: string
   /** false bila akunnya perlu dihubungkan ulang lebih dulu. */
   bisaDijalankan: boolean
   onBerubah: () => Promise<void>
@@ -132,6 +135,8 @@ export function ArsipDriveCard({
           </Button>
         </div>
       )}
+
+      <RobotDrive robot={arsip.robot} emailAkun={emailAkun} />
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {angka.map(({ label, nilai, warna }) => (

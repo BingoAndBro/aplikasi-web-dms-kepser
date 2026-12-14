@@ -7,6 +7,7 @@ import { muatAkunUntukJob, type AkunUntukJob } from '#/lib/google-drive/akun-rep
 import { readDriveConfig } from '#/lib/google-drive/config'
 import { createGoogleDriveClient, type DriveClient } from '#/lib/google-drive/drive-client'
 import { DriveApiError } from '#/lib/google-drive/drive-errors'
+import { robotDariEnv, type RobotDrive } from '#/lib/google-drive/robot'
 import { decryptRefreshToken } from '#/lib/google-drive/token-crypto'
 
 export type DriveExecutor = Pick<typeof Database, 'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
@@ -14,9 +15,16 @@ export type DriveExecutor = Pick<typeof Database, 'select' | 'insert' | 'update'
 export type SambunganDrive = {
   executor?: DriveExecutor
   driveUntuk?: (akun: AkunUntukJob) => Promise<DriveClient>
+  robot?: () => RobotDrive | null
 }
 
-export type KonteksDrive = { db: DriveExecutor; drive: DriveClient; akun: AkunUntukJob }
+export type KonteksDrive = {
+  db: DriveExecutor
+  drive: DriveClient
+  akun: AkunUntukJob
+  /** Pengatur izin; null bila kuncinya belum dipasang. */
+  robot: RobotDrive | null
+}
 
 /** Job panjang berhenti setelah selama ini, menyimpan kemajuannya, lalu antre lagi. */
 export const DRIVE_IRISAN_MS = 60_000
@@ -40,5 +48,5 @@ export async function bukaSambungan(akunId: string, sambungan: SambunganDrive = 
   const db = sambungan.executor ?? (await import('#/db/client')).db
   const akun = await muatAkunUntukJob(akunId, { executor: db })
   if (!akun || akun.status === 'DIPUTUS') throw new DriveApiError('AKUN_DIPUTUS')
-  return { db, akun, drive: await (sambungan.driveUntuk ?? driveUntukAkun)(akun) }
+  return { db, akun, drive: await (sambungan.driveUntuk ?? driveUntukAkun)(akun), robot: (sambungan.robot ?? robotDariEnv)() }
 }

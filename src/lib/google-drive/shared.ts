@@ -75,6 +75,19 @@ export const DRIVE_PESAN_GALAT: Record<DriveGalatKategori, string> = {
   AKUN_DIPUTUS: 'Akun Google Drive diputus — hapus manual di Drive',
 }
 
+/**
+ * Penyebab akun robot belum bisa mengatur siapa yang boleh membuka arsip. Pesannya ikut tersimpan di
+ * drive_job.galat_pesan, jadi dipakai juga untuk mengenali penyebabnya.
+ */
+export const ROBOT_PESAN = {
+  BELUM_DIPASANG: 'Akun robot Google Drive belum dipasang di server',
+  TIDAK_TERBACA: 'File kunci akun robot Google Drive tidak terbaca',
+  KUNCI_DITOLAK: 'Google menolak kunci akun robot',
+  BELUM_DIBAGIKAN: 'Folder arsip belum dibagikan ke akun robot',
+} as const
+
+export type MasalahRobot = keyof typeof ROBOT_PESAN
+
 export type KeadaanArsipPegawai = 'BELUM_DIISI' | 'DIPROSES' | 'SIAP' | 'DITOLAK' | 'BELUM_TERSEDIA'
 
 /** Respons GET /api/google-drive/arsip: kartu Beranda dan bagian email di Profil. */
@@ -122,6 +135,8 @@ export type RingkasanArsip = {
   file_tidak_tersedia: number
   /** Rem pengaman aktif sejak: terlalu banyak isi arsip hilang, menunggu keputusan ADMIN. */
   perlu_tinjauan_sejak: string | null
+  /** Email akun robot (null bila kuncinya belum terbaca) dan yang menghalanginya mengatur akses arsip. */
+  robot: { email: string | null; masalah: MasalahRobot | null }
   pemeriksaan: {
     berjalan: boolean
     terakhir_pada: string | null

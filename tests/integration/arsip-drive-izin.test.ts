@@ -7,7 +7,8 @@ import * as app from '#/db/schema/app'
 import { auditLog } from '#/db/schema/audit'
 import { users } from '#/db/schema/auth'
 import { EmailAksesError, jawabBisaDibuka, muatArsipPegawai, simpanEmailPegawai } from '#/lib/google-drive/email-akses'
-import { uji, pasangDunia, type Dunia } from '../helpers/dunia-arsip'
+import { muatArsipAdmin } from '#/lib/google-drive/arsip-admin'
+import { EMAIL_ROBOT, IZIN_ROBOT, uji, pasangDunia, type Dunia } from '../helpers/dunia-arsip'
 
 pasangDunia()
 
@@ -80,11 +81,59 @@ describe('SINKRON_IZIN: folder akar', () => {
 
   it('satu email yang gagal dengan galat lain tidak menghalangi pegawai sesudahnya', async () => {
     await uji(async (d) => {
-      await d.pegawai('a@contoh.test')
-      await d.pegawai('b@contoh.test')
+      const a = await d.pegawai('a@contoh.test')
+      const b = await d.pegawai('b@contoh.test')
       d.drive.failNext('createPermission', 'PERMANEN')
       expect(await d.samakanIzin()).toMatchObject({ gagal: 1 })
       expect(await d.pelihatDiDrive()).toEqual(['b@contoh.test'])
+      // Layarnya berhenti menunggu tanpa menyalahkan emailnya; yang lain tidak terganggu.
+      expect((await keadaan(d, a)).keadaan).toBe('BELUM_TERSEDIA')
+      expect((await keadaan(d, b)).keadaan).toBe('SIAP')
+
+      await simpan(d, a, 'a@contoh.test')
+      expect((await keadaan(d, a)).keadaan).toBe('DIPROSES')
+      d.majuMenit(1)
+      await d.jalankan()
+      expect((await keadaan(d, a)).keadaan).toBe('SIAP')
+    })
+  })
+
+  // Terjadi dengan akun nyata: folder akar yang terlalu dalam membuat Google menolak semua perubahan izin.
+  it('arsip dan tautan sudah berisi: email tetap bisa diganti, ditambah, dan dicabut', async () => {
+    await uji(async (d) => {
+      const a = await d.pegawai('lama@contoh.test')
+      const dokumen = await d.dokumen([await d.lampiran('Surat')])
+      await d.tandai(dokumen)
+      await d.samakanIzin()
+      await d.buatTautan([dokumen])
+      await d.jalankan()
+      await simpan(d, a, 'baru@contoh.test')
+      const b = await d.pegawai(null)
+      await simpan(d, b, 'budi@contoh.test')
+      expect(await d.jalankan()).toMatchObject({ gagal: 0 })
+      expect(await d.pelihatDiDrive()).toEqual(['baru@contoh.test', 'budi@contoh.test'])
+      expect((await keadaan(d, b)).keadaan).toBe('SIAP')
+    })
+  })
+
+  it('izin lama yang gagal dicabut tidak menghalangi email baru; tetap tercatat dan dicoba lagi', async () => {
+    await uji(async (d) => {
+      const a = await d.pegawai('lama@contoh.test')
+      const b = await d.pegawai(null)
+      await d.samakanIzin()
+      await simpan(d, a, 'baru@contoh.test')
+      await simpan(d, b, 'budi@contoh.test')
+      d.drive.failNext('deletePermission', 'PERMANEN')
+      expect(await d.jalankan()).toMatchObject({ gagal: 1 })
+      expect(await d.pelihatDiDrive()).toEqual(['baru@contoh.test', 'budi@contoh.test', 'lama@contoh.test'])
+      expect((await d.izin()).map(row => row.email)).toEqual(['baru@contoh.test', 'budi@contoh.test', 'lama@contoh.test'])
+      expect((await keadaan(d, a)).keadaan).toBe('SIAP')
+      expect((await keadaan(d, b)).keadaan).toBe('SIAP')
+
+      d.majuMenit(1)
+      await d.periksa()
+      expect(await d.pelihatDiDrive()).toEqual(['baru@contoh.test', 'budi@contoh.test'])
+      expect((await d.izin()).map(row => row.email)).toEqual(['baru@contoh.test', 'budi@contoh.test'])
     })
   })
 
@@ -112,7 +161,7 @@ describe('SINKRON_IZIN: folder akar', () => {
       )
       akar.permissions.find(izin => izin.email === 'budi@contoh.test')!.role = 'writer'
       await d.samakanIzin()
-      expect(akar.permissions).toEqual([{ id: 'izin-budi@contoh.test', type: 'user', role: 'reader', email: 'budi@contoh.test' }])
+      expect(akar.permissions).toEqual([IZIN_ROBOT, { id: 'izin-budi@contoh.test', type: 'user', role: 'reader', email: 'budi@contoh.test' }])
       expect(d.drive.calls.filter(call => call.method === 'deletePermission').map(call => (call.args[0] as { permissionId: string }).permissionId))
         .not.toContain('izin-pemilik')
     })
@@ -156,6 +205,8 @@ describe('SINKRON_IZIN: folder akar', () => {
       await d.periksa()
       await d.jalankan()
       expect(await d.pelihatDiDrive()).toEqual(['budi@contoh.test'])
+      // Folder akar yang baru langsung dibagikan ke robot, sebelum isinya banyak.
+      expect(d.drive.permissionsOf((await d.folder('AKAR')).driveId!)).toContainEqual(IZIN_ROBOT)
     })
   })
 
@@ -171,6 +222,58 @@ describe('SINKRON_IZIN: folder akar', () => {
       expect(await d.pelihatDiDrive()).toEqual(['a@contoh.test', 'b@contoh.test', 'c@contoh.test'])
       const [job] = await d.tx.select().from(app.driveJob).where(eq(app.driveJob.jenis, 'SINKRON_IZIN'))
       expect(job).toMatchObject({ status: 'SELESAI', percobaan: 0 })
+    })
+  })
+})
+
+describe('akun robot', () => {
+  const robotDiKartu = async (d: Dunia) => (await muatArsipAdmin({
+    executor: d.tx, kunciRobot: { ok: true, kunci: { email: EMAIL_ROBOT, privateKey: 'x' } },
+  })).arsip!.robot
+
+  /** Arsip yang foldernya belum dibagikan ke robot dan isinya sudah terlalu banyak untuk diatur akun kantor. */
+  async function arsipPenuh(d: Dunia) {
+    await d.tandai(await d.dokumen([await d.lampiran('Surat')]))
+    await d.jalankan()
+    const akar = d.drive.objects.get((await d.folder('AKAR')).driveId!)!
+    akar.permissions = []
+    return akar
+  }
+
+  it('folder belum dibagikan: ADMIN diberi tahu, dokumen tetap tersalin, dan pulih setelah dibagikan', async () => {
+    await uji(async (d) => {
+      const akar = await arsipPenuh(d)
+      const budi = await d.pegawai('budi@contoh.test')
+      expect(await d.samakanIzin()).toMatchObject({ gagal: 1 })
+      expect(await robotDiKartu(d)).toEqual({ email: EMAIL_ROBOT, masalah: 'BELUM_DIBAGIKAN' })
+      expect((await keadaan(d, budi)).keadaan).toBe('BELUM_TERSEDIA')
+      const baru = await d.dokumen([await d.lampiran('Baru')])
+      await d.tandai(baru)
+      await d.jalankan()
+      expect((await d.arsip(baru)).status).toBe('LENGKAP')
+
+      akar.permissions.push({ ...IZIN_ROBOT })
+      d.majuMenit(1)
+      await d.periksa()
+      expect(await robotDiKartu(d)).toEqual({ email: EMAIL_ROBOT, masalah: null })
+      expect((await keadaan(d, budi)).keadaan).toBe('SIAP')
+    })
+  })
+
+  it('kunci belum dipasang: tidak ada izin yang berubah; setelah dipasang, pemeriksaan menyusulkannya', async () => {
+    await uji(async (d) => {
+      const { robot } = d
+      d.robot = null
+      const budi = await d.pegawai('budi@contoh.test')
+      expect(await d.samakanIzin()).toMatchObject({ gagal: 1 })
+      expect(await d.pelihatDiDrive()).toEqual([])
+      expect((await muatArsipAdmin({ executor: d.tx, kunciRobot: { ok: false, masalah: 'BELUM_DIPASANG' } })).arsip!.robot)
+        .toEqual({ email: null, masalah: 'BELUM_DIPASANG' })
+      d.robot = robot
+      expect(await robotDiKartu(d)).toEqual({ email: EMAIL_ROBOT, masalah: null })
+      d.majuMenit(1)
+      await d.periksa()
+      expect((await keadaan(d, budi)).keadaan).toBe('SIAP')
     })
   })
 })
@@ -232,7 +335,7 @@ describe('izin yang ditemukan pemeriksaan', () => {
       d.akunId = await d.akun('AKTIF')
       expect(d.akunId).not.toBe(lama)
       await d.periksa()
-      expect(d.drive.permissionsOf(akarLama).map(izin => izin.role)).toEqual(['owner'])
+      expect(d.drive.permissionsOf(akarLama).map(izin => izin.role)).toEqual(['owner', 'writer'])
     })
   })
 })

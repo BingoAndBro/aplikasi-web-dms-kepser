@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import type { DriveGalatKategori } from '#/db/schema/app/drive-job'
 import { DRIVE_FOLDER_MIME_TYPE, DRIVE_SHORTCUT_MIME_TYPE } from '#/lib/google-drive/config'
 import type {
+  IzinClient,
   DriveAppProperties,
   DriveClient,
   DriveItem,
@@ -36,6 +37,14 @@ export type FakeDriveObject = {
 export const FAKE_IZIN_PEMILIK: DrivePermission = { id: 'izin-pemilik', type: 'user', role: 'owner', email: 'arsip@example.test' }
 
 export type FakeDriveCall = { method: FakeDriveMethod; args: unknown[] }
+
+/**
+ * Batas Google yang terbukti dengan akun nyata (14 Des 2026): dengan scope drive.file, akun kantor tidak bisa memberi
+ * atau mencabut izin folder yang punya lima tingkat folder atau yang isinya banyak (5 dokumen boleh, 50 ditolak),
+ * walau semua isinya buatan DMS. Akun robot (`sebagaiRobot`) tidak terkena batas ini.
+ */
+const MAKS_TINGKAT_FOLDER = 4
+const MAKS_ISI = 30
 
 type ScheduledFailure = { kategori: DriveGalatKategori; simpanObjek: boolean }
 type FailurePredicate = (call: FakeDriveCall) => DriveGalatKategori | null | undefined
@@ -155,13 +164,14 @@ export class FakeDrive implements DriveClient {
     })
   }
 
-  async createPermission(input: { fileId: string; email: string }) {
+  async createPermission(input: { fileId: string; email: string; role?: 'reader' | 'writer' }) {
     return this.run('createPermission', [input], () => {
       const object = this.requireObject(input.fileId)
+      if (!this.olehRobot) this.tolakIsiBanyak(input.fileId)
       if (this.emailDitolak.has(input.email)) throw new DriveApiError('EMAIL_DITOLAK')
       const id = `izin-${input.email}`
       if (!object.permissions.some((izin) => izin.id === id)) {
-        object.permissions.push({ id, type: 'user', role: 'reader', email: input.email })
+        object.permissions.push({ id, type: 'user', role: input.role ?? 'reader', email: input.email })
       }
       return { id }
     })
@@ -174,6 +184,7 @@ export class FakeDrive implements DriveClient {
   async deletePermission(input: { fileId: string; permissionId: string }) {
     return this.run('deletePermission', [input], () => {
       const object = this.requireObject(input.fileId)
+      if (!this.olehRobot) this.tolakIsiBanyak(input.fileId)
       const sisa = object.permissions.filter((izin) => izin.id !== input.permissionId)
       if (sisa.length === object.permissions.length) throw new DriveApiError('TIDAK_DITEMUKAN')
       object.permissions = sisa
@@ -215,6 +226,41 @@ export class FakeDrive implements DriveClient {
     return this.run('revokeToken', [], () => {
       this.revoked = true
     })
+  }
+
+  /** Akun robot: hanya menjangkau objek yang ia Editor-nya, langsung atau lewat folder di atasnya. */
+  sebagaiRobot(email: string): IzinClient {
+    const bertindak = <A extends unknown[], T>(fileIdDari: (...args: A) => string, aksi: (...args: A) => Promise<T>) =>
+      async (...args: A): Promise<T> => {
+        const fileId = fileIdDari(...args)
+        const izin = this.objects.has(fileId) ? this.permissionsOf(fileId).find((item) => item.email === email) : undefined
+        if (!izin) throw new DriveApiError('TIDAK_DITEMUKAN')
+        if (izin.role !== 'writer') throw new DriveApiError('PERMANEN', undefined, '403 insufficientFilePermissions')
+        this.olehRobot = true
+        try {
+          // Efeknya sinkron, jadi penandanya tidak bocor ke panggilan akun kantor.
+          return aksi(...args)
+        } finally {
+          this.olehRobot = false
+        }
+      }
+    return {
+      createPermission: bertindak((input) => input.fileId, (input) => this.createPermission(input)),
+      listPermissions: bertindak((fileId) => fileId, (fileId) => this.listPermissions(fileId)),
+      deletePermission: bertindak((input) => input.fileId, (input) => this.deletePermission(input)),
+    }
+  }
+
+  private olehRobot = false
+
+  private tolakIsiBanyak(id: string): void {
+    const ukur = (parentId: string): { tingkat: number; isi: number } => this.listChildren(parentId).reduce((total, anak) => {
+      const dalam = ukur(anak.id)
+      const tingkat = anak.mimeType === DRIVE_FOLDER_MIME_TYPE ? dalam.tingkat + 1 : 0
+      return { tingkat: Math.max(total.tingkat, tingkat), isi: total.isi + dalam.isi + 1 }
+    }, { tingkat: 0, isi: 0 })
+    const { tingkat, isi } = ukur(id)
+    if (tingkat > MAKS_TINGKAT_FOLDER || isi > MAKS_ISI) throw new DriveApiError('PERMANEN', undefined, '403 appNotAuthorizedToChild')
   }
 
   private run<T>(method: FakeDriveMethod, args: unknown[], effect: () => T): T {

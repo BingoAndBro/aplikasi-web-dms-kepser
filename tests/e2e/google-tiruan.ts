@@ -3,6 +3,7 @@
  * dipakai drive-client.ts. Server aplikasi diarahkan ke sini oleh `alihkan-google.cjs`, jadi kode aplikasi
  * tidak punya jalan khusus untuk tes dan tidak ada permintaan yang sampai ke Google.
  */
+import { generateKeyPairSync } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -11,6 +12,16 @@ import { DriveApiError } from '../../src/lib/google-drive/drive-errors'
 import { FakeDrive } from '../unit/google-drive/helpers/fake-drive'
 
 type Json = Record<string, any>
+
+export const EMAIL_ROBOT = 'robot@proyek-e2e.iam.gserviceaccount.com'
+
+/** File kunci akun robot seperti buatan Google; kuncinya dibuat baru setiap kali. */
+export function buatKunciRobot(): string {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  return JSON.stringify({
+    type: 'service_account', client_email: EMAIL_ROBOT, private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  })
+}
 
 async function bacaBody(req: IncomingMessage): Promise<Buffer> {
   const bagian: Buffer[] = []
@@ -40,9 +51,11 @@ async function jawab(drive: FakeDrive, req: IncomingMessage): Promise<Json | nul
   const query = url.searchParams
   const body = await bacaBody(req)
   const json = (): Json => (body.length > 0 ? JSON.parse(body.toString('utf8')) : {})
-  if (url.pathname === '/token') return { access_token: 'tiruan', expires_in: 3600, token_type: 'Bearer' }
+  // Akun robot masuk dengan JWT, akun kantor dengan refresh token.
+  if (url.pathname === '/token') return { access_token: body.toString('utf8').includes('jwt-bearer') ? 'robot' : 'tiruan', expires_in: 3600, token_type: 'Bearer' }
   if (url.pathname === '/revoke') return {}
 
+  const pengatur = req.headers.authorization === 'Bearer robot' ? drive.sebagaiRobot(EMAIL_ROBOT) : drive
   const unggah = url.pathname.startsWith('/upload/')
   const [, fileId, izin, permissionId] = url.pathname.replace('/upload', '').replace('/drive/v3/files', '').split('/')
   switch (`${req.method} ${izin ? 'izin' : fileId ? 'item' : 'daftar'}`) {
@@ -81,11 +94,11 @@ async function jawab(drive: FakeDrive, req: IncomingMessage): Promise<Json | nul
       await drive.deleteFile(fileId)
       return null
     case 'GET izin':
-      return { permissions: (await drive.listPermissions(fileId)).map(keIzin) }
+      return { permissions: (await pengatur.listPermissions(fileId)).map(keIzin) }
     case 'POST izin':
-      return drive.createPermission({ fileId, email: json().emailAddress })
+      return pengatur.createPermission({ fileId, email: json().emailAddress, role: json().role })
     case 'DELETE izin':
-      await drive.deletePermission({ fileId, permissionId: decodeURIComponent(permissionId) })
+      await pengatur.deletePermission({ fileId, permissionId: decodeURIComponent(permissionId) })
       return null
     default:
       throw new Error(`Permintaan belum ditiru: ${req.method} ${url.pathname}`)
@@ -101,7 +114,9 @@ export async function nyalakanGoogleTiruan(): Promise<{ drive: FakeDrive; url: s
         res.end(isi ? JSON.stringify(isi) : undefined)
       },
       (error: unknown) => {
-        const [status, reason] = (error instanceof DriveApiError && STATUS[error.kategori]) || [500, 'backendError']
+        const galat = error instanceof DriveApiError ? error : null
+        const kode = /^(\d+) (\w+)$/.exec(galat?.kode ?? '')
+        const [status, reason] = kode ? [Number(kode[1]), kode[2]] : (galat && STATUS[galat.kategori]) || [500, 'backendError']
         if (status === 500) console.error('[google tiruan]', error)
         res.writeHead(status, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify({ error: { code: status, message: reason, errors: [{ reason }] } }))

@@ -275,6 +275,12 @@ dan tidak dirapikan. File di server tetap sumbernya, jadi cadangan server tetap 
 `AKAR`, sehingga `Arsip` dan `Kumpulan Tautan` ikut terbuka. Akibat yang sudah disetujui: pegawai bisa melihat judul tautan buatan
 pegawai lain.
 
+**Akun robot (perubahan 14 Des 2026, disetujui pemilik repo).** Semula akun kantor sendiri yang memberi izin. Uji dengan akun Google asli
+menunjukkan bahwa dengan scope `drive.file` Google menolak perubahan izin folder yang bertingkat lima atau isinya banyak (5 dokumen boleh,
+50 ditolak; 403 `appNotAuthorizedToChild`). Scope `drive` untuk akun kantor ditolak karena akun itu juga berisi file kantor lain. Sebagai
+gantinya sebuah *service account* dijadikan Editor folder `AKAR` dan hanya bertugas memberi serta mencabut izin. Terbukti berhasil pada 300
+dokumen; folder di luar `DMS Kepser` tidak terlihat olehnya. Susunan folder (bagian 3) tidak berubah.
+
 **Profil.** Pegawai mengisi atau mengganti email. Menyimpan memunculkan konfirmasi: email ditampilkan, dijelaskan bahwa pemiliknya
 bisa melihat seluruh arsip, dan akibat salah ketik. Sesudahnya tampil **Buka Arsip Kantor di Drive** dan "Bisa dibuka? [Ya, bisa]
 [Tidak bisa, ganti email]" sampai dijawab ya.
@@ -381,6 +387,7 @@ dibuat, umur, label, dan **Cabut**. Di atasnya ada jumlah tautan aktif per jenis
 
 Ditambah kartu arsip: terunggah, menunggu, gagal, file tidak tersedia di server, waktu dan hasil pemeriksaan terakhir, **Coba lagi**,
 **Periksa sekarang**, dan **Buat ulang** (hanya saat rem pengaman aktif). Hanya angka; nama dokumen tidak ditampilkan.
+Bila akun robot belum dipasang, kuncinya bermasalah, atau foldernya belum dibagikan kepadanya, kartu ini memuat langkah memperbaikinya.
 
 Peringatan **Ganti akun**: seluruh arsip diunggah ulang ke akun baru, link dokumen berubah, dan link lama tetap menunjuk akun lama.
 Peringatan **Putuskan**: arsip berhenti diperbarui dan penghapusan tertunda sampai akun yang sama dihubungkan lagi. Menghubungkan

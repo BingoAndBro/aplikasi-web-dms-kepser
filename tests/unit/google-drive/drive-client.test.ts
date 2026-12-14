@@ -313,6 +313,32 @@ describe('DriveClient', () => {
     expect((await rejection(client().deleteFile('f1'))).kategori).toBe('TIDAK_DITEMUKAN')
   })
 
+  it('deleteFile: folder yang ditolak Google karena isinya banyak dikosongkan dari bawah, lalu dihapus', async () => {
+    const isi = new Map([['F', ['S', 'a']], ['S', ['b', 'c']]])
+    mocks.filesDelete.mockImplementation(async ({ fileId }: { fileId: string }) => {
+      if (isi.get(fileId)?.length) throw gaxiosError(403, { error: { errors: [{ reason: 'appNotAuthorizedToChild' }] } })
+      if (fileId === 'c') throw gaxiosError(404)
+      for (const [induk, anak] of isi) isi.set(induk, anak.filter(id => id !== fileId))
+      return { data: '' }
+    })
+    mocks.filesList.mockImplementation(async ({ q, pageToken }: { q: string; pageToken?: string }) => {
+      const anak = isi.get(/^'(.+)' in parents$/.exec(q)![1])!
+      // 'c' sudah tidak ada, tetapi daftar Drive masih memuatnya.
+      if (pageToken) isi.set('S', isi.get('S')!.filter(id => id !== 'c'))
+      return { data: { files: (pageToken ? anak.slice(1) : anak.slice(0, 1)).map(id => ({ id })), nextPageToken: pageToken ? undefined : 'h2' } }
+    })
+    await client().deleteFile('F')
+    expect(isi.get('F')).toEqual([])
+    expect(mocks.filesDelete.mock.calls.at(-1)![0]).toEqual({ fileId: 'F' })
+  })
+
+  it('deleteFile: berisi file yang bukan buatan DMS -> tetap ditolak, bukan berulang terus', async () => {
+    mocks.filesDelete.mockRejectedValue(gaxiosError(403, { error: { errors: [{ reason: 'appNotAuthorizedToChild' }] } }))
+    mocks.filesList.mockResolvedValue({ data: { files: [] } })
+    expect((await rejection(client().deleteFile('F'))).kategori).toBe('PERMANEN')
+    expect(mocks.filesDelete).toHaveBeenCalledTimes(2)
+  })
+
   it('revokeToken mencabut refresh token lewat OAuth2Client', async () => {
     mocks.revokeToken.mockResolvedValue({ data: {} })
     await client().revokeToken()
