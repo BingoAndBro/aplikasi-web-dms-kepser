@@ -25,6 +25,16 @@ export async function kueri<T>(sql: string, nilai: unknown[]): Promise<T[]> {
   }
 }
 
+/** Path semua file di sebuah ZIP, dibaca dari daftar isinya (central directory). */
+export function isiZip(zip: Buffer): string[] {
+  const nama: string[] = []
+  const penanda = Buffer.from('504b0102', 'hex')
+  for (let i = zip.indexOf(penanda); i >= 0; i = zip.indexOf(penanda, i + 46)) {
+    nama.push(zip.subarray(i + 46, i + 46 + zip.readUInt16LE(i + 28)).toString('utf8'))
+  }
+  return nama
+}
+
 export async function masuk(page: Page, username: string) {
   await page.context().clearCookies()
   await page.goto('/login')

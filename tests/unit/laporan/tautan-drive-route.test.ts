@@ -43,6 +43,8 @@ vi.mock('#/lib/laporan/tautan-repository', () => ({
   loadTautanManualAttachments: mocks.loadTautanManualAttachments,
 }))
 
+vi.mock('#/lib/laporan/hak-laporan-kinerja', () => ({ bisaBukaLaporanKinerja: vi.fn() }))
+
 vi.mock('#/lib/storage/document-file-access', () => ({
   resolveDocumentLampiranLogicalPathForExport: mocks.resolveDocumentLampiranLogicalPathForExport,
 }))

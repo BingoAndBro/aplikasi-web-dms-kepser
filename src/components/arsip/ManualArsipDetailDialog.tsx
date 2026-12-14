@@ -22,10 +22,7 @@ type ManualArsipDetail = {
   attachments: Array<ManualArsipAttachmentMetadata & { original_filename?: string }>
 }
 
-/**
- * Field baris laporan yang dipakai dialog. Cocok untuk baris Laporan Kinerja /
- * Nominal Realisasi (LaporanKinerjaRow) maupun Laporan Kegiatan (DokumenLaporanRow).
- */
+/** Field baris laporan yang dipakai dialog (baris Laporan Kinerja dan Nominal Realisasi). */
 export type ManualArsipDialogRow = {
   id: string
   judul: string
@@ -39,7 +36,7 @@ export type ManualArsipDialogRow = {
 
 /**
  * Detail dokumen manual KSBU (Penambahan Dokumen, T-5/D-26) untuk Laporan
- * Kinerja, Monitoring Nominal Realisasi, dan Laporan Kegiatan (D-28) — padanan DokumenDetailDialog,
+ * Kinerja dan Nominal Realisasi — padanan DokumenDetailDialog,
  * karena dokumen manual tidak punya /api/dokumen/$id. Metadata diambil dari
  * baris laporan; keterangan, jenis pembayaran dan lampiran dari endpoint
  * read-only /api/laporan/manual-arsip/$id.

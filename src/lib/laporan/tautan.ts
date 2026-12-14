@@ -26,6 +26,7 @@ import { sudahKonfirmasiEmail } from '#/lib/google-drive/email-akses'
 import { TautanEmailError } from '#/lib/google-drive/email-tautan'
 import { DRIVE_ALASAN_TIDAK_TERSEDIA, type DriveAlasan } from '#/lib/google-drive/shared'
 import { AkunDriveBergantiError, buatTautanDrive } from '#/lib/google-drive/tautan-arsip'
+import { bisaBukaLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import { loadDestroyedArchiveIds } from '#/lib/laporan/manual-realisasi'
 import { ROUTES } from '#/lib/constants/routes'
 import {
@@ -213,17 +214,8 @@ async function scopeSnapshotToCreator(
     }
   }
 
-  if (sumber === 'LAPORAN_KEGIATAN') {
-    const kegiatanIds = await repository.selectKetuaTimKegiatanIds(session.user.id)
-    return {
-      ok: true,
-      dokumenIds: await repository.selectKegiatanDokumenIds(kegiatanIds, dokumenIds),
-      manualArsipIds: await repository.selectManualArsipIdsByKegiatan(kegiatanIds, manualArsipIds),
-    }
-  }
-
-  if (!hasLocalRole(session, ROLES.PENANGGUNG_JAWAB_KINERJA)) {
-    return { ok: false, status: 403, error: 'Hanya Penanggung Jawab Kinerja yang dapat membagikan Laporan Kinerja.' }
+  if (!(await bisaBukaLaporanKinerja({ userId: session.user.id, roles: session.roles }))) {
+    return { ok: false, status: 403, error: 'Anda tidak punya akses ke Laporan Kinerja.' }
   }
 
   return {

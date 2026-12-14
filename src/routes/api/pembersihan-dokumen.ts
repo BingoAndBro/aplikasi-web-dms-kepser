@@ -78,7 +78,7 @@ export const Route = createFileRoute('/api/pembersihan-dokumen')({
               isNull(dokumenTransaksi.kategoriPermintaanId),
               isNull(dokumenTransaksi.detailPermintaanId),
               // Halaman ini khusus dokumen yang BELUM dibersihkan. Yang sudah
-              // bersih tetap bisa dilihat lewat Laporan Kegiatan / detail
+              // bersih tetap bisa dilihat lewat Laporan Kinerja / detail
               // dokumen (dengan badge "File Dibersihkan").
               isNull(dokumenTransaksi.lampiranDibersihkanAt),
             ))

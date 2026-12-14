@@ -71,6 +71,4 @@ export type DokumenLaporanRow = DokumenRow & {
   pengaju_nama?: string
   pengaju_id?: string
   leaf_node_nama?: string
-  // Laporan Kegiatan (D-28): dokumen alur vs dokumen tambahan KSBU.
-  sumber?: 'WORKFLOW' | 'MANUAL'
 }

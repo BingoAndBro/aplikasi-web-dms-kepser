@@ -15,9 +15,6 @@ const TOKEN = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345'
 const mocks = vi.hoisted(() => ({
   repository: {
     selectSayaDokumenIds: vi.fn(),
-    selectKetuaTimKegiatanIds: vi.fn(),
-    selectKegiatanDokumenIds: vi.fn(),
-    selectManualArsipIdsByKegiatan: vi.fn(),
     selectKinerjaDokumenIds: vi.fn(),
     selectExistingManualArsipIds: vi.fn(),
     insertTautan: vi.fn(),
@@ -30,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   },
   getLocalServerSession: vi.fn(),
   loadDestroyedArchiveIds: vi.fn(),
+  bisaBukaLaporanKinerja: vi.fn(),
   resolveDocumentLampiranLogicalPathForExport: vi.fn(),
   createLogicalPathFileResponse: vi.fn(),
   createManualArsipAttachmentFileResponse: vi.fn(),
@@ -52,6 +50,8 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.getLocalServerSession,
   hasLocalRole: (session: LocalServerSession, role: string) => session.roles.includes(role as never),
 }))
+
+vi.mock('#/lib/laporan/hak-laporan-kinerja', () => ({ bisaBukaLaporanKinerja: mocks.bisaBukaLaporanKinerja }))
 
 vi.mock('#/lib/laporan/manual-realisasi', () => ({
   loadDestroyedArchiveIds: mocks.loadDestroyedArchiveIds,
@@ -179,27 +179,8 @@ describe('createTautanForSession — snapshot is scoped to the creator', () => {
     if (result.ok) expect(result.jumlahDiabaikan).toBe(1)
   })
 
-  it('Laporan Kegiatan: scopes workflow and manual documents to the kegiatan the creator leads', async () => {
-    mocks.repository.selectKetuaTimKegiatanIds.mockResolvedValue([KEGIATAN_ID])
-    mocks.repository.selectKegiatanDokumenIds.mockResolvedValue([DOC_A])
-    mocks.repository.selectManualArsipIdsByKegiatan.mockResolvedValue([MANUAL_A])
-
-    const result = await createTautanForSession(session(), request({
-      sumber: 'LAPORAN_KEGIATAN',
-      dokumen_ids: [DOC_A, DOC_OUTSIDE],
-      manual_arsip_ids: [MANUAL_A],
-    }))
-
-    expect(mocks.repository.selectKegiatanDokumenIds).toHaveBeenCalledWith([KEGIATAN_ID], [DOC_A, DOC_OUTSIDE])
-    expect(mocks.repository.selectManualArsipIdsByKegiatan).toHaveBeenCalledWith([KEGIATAN_ID], [MANUAL_A])
-    expect(result.ok).toBe(true)
-    expect(mocks.repository.insertTautan).toHaveBeenCalledWith(expect.objectContaining({
-      dokumenIds: [DOC_A],
-      manualArsipIds: [MANUAL_A],
-    }))
-  })
-
-  it('Laporan Kinerja: requires the PJ Kinerja role', async () => {
+  it('Laporan Kinerja: ditolak bila pembuatnya tidak boleh membuka laporannya', async () => {
+    mocks.bisaBukaLaporanKinerja.mockResolvedValue(false)
     const result = await createTautanForSession(session(['PEGAWAI', 'PPK']), request({ sumber: 'LAPORAN_KINERJA' }))
 
     expect(result).toMatchObject({ ok: false, status: 403 })
@@ -207,7 +188,8 @@ describe('createTautanForSession — snapshot is scoped to the creator', () => {
     expect(mocks.repository.insertTautan).not.toHaveBeenCalled()
   })
 
-  it('Laporan Kinerja: PJ Kinerja shares satker-wide final documents', async () => {
+  it('Laporan Kinerja: yang boleh membuka laporannya membagikan dokumen final se-satker', async () => {
+    mocks.bisaBukaLaporanKinerja.mockResolvedValue(true)
     mocks.repository.selectKinerjaDokumenIds.mockResolvedValue([DOC_A])
     mocks.repository.selectExistingManualArsipIds.mockResolvedValue([MANUAL_A])
 
@@ -218,6 +200,7 @@ describe('createTautanForSession — snapshot is scoped to the creator', () => {
     }))
 
     expect(result.ok).toBe(true)
+    expect(mocks.repository.insertTautan).toHaveBeenCalledWith(expect.objectContaining({ dokumenIds: [DOC_A], manualArsipIds: [MANUAL_A] }))
   })
 
   it('rejects a snapshot with nothing left after scoping', async () => {

@@ -5,7 +5,7 @@
  *   - Jenis → Kategori → Detail (klasifikasi permintaan, berdiri sendiri)
  * Dalam tiap cabang, tiap level hanya muncul setelah level sebelumnya dipilih.
  *
- * Dipakai di: Laporan Saya & Laporan Kegiatan
+ * Dipakai di: Laporan Saya
  */
 import { useEffect, useState } from 'react'
 import { Label } from '#/components/ui/label'

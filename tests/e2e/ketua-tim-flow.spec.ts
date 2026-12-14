@@ -1,10 +1,10 @@
 // Dijalankan lewat `npx tsx tests/e2e/jalankan-terisolasi.ts`, yang menyiapkan basis data
 // sekali pakai. Tanpa itu tes ini dilewati, supaya tidak menulis ke basis data pengembangan.
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 import { test, type Page } from '@playwright/test'
 
-import { KATA_SANDI, OPSI_HALAMAN, expect, kueri, masuk } from './bantuan'
+import { KATA_SANDI, OPSI_HALAMAN, expect, isiZip, kueri, masuk } from './bantuan'
 
 const JUDUL = 'E2E Honor Petugas'
 
@@ -67,10 +67,20 @@ test('PJ Kegiatan menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengk
     // File masuk ke penyimpanan sementara, bukan folder storage yang asli.
     expect(readdirSync(process.env.E2E_STORAGE_ROOT!, { recursive: true }).some(nama => String(nama).endsWith('.pdf'))).toBe(true)
 
+    // Alamat Laporan Kegiatan yang lama membuka Laporan Kinerja dengan saringannya sudah aktif.
     await page.goto('/pegawai/laporan/kegiatan')
+    await page.waitForURL(url => url.pathname === '/pegawai/laporan/kinerja' && url.search.includes('saya'))
+    await expect(page.getByRole('button', { name: 'Kegiatan yang saya pimpin' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('row', { name: /Dev Fungsi/ }).click()
     await page.getByRole('row', { name: /Dev Kegiatan/ }).click()
-    await expect(page.locator('table').getByText('Ditambahkan PJ Kegiatan')).toBeVisible()
-    await expect(page.getByText(/termasuk Rp8\.000\.000 ditambahkan PJ Kegiatan/)).toBeVisible()
+    await expect(page.locator('table').getByText('Ditambahkan PJ Kegiatan').first()).toBeVisible()
+    await expect(page.getByText(/termasuk Rp8\.000\.000 ditambahkan PJ Kegiatan/).first()).toBeVisible()
+
+    await page.getByRole('button', { name: 'Unduh ZIP' }).click()
+    const zip = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Ekspor Sekarang' }).click()
+    const isi = isiZip(readFileSync(await (await zip).path()))
+    expect(isi.filter(nama => /^Dev Fungsi\/Dev Kegiatan\/.*Honor Petugas.*Kuitansi.*\.pdf$/.test(nama))).toHaveLength(1)
 
     await page.goto('/pegawai/laporan/saya')
     await expect(page.locator('table').getByText('Ditambahkan PJ Kegiatan')).toBeVisible()
@@ -149,6 +159,16 @@ test('PJ Kegiatan menambah, PPK mengembalikan, dikirim ulang, lalu Kasubag mengk
   expect(await aksiDokumen(id)).toEqual(expect.arrayContaining([
     'TAMBAH_KETUA_TIM', 'PPK_KEMBALIKAN_KETUA_TIM', 'RESUBMIT_KETUA_TIM',
   ]))
+})
+
+test('Pegawai biasa tidak punya menu maupun akses ke Laporan Kinerja', async ({ page }) => {
+  await masuk(page, 'e2e.pegawai')
+  await page.goto('/pegawai')
+  await expect(page.getByRole('link', { name: 'Laporan Saya' }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Laporan Kinerja' })).toHaveCount(0)
+  await page.goto('/pegawai/laporan/kinerja')
+  await expect(page.getByText('Akses Ditolak')).toBeVisible()
+  expect((await page.request.get('/api/laporan/kinerja?scope=laporan_kinerja')).status()).toBe(403)
 })
 
 test('Pegawai membatalkan dokumen yang ditolak PPK', async ({ page }) => {

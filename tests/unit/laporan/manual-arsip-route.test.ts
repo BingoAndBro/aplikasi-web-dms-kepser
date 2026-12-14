@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Read-only access to manual KSBU documents (T-5/D-26) from Laporan Kinerja,
-// Monitoring Nominal Realisasi and — since D-28 — Laporan Kegiatan:
-// /api/laporan/manual-arsip/$id (+ lampiran preview/download). Detail/file
-// lookups are mocked; the role guard and the PJ Kegiatan ownership check are
-// real, running against a fake `db` that answers the ownership join query.
+// Read-only access to manual KSBU documents (T-5/D-26) from Laporan Kinerja and
+// Monitoring Nominal Realisasi: /api/laporan/manual-arsip/$id (+ lampiran
+// preview/download). Detail/file lookups are mocked; the rights check is real,
+// running against a fake `db` that answers the PJ Kegiatan assignment query.
 // `status_arsip` from getManualArsipDetail / the file response is already the
 // EFFECTIVE status (that of the berkas, D-29) — verified against Postgres in
 // tests/integration/manual-arsip-effective-status.test.ts.
@@ -17,9 +16,8 @@ const mocks = vi.hoisted(() => ({
   getLocalServerSession: vi.fn(),
   getManualArsipDetail: vi.fn(),
   createManualArsipAttachmentFileResponse: vi.fn(),
-  // Rows returned by the "manual_arsip ⨝ ketua_tim_assignments" ownership query.
+  // Rows returned by the ketua_tim_assignments query (any kegiatan the user leads).
   ketuaTimRows: vi.fn(),
-  selectCalls: [] as Array<{ joined: unknown }>,
 }))
 
 vi.mock('#/lib/auth/local-server-auth', () => ({
@@ -35,17 +33,15 @@ vi.mock('#/db/client', async () => {
   return {
     db: {
       select: vi.fn(() => {
-        const call: { joined: unknown } = { joined: null }
-        mocks.selectCalls.push(call)
+        let source: unknown = null
         const query: Record<string, unknown> = {}
-        query.from = vi.fn(() => query)
-        query.innerJoin = vi.fn((table: unknown) => {
-          call.joined = table
+        query.from = vi.fn((table: unknown) => {
+          source = table
           return query
         })
         query.where = vi.fn(() => query)
         query.limit = vi.fn(async () => {
-          if (call.joined === ketuaTimAssignments) return mocks.ketuaTimRows()
+          if (source === ketuaTimAssignments) return mocks.ketuaTimRows()
           throw new Error('unexpected query')
         })
         return query
@@ -120,7 +116,6 @@ const detailArgs = (id = MANUAL_ID) => ({ request: request(`/api/laporan/manual-
 
 function resetMocks() {
   vi.clearAllMocks()
-  mocks.selectCalls.length = 0
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   mocks.getManualArsipDetail.mockResolvedValue(detail())
   mocks.createManualArsipAttachmentFileResponse.mockResolvedValue(new Response('file', { status: 200 }))
@@ -148,9 +143,9 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     expect(mocks.ketuaTimRows).not.toHaveBeenCalled()
   })
 
-  it('lets a PJ Kegiatan read a manual document of a kegiatan they lead (D-28)', async () => {
+  it('lets any PJ Kegiatan read a manual document, whichever kegiatan it belongs to', async () => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
-    mocks.ketuaTimRows.mockReturnValue([{ id: MANUAL_ID }])
+    mocks.ketuaTimRows.mockReturnValue([{ id: 'assignment-1' }])
 
     const response = await detailGet(detailArgs())
 
@@ -159,7 +154,7 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     expect(mocks.ketuaTimRows).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects with 403 a Pegawai who does not lead the kegiatan, before any detail lookup', async () => {
+  it('rejects with 403 a Pegawai who leads no kegiatan, before any detail lookup', async () => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
     mocks.ketuaTimRows.mockReturnValue([])
 
@@ -169,16 +164,11 @@ describe('GET /api/laporan/manual-arsip/$id', () => {
     expect(mocks.getManualArsipDetail).not.toHaveBeenCalled()
   })
 
-  it('answers 403 (not 404) to a PJ Kegiatan for a bad or unknown id, so existence is not revealed', async () => {
+  it('answers 403 (not 404) to a Pegawai without rights for a bad or unknown id, so existence is not revealed', async () => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
 
-    const badId = await detailGet(detailArgs('nope'))
-    expect(badId.status).toBe(403)
-    // Invalid uuid never reaches the database.
-    expect(mocks.selectCalls).toHaveLength(0)
-
-    const unknown = await detailGet(detailArgs('99999999-9999-4999-8999-999999999999'))
-    expect(unknown.status).toBe(403)
+    expect((await detailGet(detailArgs('nope'))).status).toBe(403)
+    expect((await detailGet(detailArgs('99999999-9999-4999-8999-999999999999'))).status).toBe(403)
     expect(mocks.getManualArsipDetail).not.toHaveBeenCalled()
   })
 
@@ -243,9 +233,9 @@ describe('GET /api/laporan/manual-arsip/$id/attachments/$attachmentId/{preview,d
   it.each([
     ['preview', previewGet],
     ['download', downloadGet],
-  ] as const)('serves %s to the PJ Kegiatan who leads the kegiatan', async (purpose, handler) => {
+  ] as const)('serves %s to any PJ Kegiatan', async (purpose, handler) => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
-    mocks.ketuaTimRows.mockReturnValue([{ id: MANUAL_ID }])
+    mocks.ketuaTimRows.mockReturnValue([{ id: 'assignment-1' }])
 
     const response = await handler(fileArgs(purpose))
 
@@ -256,7 +246,7 @@ describe('GET /api/laporan/manual-arsip/$id/attachments/$attachmentId/{preview,d
   it.each([
     ['preview', previewGet],
     ['download', downloadGet],
-  ] as const)('rejects %s with 403 for a Pegawai who does not lead the kegiatan, before touching files', async (purpose, handler) => {
+  ] as const)('rejects %s with 403 for a Pegawai who leads no kegiatan, before touching files', async (purpose, handler) => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
     mocks.ketuaTimRows.mockReturnValue([])
 
@@ -280,7 +270,7 @@ describe('GET /api/laporan/manual-arsip/$id/attachments/$attachmentId/{preview,d
     ['download', downloadGet],
   ] as const)('relays the shared 410 for %s when the berkas holding the document is DIMUSNAHKAN', async (purpose, handler) => {
     mocks.getLocalServerSession.mockResolvedValue(session(['PEGAWAI']))
-    mocks.ketuaTimRows.mockReturnValue([{ id: MANUAL_ID }])
+    mocks.ketuaTimRows.mockReturnValue([{ id: 'assignment-1' }])
     mocks.createManualArsipAttachmentFileResponse.mockResolvedValue(
       Response.json({ error: 'File lampiran tidak tersedia - file berkas telah dibersihkan' }, { status: 410 }),
     )

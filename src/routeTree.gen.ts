@@ -74,6 +74,7 @@ import { Route as AdminMasterDataIndexRouteImport } from './routes/admin.master-
 import { Route as PpspmDokumenIdRouteImport } from './routes/ppspm/dokumen/$id'
 import { Route as PpkDokumenIdRouteImport } from './routes/ppk/dokumen/$id'
 import { Route as PegawaiLaporanSayaRouteImport } from './routes/pegawai/laporan/saya'
+import { Route as PegawaiLaporanKinerjaRouteImport } from './routes/pegawai/laporan/kinerja'
 import { Route as PegawaiLaporanKegiatanRouteImport } from './routes/pegawai/laporan/kegiatan'
 import { Route as PegawaiDokumenAjuRouteImport } from './routes/pegawai/dokumen/aju'
 import { Route as PegawaiDokumenIdRouteImport } from './routes/pegawai/dokumen/$id'
@@ -155,6 +156,7 @@ import { Route as ApiPpkKembalikanIdRouteImport } from './routes/api/ppk/kembali
 import { Route as ApiPpkDokumenIdRouteImport } from './routes/api/ppk/dokumen/$id'
 import { Route as ApiLaporanSayaExportZipRouteImport } from './routes/api/laporan/saya.export-zip'
 import { Route as ApiLaporanManualArsipIdRouteImport } from './routes/api/laporan/manual-arsip.$id'
+import { Route as ApiLaporanKinerjaExportZipRouteImport } from './routes/api/laporan/kinerja.export-zip'
 import { Route as ApiLaporanKegiatanExportZipRouteImport } from './routes/api/laporan/kegiatan.export-zip'
 import { Route as ApiKetuaTimUserUserIdRouteImport } from './routes/api/ketua-tim/user/$userId'
 import { Route as ApiKetuaTimKegiatanKegiatanIdRouteImport } from './routes/api/ketua-tim/kegiatan/$kegiatanId'
@@ -540,6 +542,11 @@ const PpkDokumenIdRoute = PpkDokumenIdRouteImport.update({
 const PegawaiLaporanSayaRoute = PegawaiLaporanSayaRouteImport.update({
   id: '/laporan/saya',
   path: '/laporan/saya',
+  getParentRoute: () => PegawaiRoute,
+} as any)
+const PegawaiLaporanKinerjaRoute = PegawaiLaporanKinerjaRouteImport.update({
+  id: '/laporan/kinerja',
+  path: '/laporan/kinerja',
   getParentRoute: () => PegawaiRoute,
 } as any)
 const PegawaiLaporanKegiatanRoute = PegawaiLaporanKegiatanRouteImport.update({
@@ -956,6 +963,12 @@ const ApiLaporanManualArsipIdRoute = ApiLaporanManualArsipIdRouteImport.update({
   path: '/api/laporan/manual-arsip/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLaporanKinerjaExportZipRoute =
+  ApiLaporanKinerjaExportZipRouteImport.update({
+    id: '/export-zip',
+    path: '/export-zip',
+    getParentRoute: () => ApiLaporanKinerjaRoute,
+  } as any)
 const ApiLaporanKegiatanExportZipRoute =
   ApiLaporanKegiatanExportZipRouteImport.update({
     id: '/export-zip',
@@ -1348,7 +1361,7 @@ export interface FileRoutesByFullPath {
   '/api/kasubag/inbox': typeof ApiKasubagInboxRoute
   '/api/ketua-tim/$id': typeof ApiKetuaTimIdRoute
   '/api/laporan/kegiatan': typeof ApiLaporanKegiatanRouteWithChildren
-  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRoute
+  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRouteWithChildren
   '/api/laporan/saya': typeof ApiLaporanSayaRouteWithChildren
   '/api/laporan/tautan': typeof ApiLaporanTautanRouteWithChildren
   '/api/master-detail/$id': typeof ApiMasterDetailIdRoute
@@ -1381,6 +1394,7 @@ export interface FileRoutesByFullPath {
   '/pegawai/dokumen/$id': typeof PegawaiDokumenIdRouteWithChildren
   '/pegawai/dokumen/aju': typeof PegawaiDokumenAjuRoute
   '/pegawai/laporan/kegiatan': typeof PegawaiLaporanKegiatanRoute
+  '/pegawai/laporan/kinerja': typeof PegawaiLaporanKinerjaRoute
   '/pegawai/laporan/saya': typeof PegawaiLaporanSayaRoute
   '/ppk/dokumen/$id': typeof PpkDokumenIdRouteWithChildren
   '/ppspm/dokumen/$id': typeof PpspmDokumenIdRoute
@@ -1408,6 +1422,7 @@ export interface FileRoutesByFullPath {
   '/api/ketua-tim/kegiatan/$kegiatanId': typeof ApiKetuaTimKegiatanKegiatanIdRoute
   '/api/ketua-tim/user/$userId': typeof ApiKetuaTimUserUserIdRoute
   '/api/laporan/kegiatan/export-zip': typeof ApiLaporanKegiatanExportZipRoute
+  '/api/laporan/kinerja/export-zip': typeof ApiLaporanKinerjaExportZipRoute
   '/api/laporan/manual-arsip/$id': typeof ApiLaporanManualArsipIdRouteWithChildren
   '/api/laporan/saya/export-zip': typeof ApiLaporanSayaExportZipRoute
   '/api/ppk/dokumen/$id': typeof ApiPpkDokumenIdRouteWithChildren
@@ -1544,7 +1559,7 @@ export interface FileRoutesByTo {
   '/api/kasubag/inbox': typeof ApiKasubagInboxRoute
   '/api/ketua-tim/$id': typeof ApiKetuaTimIdRoute
   '/api/laporan/kegiatan': typeof ApiLaporanKegiatanRouteWithChildren
-  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRoute
+  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRouteWithChildren
   '/api/laporan/saya': typeof ApiLaporanSayaRouteWithChildren
   '/api/laporan/tautan': typeof ApiLaporanTautanRouteWithChildren
   '/api/master-detail/$id': typeof ApiMasterDetailIdRoute
@@ -1576,6 +1591,7 @@ export interface FileRoutesByTo {
   '/kasubag/berkas/tertutup': typeof KasubagBerkasTertutupRoute
   '/pegawai/dokumen/aju': typeof PegawaiDokumenAjuRoute
   '/pegawai/laporan/kegiatan': typeof PegawaiLaporanKegiatanRoute
+  '/pegawai/laporan/kinerja': typeof PegawaiLaporanKinerjaRoute
   '/pegawai/laporan/saya': typeof PegawaiLaporanSayaRoute
   '/ppspm/dokumen/$id': typeof PpspmDokumenIdRoute
   '/admin/master-data': typeof AdminMasterDataIndexRoute
@@ -1602,6 +1618,7 @@ export interface FileRoutesByTo {
   '/api/ketua-tim/kegiatan/$kegiatanId': typeof ApiKetuaTimKegiatanKegiatanIdRoute
   '/api/ketua-tim/user/$userId': typeof ApiKetuaTimUserUserIdRoute
   '/api/laporan/kegiatan/export-zip': typeof ApiLaporanKegiatanExportZipRoute
+  '/api/laporan/kinerja/export-zip': typeof ApiLaporanKinerjaExportZipRoute
   '/api/laporan/manual-arsip/$id': typeof ApiLaporanManualArsipIdRouteWithChildren
   '/api/laporan/saya/export-zip': typeof ApiLaporanSayaExportZipRoute
   '/api/ppk/dokumen/$id': typeof ApiPpkDokumenIdRouteWithChildren
@@ -1745,7 +1762,7 @@ export interface FileRoutesById {
   '/api/kasubag/inbox': typeof ApiKasubagInboxRoute
   '/api/ketua-tim/$id': typeof ApiKetuaTimIdRoute
   '/api/laporan/kegiatan': typeof ApiLaporanKegiatanRouteWithChildren
-  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRoute
+  '/api/laporan/kinerja': typeof ApiLaporanKinerjaRouteWithChildren
   '/api/laporan/saya': typeof ApiLaporanSayaRouteWithChildren
   '/api/laporan/tautan': typeof ApiLaporanTautanRouteWithChildren
   '/api/master-detail/$id': typeof ApiMasterDetailIdRoute
@@ -1778,6 +1795,7 @@ export interface FileRoutesById {
   '/pegawai/dokumen/$id': typeof PegawaiDokumenIdRouteWithChildren
   '/pegawai/dokumen/aju': typeof PegawaiDokumenAjuRoute
   '/pegawai/laporan/kegiatan': typeof PegawaiLaporanKegiatanRoute
+  '/pegawai/laporan/kinerja': typeof PegawaiLaporanKinerjaRoute
   '/pegawai/laporan/saya': typeof PegawaiLaporanSayaRoute
   '/ppk/dokumen/$id': typeof PpkDokumenIdRouteWithChildren
   '/ppspm/dokumen/$id': typeof PpspmDokumenIdRoute
@@ -1805,6 +1823,7 @@ export interface FileRoutesById {
   '/api/ketua-tim/kegiatan/$kegiatanId': typeof ApiKetuaTimKegiatanKegiatanIdRoute
   '/api/ketua-tim/user/$userId': typeof ApiKetuaTimUserUserIdRoute
   '/api/laporan/kegiatan/export-zip': typeof ApiLaporanKegiatanExportZipRoute
+  '/api/laporan/kinerja/export-zip': typeof ApiLaporanKinerjaExportZipRoute
   '/api/laporan/manual-arsip/$id': typeof ApiLaporanManualArsipIdRouteWithChildren
   '/api/laporan/saya/export-zip': typeof ApiLaporanSayaExportZipRoute
   '/api/ppk/dokumen/$id': typeof ApiPpkDokumenIdRouteWithChildren
@@ -1982,6 +2001,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id'
     | '/pegawai/dokumen/aju'
     | '/pegawai/laporan/kegiatan'
+    | '/pegawai/laporan/kinerja'
     | '/pegawai/laporan/saya'
     | '/ppk/dokumen/$id'
     | '/ppspm/dokumen/$id'
@@ -2009,6 +2029,7 @@ export interface FileRouteTypes {
     | '/api/ketua-tim/kegiatan/$kegiatanId'
     | '/api/ketua-tim/user/$userId'
     | '/api/laporan/kegiatan/export-zip'
+    | '/api/laporan/kinerja/export-zip'
     | '/api/laporan/manual-arsip/$id'
     | '/api/laporan/saya/export-zip'
     | '/api/ppk/dokumen/$id'
@@ -2177,6 +2198,7 @@ export interface FileRouteTypes {
     | '/kasubag/berkas/tertutup'
     | '/pegawai/dokumen/aju'
     | '/pegawai/laporan/kegiatan'
+    | '/pegawai/laporan/kinerja'
     | '/pegawai/laporan/saya'
     | '/ppspm/dokumen/$id'
     | '/admin/master-data'
@@ -2203,6 +2225,7 @@ export interface FileRouteTypes {
     | '/api/ketua-tim/kegiatan/$kegiatanId'
     | '/api/ketua-tim/user/$userId'
     | '/api/laporan/kegiatan/export-zip'
+    | '/api/laporan/kinerja/export-zip'
     | '/api/laporan/manual-arsip/$id'
     | '/api/laporan/saya/export-zip'
     | '/api/ppk/dokumen/$id'
@@ -2378,6 +2401,7 @@ export interface FileRouteTypes {
     | '/pegawai/dokumen/$id'
     | '/pegawai/dokumen/aju'
     | '/pegawai/laporan/kegiatan'
+    | '/pegawai/laporan/kinerja'
     | '/pegawai/laporan/saya'
     | '/ppk/dokumen/$id'
     | '/ppspm/dokumen/$id'
@@ -2405,6 +2429,7 @@ export interface FileRouteTypes {
     | '/api/ketua-tim/kegiatan/$kegiatanId'
     | '/api/ketua-tim/user/$userId'
     | '/api/laporan/kegiatan/export-zip'
+    | '/api/laporan/kinerja/export-zip'
     | '/api/laporan/manual-arsip/$id'
     | '/api/laporan/saya/export-zip'
     | '/api/ppk/dokumen/$id'
@@ -2507,7 +2532,7 @@ export interface RootRouteChildren {
   ApiKasubagInboxRoute: typeof ApiKasubagInboxRoute
   ApiKetuaTimIdRoute: typeof ApiKetuaTimIdRoute
   ApiLaporanKegiatanRoute: typeof ApiLaporanKegiatanRouteWithChildren
-  ApiLaporanKinerjaRoute: typeof ApiLaporanKinerjaRoute
+  ApiLaporanKinerjaRoute: typeof ApiLaporanKinerjaRouteWithChildren
   ApiLaporanSayaRoute: typeof ApiLaporanSayaRouteWithChildren
   ApiLaporanTautanRoute: typeof ApiLaporanTautanRouteWithChildren
   ApiPegawaiPenambahanDokumenRoute: typeof ApiPegawaiPenambahanDokumenRoute
@@ -3014,6 +3039,13 @@ declare module '@tanstack/react-router' {
       path: '/laporan/saya'
       fullPath: '/pegawai/laporan/saya'
       preLoaderRoute: typeof PegawaiLaporanSayaRouteImport
+      parentRoute: typeof PegawaiRoute
+    }
+    '/pegawai/laporan/kinerja': {
+      id: '/pegawai/laporan/kinerja'
+      path: '/laporan/kinerja'
+      fullPath: '/pegawai/laporan/kinerja'
+      preLoaderRoute: typeof PegawaiLaporanKinerjaRouteImport
       parentRoute: typeof PegawaiRoute
     }
     '/pegawai/laporan/kegiatan': {
@@ -3583,6 +3615,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLaporanManualArsipIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/laporan/kinerja/export-zip': {
+      id: '/api/laporan/kinerja/export-zip'
+      path: '/export-zip'
+      fullPath: '/api/laporan/kinerja/export-zip'
+      preLoaderRoute: typeof ApiLaporanKinerjaExportZipRouteImport
+      parentRoute: typeof ApiLaporanKinerjaRoute
+    }
     '/api/laporan/kegiatan/export-zip': {
       id: '/api/laporan/kegiatan/export-zip'
       path: '/export-zip'
@@ -4066,6 +4105,7 @@ interface PegawaiRouteChildren {
   PegawaiPenambahanDokumenRoute: typeof PegawaiPenambahanDokumenRoute
   PegawaiRevisiRoute: typeof PegawaiRevisiRoute
   PegawaiLaporanKegiatanRoute: typeof PegawaiLaporanKegiatanRoute
+  PegawaiLaporanKinerjaRoute: typeof PegawaiLaporanKinerjaRoute
   PegawaiLaporanSayaRoute: typeof PegawaiLaporanSayaRoute
 }
 
@@ -4077,6 +4117,7 @@ const PegawaiRouteChildren: PegawaiRouteChildren = {
   PegawaiPenambahanDokumenRoute: PegawaiPenambahanDokumenRoute,
   PegawaiRevisiRoute: PegawaiRevisiRoute,
   PegawaiLaporanKegiatanRoute: PegawaiLaporanKegiatanRoute,
+  PegawaiLaporanKinerjaRoute: PegawaiLaporanKinerjaRoute,
   PegawaiLaporanSayaRoute: PegawaiLaporanSayaRoute,
 }
 
@@ -4291,6 +4332,17 @@ const ApiLaporanKegiatanRouteChildren: ApiLaporanKegiatanRouteChildren = {
 
 const ApiLaporanKegiatanRouteWithChildren =
   ApiLaporanKegiatanRoute._addFileChildren(ApiLaporanKegiatanRouteChildren)
+
+interface ApiLaporanKinerjaRouteChildren {
+  ApiLaporanKinerjaExportZipRoute: typeof ApiLaporanKinerjaExportZipRoute
+}
+
+const ApiLaporanKinerjaRouteChildren: ApiLaporanKinerjaRouteChildren = {
+  ApiLaporanKinerjaExportZipRoute: ApiLaporanKinerjaExportZipRoute,
+}
+
+const ApiLaporanKinerjaRouteWithChildren =
+  ApiLaporanKinerjaRoute._addFileChildren(ApiLaporanKinerjaRouteChildren)
 
 interface ApiLaporanSayaRouteChildren {
   ApiLaporanSayaExportZipRoute: typeof ApiLaporanSayaExportZipRoute
@@ -4550,7 +4602,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKasubagInboxRoute: ApiKasubagInboxRoute,
   ApiKetuaTimIdRoute: ApiKetuaTimIdRoute,
   ApiLaporanKegiatanRoute: ApiLaporanKegiatanRouteWithChildren,
-  ApiLaporanKinerjaRoute: ApiLaporanKinerjaRoute,
+  ApiLaporanKinerjaRoute: ApiLaporanKinerjaRouteWithChildren,
   ApiLaporanSayaRoute: ApiLaporanSayaRouteWithChildren,
   ApiLaporanTautanRoute: ApiLaporanTautanRouteWithChildren,
   ApiPegawaiPenambahanDokumenRoute: ApiPegawaiPenambahanDokumenRoute,

@@ -1,11 +1,9 @@
 // Server-only module. Do not import from client components.
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { asc, inArray } from 'drizzle-orm'
 
 import { db } from '#/db/client'
-import { manualArsip, manualArsipAttachment } from '#/db/schema/arsip'
-import { masterFungsi, masterKegiatan } from '#/db/schema/master'
+import { manualArsipAttachment } from '#/db/schema/arsip'
 import { resolveManualArsipAttachmentExtension } from '#/lib/archive/manual-arsip-attachment-filename'
-import { manualArsipEffectiveStatusArsip } from '#/lib/archive/manual-arsip-effective-status'
 import { ARCHIVE_STATUS } from '#/lib/constants/archive-status'
 import type { DokumenRow } from '#/lib/dokumen/types'
 import {
@@ -77,42 +75,8 @@ export type ManualArsipExportRow = {
   fungsi_nama: string | null
   kegiatan_id: string
   kegiatan_nama: string | null
+  /** Status efektif: status berkas penaungnya. */
   status_arsip: string
-}
-
-/**
- * D-29: dokumen tambahan KSBU untuk ekspor ZIP Laporan Kegiatan. Hanya id yang
- * kegiatannya dipimpin pemanggil yang dikembalikan (otorisasi di server; id
- * lain diabaikan diam-diam, sama seperti dokumen alur). `status_arsip` adalah
- * status efektif, yaitu status berkas penaungnya.
- */
-export async function loadManualArsipExportRows({
-  manualArsipIds,
-  kegiatanIds,
-}: {
-  manualArsipIds: readonly string[]
-  kegiatanIds: readonly string[]
-}): Promise<ManualArsipExportRow[]> {
-  if (manualArsipIds.length === 0 || kegiatanIds.length === 0) return []
-
-  return db
-    .select({
-      id: manualArsip.id,
-      nama: manualArsip.nama,
-      tanggal: manualArsip.tanggal,
-      fungsi_id: manualArsip.fungsiId,
-      fungsi_nama: masterFungsi.nama,
-      kegiatan_id: manualArsip.kegiatanId,
-      kegiatan_nama: masterKegiatan.nama,
-      status_arsip: manualArsipEffectiveStatusArsip,
-    })
-    .from(manualArsip)
-    .leftJoin(masterFungsi, eq(manualArsip.fungsiId, masterFungsi.id))
-    .leftJoin(masterKegiatan, eq(manualArsip.kegiatanId, masterKegiatan.id))
-    .where(and(
-      inArray(manualArsip.id, [...manualArsipIds]),
-      inArray(manualArsip.kegiatanId, [...kegiatanIds]),
-    ))
 }
 
 /**

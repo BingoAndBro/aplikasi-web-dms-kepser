@@ -6,9 +6,8 @@ import { users } from '#/db/schema/auth'
 import { masterFungsi, masterKegiatan, masterKomponen } from '#/db/schema/master'
 import { BERKAS_ARCHIVE_STATUS } from '#/lib/constants/archive-status'
 
-// Server-only. Dipakai bersama oleh /api/laporan/kinerja (Nominal Realisasi,
-// Laporan Kinerja) dan /api/laporan/kegiatan (Laporan Kegiatan) supaya aturan
-// "dimusnahkan" dan baris dokumen tambahan KSBU sama di ketiga halaman (D-28).
+// Server-only. Dipakai /api/laporan/kinerja (Nominal Realisasi dan Laporan Kinerja)
+// supaya aturan "dimusnahkan" dan baris dokumen tambahan KSBU sama di kedua halaman (D-28).
 
 export type DestroyedArchiveIds = {
   /** dokumen_transaksi yang ikut berkas berstatus DIMUSNAHKAN. */
@@ -69,9 +68,9 @@ export type ManualRealisasiQueryRow = {
  * Periode memakai `manual_arsip.tanggal` (tanggal dokumen), sama dengan
  * `dokumen_transaksi.tanggal` untuk dokumen alur.
  *
- * - `destroyed: 'exclude'` (Nominal Realisasi, Laporan Kinerja): dokumen yang
+ * - `destroyed: 'exclude'` (Nominal Realisasi): dokumen yang
  *   dimusnahkan tidak dikembalikan sama sekali.
- * - `destroyed: 'include'` (Laporan Kegiatan): dikembalikan agar bisa diberi
+ * - `destroyed: 'include'` (Laporan Kinerja): dikembalikan agar bisa diberi
  *   penanda; pemanggil wajib mengecualikannya dari total (`isManualArsipDestroyed`).
  */
 export async function listManualRealisasiRows({

@@ -1,4 +1,4 @@
-// Dipakai klien (Nominal Realisasi, Laporan Kinerja, Laporan Kegiatan) -- jangan impor modul server di sini.
+// Dipakai klien (Nominal Realisasi dan Laporan Kinerja) -- jangan impor modul server di sini.
 import { DOKUMEN_JALUR } from '#/lib/constants/document-status'
 
 type BarisBernominal = {

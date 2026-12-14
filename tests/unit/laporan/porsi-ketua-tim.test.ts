@@ -29,8 +29,7 @@ describe('porsi nominal PJ Kegiatan', () => {
   })
 
   it.each([
-    'src/components/kinerja/MonitoringRealisasiView.tsx',
-    'src/routes/pegawai/laporan/kegiatan.tsx',
+    'src/components/kinerja/DaftarDokumenKegiatan.tsx',
     'src/routes/pegawai/laporan/saya.tsx',
     'src/routes/pegawai/monitoring-dokumen-tim.tsx',
   ])('%s menampilkan label PJ Kegiatan di tabel dan kartu', (file) => {

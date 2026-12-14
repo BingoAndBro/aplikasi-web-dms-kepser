@@ -12,7 +12,8 @@ import { emailLuarSchema } from '#/lib/schemas/google-drive'
 // bisa menyebut jumlah persisnya; tautan DRIVE hanya dibatasi max(2000) di sini.
 export const createTautanRequestSchema = z
   .object({
-    sumber: z.enum(['LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA']),
+    // LAPORAN_KEGIATAN hanya ada di tautan lama; tidak bisa dibuat lagi.
+    sumber: z.enum(['LAPORAN_SAYA', 'LAPORAN_KINERJA']),
     // Bawaan LOGIN: tautan publik dan Google Drive harus dipilih secara eksplisit.
     akses: z.enum(['LOGIN', 'PUBLIK', 'DRIVE']).default('LOGIN'),
     judul: z
@@ -56,5 +57,5 @@ export const rincianTautanQuerySchema = z.object({
 })
 
 export const listTautanQuerySchema = z.object({
-  sumber: z.enum(['LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA']).optional(),
+  sumber: z.enum(['LAPORAN_SAYA', 'LAPORAN_KINERJA']).optional(),
 })

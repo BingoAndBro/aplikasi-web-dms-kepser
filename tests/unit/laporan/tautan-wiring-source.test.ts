@@ -6,22 +6,17 @@ function readSource(relativePath: string) {
 }
 
 describe('Bagikan Tautan wiring', () => {
-  it('is offered on Laporan Saya, Laporan Kegiatan and Laporan Kinerja with the matching sumber', () => {
+  it('is offered on Laporan Saya and Laporan Kinerja with the matching sumber', () => {
     expect(readSource('src/routes/pegawai/laporan/saya.tsx')).toContain('sumber={TAUTAN_SUMBER.LAPORAN_SAYA}')
 
-    const kegiatan = readSource('src/routes/pegawai/laporan/kegiatan.tsx')
-    expect(kegiatan).toContain('sumber={TAUTAN_SUMBER.LAPORAN_KEGIATAN}')
-    // Sama dengan ekspor ZIP: dokumen alur dan dokumen tambahan KSBU dipisah.
-    expect(kegiatan).toContain('dokumenIds={exportDocumentIds}')
-    expect(kegiatan).toContain('manualArsipIds={exportManualArsipIds}')
-
-    const view = readSource('src/components/kinerja/MonitoringRealisasiView.tsx')
-    expect(view).toContain('sumber={TAUTAN_SUMBER.LAPORAN_KINERJA}')
+    expect(readSource('src/components/kinerja/AksiLaporanKinerja.tsx')).toContain('sumber={TAUTAN_SUMBER.LAPORAN_KINERJA}')
+    // Daftar pegawai, daftar fungsi, satu pegawai, satu fungsi, dan satu kegiatan.
+    expect(readSource('src/components/kinerja/MonitoringRealisasiView.tsx').match(/actions=\{aksi\}/g)).toHaveLength(5)
   })
 
   it('keeps the shared realisasi view from offering it on PPK/PPSPM Nominal Realisasi', () => {
     const view = readSource('src/components/kinerja/MonitoringRealisasiView.tsx')
-    expect(view).toContain("const shareAction = scope === 'laporan_kinerja'")
+    expect(view).toContain("const aksi = scope === 'laporan_kinerja'")
   })
 
   it('does not force login on /tautan/ pages (public links), but keeps every other page behind login', () => {

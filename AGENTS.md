@@ -45,8 +45,8 @@ Aturan:
 - Pengguna boleh punya beberapa peran non-admin dan berpindah peran aktif lewat header.
 - `ADMIN` berdiri sendiri: tidak digabung dengan peran lain dan **tidak bisa membaca atau memproses dokumen**.
 - Istilah di layar dan dokumen: **PJ Kegiatan** (dulu "Ketua Tim"). Nama internal tetap `ketua_tim`/`KETUA_TIM` di tabel, status, rute API, URL, dan nama file kode.
-- **PJ Kegiatan bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu PJ Kegiatan. Pegawai yang ditugaskan mendapat menu Penambahan Dokumen, Monitoring Dokumen Tim, Laporan Kegiatan, dan Pembersihan Dokumen.
-- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum dokumen `COMPLETED`; PJ Kinerja dokumen `COMPLETED` dan `TERSIMPAN`; PJ Kegiatan dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/PJ Kegiatan ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
+- **PJ Kegiatan bukan peran login**, melainkan penugasan per kegiatan (`master.ketua_tim_assignments`). Satu kegiatan hanya punya satu PJ Kegiatan. Pegawai yang ditugaskan mendapat menu Penambahan Dokumen, Monitoring Dokumen Tim, Laporan Kinerja, dan Pembersihan Dokumen.
+- Hak baca dokumen orang lain: PPK/PPSPM hanya dokumen material pada status tugasnya; Kepala Sub Bagian Umum, PJ Kinerja, dan PJ Kegiatan dokumen `COMPLETED` dan `TERSIMPAN` dari semua kegiatan; PJ Kegiatan juga dokumen selain `DRAFT` dan `DIBATALKAN` di kegiatan yang dipimpinnya. `DIBATALKAN` hanya bisa dibaca pembuatnya. Dokumen jalur `KETUA_TIM` yang dikembalikan (`NEED_REVISION`) tetap bisa dibaca PPK dan PPSPM. Aturan status PPK/PPSPM/PJ Kegiatan ada di `src/lib/dokumen/hak-baca.ts`, dipakai `src/lib/storage/document-file-access.ts`, `internal-file-access.ts`, serta rute detail dan log.
 
 ---
 
@@ -61,7 +61,7 @@ Aturan:
 - **Jalur** (`dokumen_transaksi.jalur`): `PENGAJUAN` (PPK → PPSPM) atau `KETUA_TIM` (ditambahkan PJ Kegiatan tanpa persetujuan,
   langsung `COMPLETED`). Aksi `*_KETUA_TIM` hanya sah untuk jalur `KETUA_TIM`: PPK, PPSPM, atau Kepala Sub Bagian Umum dapat
   mengembalikannya (`NEED_REVISION`, target `USER`), dan kirim ulang langsung `COMPLETED` lagi.
-  Nominalnya masuk realisasi seperti dokumen lain; Nominal Realisasi, Laporan Kinerja, dan Laporan Kegiatan menyebut porsinya
+  Nominalnya masuk realisasi seperti dokumen lain; Nominal Realisasi dan Laporan Kinerja menyebut porsinya
   (`src/lib/laporan/porsi-ketua-tim.ts`). Nama filenya memakai nama dokumen karena jenis permintaannya kosong
   (`src/lib/dokumen/nama-leaf.ts`, satu aturan untuk unduhan, ZIP, dan Drive).
   Penambahannya lewat `POST /api/pegawai/penambahan-dokumen` (`src/lib/dokumen/penambahan-ketua-tim.ts`); penugasan diperiksa
@@ -91,11 +91,23 @@ Aturan:
 - `DIMUSNAHKAN` memblokir pratinjau, unduhan, ekspor ZIP, dan tautan untuk seluruh isi berkas. Metadata tetap ada.
 - Sumber isi berkas: `WORKFLOW` (dokumen dari alur pengajuan) dan `MANUAL` (Penambahan Dokumen oleh Kepala Sub Bagian Umum, tabel `arsip.manual_arsip`).
 
+### Laporan Kinerja
+
+- Satu komponen (`MonitoringRealisasiView`, `scope="laporan_kinerja"`) di dua halaman: `/penanggung-jawab-kinerja/laporan-kinerja` (PJ Kinerja)
+  dan `/pegawai/laporan/kinerja` (PJ Kegiatan dan Kepala Sub Bagian Umum). Yang boleh membukanya ditentukan **satu fungsi**,
+  `bisaBukaLaporanKinerja()` di `src/lib/laporan/hak-laporan-kinerja.ts`, yang juga dipakai rute detail, lampiran, ZIP, dan tautannya.
+- PJ Kegiatan punya saringan "Kegiatan yang saya pimpin" (`kegiatan=saya`, disaring di server). Saringan ini menggantikan halaman Laporan
+  Kegiatan; alamat `/pegawai/laporan/kegiatan` dialihkan ke sana.
+- Tombol Bagikan Tautan, Riwayat Tautan, dan Unduh ZIP ada di semua tingkat dan selalu memakai dokumen yang sedang tampil
+  (`src/lib/laporan/lingkup-kinerja.ts`); server menyaring ulang ID-nya.
+- `GET /api/laporan/kegiatan` dan ZIP-nya hanya melayani Monitoring Dokumen Tim (`scope=monitoring`; selain itu 400).
+
 ### Tautan Laporan (`src/lib/laporan/tautan-shared.ts`)
 
-- "Bagikan Tautan" di Laporan Saya / Laporan Kegiatan / Laporan Kinerja menyimpan snapshot daftar dokumen ke
+- "Bagikan Tautan" di Laporan Saya / Laporan Kinerja menyimpan snapshot daftar dokumen ke
   `app.laporan_tautan`. Akses dan labelnya: `LOGIN` = "DMS · Wajib login" (role apa pun), `PUBLIK` = "DMS · Tanpa login",
   `DRIVE` = "Google Drive" (folder berisi shortcut ke arsip; lihat §3A). Dua yang pertama hanya bisa dibuka dari jaringan kantor.
+- Sumber `LAPORAN_KEGIATAN` tidak bisa dibuat lagi. Tautan lamanya tetap berlaku dan tampil di Riwayat Tautan Laporan Kinerja.
 - Tautan berlaku sampai dicabut pembuatnya (Riwayat Tautan) atau ADMIN. Isinya tetap dicek ulang terhadap status terkini saat dibuka.
 - ADMIN → **Tautan Dibagikan** (`/admin/tautan`) memuat tautan aktif semua pengguna dengan penanda `Lewat 1 tahun` (> 365 hari) dan
   `Akun nonaktif` (pembuatnya). Penanda tidak mencabut apa pun. ADMIN tidak melihat daftar dokumen, link, atau token. Pencabutannya
@@ -245,7 +257,9 @@ src/lib/security/same-origin.ts   pemeriksaan Origin/Referer
 src/lib/guards.ts                 guard rute klien (kenyamanan, bukan keamanan)
 src/lib/storage/                  unggah, pindah, hapus, akses file bertoken
 src/lib/archive/                  berkas arsip, klasifikasi, pemusnahan fisik
-src/lib/laporan/                  laporan, periode, tautan laporan
+src/lib/laporan/                  laporan, periode, tautan laporan, hak Laporan Kinerja (hak-laporan-kinerja.ts)
+src/components/kinerja/           Laporan Kinerja dan Nominal Realisasi: MonitoringRealisasiView (tingkat), DaftarDokumenKegiatan (dokumen),
+                                  FilterLanjutanDokumen, SaringanKegiatan, AksiLaporanKinerja (tautan dan ZIP)
 src/lib/susunan/                  aturan nama dan susunan folder arsip (murni; dipakai ZIP)
 src/lib/export/document-zip.ts    satu-satunya perakit ZIP (bagian-zip.ts pembagi, unduh-zip.ts alur unduh)
 src/lib/dokumen/                  submit, penambahan PJ Kegiatan, revisi, pembersihan, konflik transisi

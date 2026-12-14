@@ -47,6 +47,7 @@ import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { ambilPengembalianTerakhir } from '#/lib/dokumen/daftar-ketua-tim'
 import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
 import { isDokumenNonMaterial } from '#/lib/dokumen/non-material'
+import { bisaBukaLaporanKinerja, dokumenMasukLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import {
   DokumenTransitionConflictError,
   dokumenTransitionConflictResponse,
@@ -79,22 +80,16 @@ async function canSessionReadDokumen(
   const aturan = { status: dokumen.status, revisionTarget: dokumen.revision_target, jalur: dokumen.jalur }
   if (hasLocalRole(session, 'PPK') && bisaDibacaPpk(aturan)) return true
   if (hasLocalRole(session, 'PPSPM') && bisaDibacaPpspm(aturan)) return true
-  if (hasLocalRole(session, 'KEPALA_SUB_BAGIAN_UMUM') && dokumen.status === 'COMPLETED') {
-    return true
-  }
-  // PJ Kinerja membaca (read-only) dokumen final yang tampil di Laporan
-  // Kinerja: material COMPLETED dan non-material TERSIMPAN.
-  if (hasLocalRole(session, 'PENANGGUNG_JAWAB_KINERJA') && (
-    dokumen.status === 'COMPLETED' || dokumen.status === 'TERSIMPAN'
-  )) {
-    return true
+  // Dokumen final yang tampil di Laporan Kinerja (material COMPLETED, non-material
+  // TERSIMPAN) bisa dibaca semua yang boleh membuka laporannya: PJ Kinerja, Kepala
+  // Sub Bagian Umum, dan PJ Kegiatan mana pun. Read-only: guard PATCH/DELETE tidak berubah.
+  if (dokumenMasukLaporanKinerja(dokumen.status)) {
+    return bisaBukaLaporanKinerja({ userId: session.user.id, roles: session.roles })
   }
 
-  // PJ Kegiatan ini boleh membaca metadata dokumen apa pun (termasuk
-  // yang bukan miliknya) di kegiatan yang ia pimpin -- selaras dengan
-  // "Laporan Kegiatan" & "Pembersihan Dokumen" yang sudah menampilkan
-  // dokumen ini ke PJ Kegiatan. Read-only: guard PATCH/DELETE tidak berubah.
-  // DRAFT dan DIBATALKAN dikecualikan: keduanya ranah pribadi pembuat.
+  // Dokumen yang masih diproses hanya bisa dibaca PJ Kegiatan di kegiatan yang ia
+  // pimpin (Monitoring Dokumen Tim). DRAFT dan DIBATALKAN dikecualikan: keduanya
+  // ranah pribadi pembuat.
   if (!bisaDibacaKetuaTimKegiatan(aturan)) return false
 
   const assignment = await db

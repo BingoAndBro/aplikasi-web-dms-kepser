@@ -1,28 +1,17 @@
 import type { ReactNode } from 'react'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeft,
-  ArrowRight,
   Banknote,
   ChevronRight,
-  Clock3,
   ClipboardList,
   FileText,
   FolderOpen,
   Inbox,
   Search,
   Users,
-  X,
 } from 'lucide-react'
-import {
-  FilterToolbar,
-  PembuatFilterSelect,
-  ToolbarFilterField,
-  ToolbarSelectField,
-  buildPersonOptions,
-} from '#/components/laporan/FilterToolbar'
+import { FilterToolbar, ToolbarSelectField } from '#/components/laporan/FilterToolbar'
 import { PeriodeSelector } from '#/components/laporan/PeriodeSelector'
-import { BagikanTautanActions } from '#/components/laporan/BagikanTautan'
 
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { ManualArsipDetailDialog } from '#/components/arsip/ManualArsipDetailDialog'
@@ -32,9 +21,6 @@ import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
-import { JudulDokumenBerlabel } from '#/components/dokumen/JudulDokumenBerlabel'
-import { LabelKetuaTim } from '#/components/dokumen/LabelKetuaTim'
-import { LampiranDibersihkanBadge } from '#/components/dokumen/LampiranDibersihkanBadge'
 import {
   Table,
   TableBody,
@@ -43,6 +29,23 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
+import { AksiLaporanKinerja } from '#/components/kinerja/AksiLaporanKinerja'
+import { KegiatanDocumentView, type DocumentGroup } from '#/components/kinerja/DaftarDokumenKegiatan'
+import { SaringanKegiatan } from '#/components/kinerja/SaringanKegiatan'
+import {
+  ChevronActionButton,
+  CountPill,
+  DateCell,
+  InfoTile,
+  LAPORAN_KINERJA_SCOPE_NOTE,
+  MONITORING_SCOPE_NOTE,
+  ReportBackHeader,
+  ScopeNoteContext,
+  SummaryCard,
+  TABLE_HEAD_CLASS,
+  detailTotalNominal,
+  formatCurrency,
+} from '#/components/kinerja/bagian-laporan'
 import type { MonitoringRealisasiGroupBy } from '#/components/kinerja/monitoringRealisasiNavigation'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import {
@@ -52,12 +55,16 @@ import {
   type PeriodeValue,
 } from '#/lib/laporan/periode'
 import {
+  EMPTY_DETAIL_FILTER,
+  saringDokumen,
+  type DetailFilterValue,
+  type DetailSortMode,
+} from '#/lib/laporan/filter-dokumen-kinerja'
+import {
   buildFungsiRows,
-  buildKegiatanRows,
   buildPegawaiRows,
   compareNamedRows,
   countKegiatan,
-  dateValue,
   totalNominal,
   type FungsiRow,
   type KegiatanRow,
@@ -66,10 +73,8 @@ import {
   type PegawaiRow,
   type SortMode,
 } from '#/lib/laporan/monitoring-rows'
-import { BERKAS_DIMUSNAHKAN_NOMINAL_NOTE } from '#/lib/laporan/kegiatan-scope'
+import { susunLingkupKinerja } from '#/lib/laporan/lingkup-kinerja'
 import { keteranganPorsiKetuaTim } from '#/lib/laporan/porsi-ketua-tim'
-import { LAPORAN_STATUS_FILTER_OPTIONS, laporanStatusLabel } from '#/lib/laporan/status-laporan'
-import { TAUTAN_SUMBER } from '#/lib/laporan/tautan-shared'
 
 type LaporanKinerjaResponse = {
   dokumen?: LaporanKinerjaRow[]
@@ -79,16 +84,9 @@ type LaporanKinerjaResponse = {
     truncated: boolean
     final_statuses: Array<'COMPLETED' | 'TERSIMPAN'>
     tahun_tersedia: number[]
+    pj_kegiatan: boolean
   }
   error?: string
-}
-
-type DetailSortMode = 'newest' | 'oldest' | 'title_asc' | 'submitter_asc' | 'nominal_desc'
-type StatusFilter = 'ALL' | LaporanKinerjaRow['status']
-
-type DetailFilterValue = {
-  status: StatusFilter
-  pengajuId?: string
 }
 
 export type MonitoringRealisasiViewProps = {
@@ -105,6 +103,11 @@ export type MonitoringRealisasiViewProps = {
   onSelectPegawai?: (pegawaiId: string | null) => void
   onSelectGroupBy?: (mode: MonitoringRealisasiGroupBy) => void
   scope?: 'laporan_kinerja'
+  /** Tampilkan saringan "Semua kegiatan / Kegiatan yang saya pimpin" bila pengguna PJ Kegiatan. */
+  saringanKegiatan?: boolean
+  /** Hanya kegiatan yang dipimpin pengguna (disaring server). */
+  kegiatanSaya: boolean
+  onSelectKegiatanSaya: (saya: boolean) => void
   title?: string
   description?: string
   forbiddenTitle?: string
@@ -112,26 +115,12 @@ export type MonitoringRealisasiViewProps = {
   loadingLabel?: string
 }
 
-// Catatan cakupan di header (D-27): isi halaman berbeda per scope, lihat
-// filter di src/routes/api/laporan/kinerja.ts. D-28: kalimat dimusnahkan
-// dipertegas bahwa nominalnya tidak lagi dihitung.
-const MONITORING_SCOPE_NOTE =
-  'Dokumen material berstatus Selesai dan dokumen tambahan KSBU. Dokumen yang berkasnya sudah dimusnahkan tidak ditampilkan dan nominal realisasinya tidak lagi dihitung.'
-// D-29: Laporan Kinerja tetap menampilkan dokumen yang berkasnya dimusnahkan
-// dan non-material yang lampirannya dibersihkan (metadata disimpan, lampiran
-// sudah dihapus); nominal dokumen dari berkas dimusnahkan tidak dihitung.
-const LAPORAN_KINERJA_SCOPE_NOTE =
-  'Dokumen Material berstatus Selesai, Non-Material berstatus Tersimpan, dan dokumen tambahan KSBU. Dokumen yang berkasnya sudah dimusnahkan tetap ditampilkan, tetapi nominal realisasinya tidak lagi dihitung.'
-const ScopeNoteContext = createContext(MONITORING_SCOPE_NOTE)
-
 const DEFAULT_TITLE = 'Laporan Kinerja'
 const DEFAULT_DESCRIPTION = 'Pantau dokumen Selesai dan Tersimpan berdasarkan kegiatan atau berdasarkan pegawai.'
 const DEFAULT_FORBIDDEN_TITLE = 'Akses Ditolak'
 const DEFAULT_FORBIDDEN_DESCRIPTION =
-  'Laporan Kinerja hanya dapat diakses oleh Penanggung Jawab Kinerja yang ditetapkan melalui otorisasi server.'
+  'Laporan Kinerja hanya dapat dibuka oleh PJ Kegiatan, Kepala Sub Bagian Umum, dan Penanggung Jawab Kinerja.'
 const DEFAULT_LOADING_LABEL = 'Memuat Laporan Kinerja'
-
-const TABLE_HEAD_CLASS = 'px-6 py-4 text-[11px] font-bold uppercase tracking-[0.08em] text-neutral-500'
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: 'updated_desc', label: 'Terakhir diperbarui' },
@@ -139,21 +128,6 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: 'documents_desc', label: 'Dokumen terbanyak' },
   { value: 'name_asc', label: 'Nama A-Z' },
 ]
-
-const DETAIL_SORT_OPTIONS: { value: DetailSortMode; label: string }[] = [
-  { value: 'newest', label: 'Tanggal terbaru' },
-  { value: 'oldest', label: 'Tanggal terlama' },
-  { value: 'title_asc', label: 'Judul A-Z' },
-  { value: 'submitter_asc', label: 'Pembuat A-Z' },
-  { value: 'nominal_desc', label: 'Nominal terbesar' },
-]
-
-// D-30: status final ditampilkan sebagai jenis dokumen (Material / Non-Material).
-const STATUS_FILTER_OPTIONS = [...LAPORAN_STATUS_FILTER_OPTIONS]
-
-const EMPTY_DETAIL_FILTER: DetailFilterValue = {
-  status: 'ALL',
-}
 
 const GROUP_BY_OPTIONS: { value: MonitoringRealisasiGroupBy; label: string }[] = [
   { value: 'kegiatan', label: 'Fungsi' },
@@ -174,6 +148,9 @@ export function MonitoringRealisasiView({
   onSelectPegawai,
   onSelectGroupBy,
   scope,
+  saringanKegiatan = false,
+  kegiatanSaya,
+  onSelectKegiatanSaya,
   title = DEFAULT_TITLE,
   description = DEFAULT_DESCRIPTION,
   forbiddenTitle = DEFAULT_FORBIDDEN_TITLE,
@@ -186,6 +163,7 @@ export function MonitoringRealisasiView({
   const [limit, setLimit] = useState<number | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [tahunTersedia, setTahunTersedia] = useState<number[]>([])
+  const [pjKegiatan, setPjKegiatan] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [forbidden, setForbidden] = useState(false)
@@ -203,7 +181,12 @@ export function MonitoringRealisasiView({
     setLoading(true)
 
     apiFetch<LaporanKinerjaResponse>('/laporan/kinerja', {
-      query: { start_date: periodeRange.dari, end_date: periodeRange.sampai, scope },
+      query: {
+        start_date: periodeRange.dari,
+        end_date: periodeRange.sampai,
+        scope,
+        kegiatan: kegiatanSaya ? 'saya' : undefined,
+      },
       signal: controller.signal,
     })
       .then((data) => {
@@ -216,6 +199,7 @@ export function MonitoringRealisasiView({
         setLimit(data.meta?.limit ?? null)
         setTruncated(data.meta?.truncated ?? false)
         setTahunTersedia(data.meta?.tahun_tersedia ?? [])
+        setPjKegiatan(data.meta?.pj_kegiatan ?? false)
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return
@@ -240,7 +224,13 @@ export function MonitoringRealisasiView({
       })
 
     return () => controller.abort()
-  }, [periodeRange.dari, periodeRange.sampai, scope])
+  }, [periodeRange.dari, periodeRange.sampai, scope, kegiatanSaya])
+
+  // Filter daftar dokumen hanya berlaku di kegiatan (atau komponen) tempat ia dipasang.
+  useEffect(() => {
+    setDetailFilter(EMPTY_DETAIL_FILTER)
+    setDetailSearch('')
+  }, [fungsiId, kegiatanId, komponenId])
 
   const fungsiRows = useMemo(() => buildFungsiRows(dokumen), [dokumen])
   const pegawaiRows = useMemo(() => buildPegawaiRows(dokumen), [dokumen])
@@ -358,46 +348,30 @@ export function MonitoringRealisasiView({
       .sort((a, b) => compareNamedRows(a, b, sortBy))
   }, [search, selectedKegiatan, sortBy])
 
-  const selectedDocuments = useMemo(() => {
-    if (!documentGroup) return []
-    const query = detailSearch.trim().toLowerCase()
-    return documentGroup.dokumen
-      .filter(row => {
-        if (detailFilter.status !== 'ALL' && row.status !== detailFilter.status) return false
-        if (detailFilter.pengajuId && row.pengaju_id !== detailFilter.pengajuId) return false
-        if (!query) return true
+  const selectedDocuments = useMemo(
+    () => saringDokumen(documentGroup?.dokumen ?? [], { search: detailSearch, filter: detailFilter, sortBy: detailSortBy }),
+    [detailFilter, detailSearch, detailSortBy, documentGroup],
+  )
 
-        return [
-          row.judul,
-          row.fungsi_nama ?? '',
-          row.kegiatan_nama ?? '',
-          row.pengaju_nama,
-          String(row.tahun),
-          formatStatusLabel(row.status),
-        ].some(value => value.toLowerCase().includes(query))
-      })
-      .sort((a, b) => compareDocuments(a, b, detailSortBy))
-  }, [detailFilter, detailSearch, detailSortBy, documentGroup])
-
-  // Bagikan Tautan hanya untuk Laporan Kinerja (PJ Kinerja), di daftar dokumen:
-  // isinya dokumen yang sedang ditampilkan (drilldown + filter aktif).
-  const shareAction = scope === 'laporan_kinerja' && selectedFungsi && documentGroup ? (
-    <BagikanTautanActions
-      sumber={TAUTAN_SUMBER.LAPORAN_KINERJA}
-      dokumenIds={selectedDocuments.filter(row => row.sumber !== 'MANUAL').map(row => row.id)}
-      manualArsipIds={selectedDocuments.filter(row => row.sumber === 'MANUAL').map(row => row.id)}
-      defaultJudul={`Laporan Kinerja ${documentGroup.nama} - ${periodeLabel(periode)}`}
-      keterangan={[
-        selectedPegawai ? `Pegawai: ${selectedPegawai.nama}` : null,
-        `Fungsi: ${selectedFungsi.nama}`,
-        `Kegiatan: ${documentGroup.nama}`,
-        `Periode: ${periodeLabel(periode)}`,
-        detailFilter.status !== 'ALL' ? `Status: ${laporanStatusLabel(detailFilter.status)}` : null,
-        detailFilter.pengajuId
-          ? `Pengaju: ${documentGroup.dokumen.find(row => row.pengaju_id === detailFilter.pengajuId)?.pengaju_nama ?? '-'}`
-          : null,
-        detailSearch.trim() ? `Pencarian: "${detailSearch.trim()}"` : null,
-      ].filter(Boolean).join(' · ')}
+  // Tautan dan ZIP berisi dokumen yang sedang tampil di tingkat yang dibuka.
+  const aksi = scope === 'laporan_kinerja' ? (
+    <AksiLaporanKinerja
+      lingkup={susunLingkupKinerja({
+        dokumen: documentGroup
+          ? selectedDocuments
+          : (selectedFungsi
+              ? filteredKegiatanRows
+              : activeGroupBy === 'pegawai' && !selectedPegawai ? filteredPegawaiRows : filteredFungsiRows
+            ).flatMap(row => row.dokumen),
+        periode,
+        kegiatanSaya,
+        pegawai: selectedPegawai?.nama,
+        fungsi: selectedFungsi?.nama,
+        kegiatan: documentGroup?.nama,
+        pencarian: documentGroup ? detailSearch : search,
+        filter: documentGroup ? detailFilter : undefined,
+      })}
+      terpotong={truncated}
     />
   ) : null
 
@@ -431,6 +405,9 @@ export function MonitoringRealisasiView({
         {!loading && !forbidden && !error && (
           <div className="space-y-3">
             <PeriodeSelector value={periode} tahunTersedia={tahunTersedia} onChange={onSelectPeriode} />
+            {saringanKegiatan && pjKegiatan && (
+              <SaringanKegiatan saya={kegiatanSaya} onChange={onSelectKegiatanSaya} />
+            )}
             {truncated && (
               <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">
                 Menampilkan {limit ?? 0} dokumen terbaru pada periode ini. Total di halaman ini belum lengkap
@@ -459,6 +436,11 @@ export function MonitoringRealisasiView({
                     {(periode.mode === 'TRIWULAN' || periode.mode === 'BULANAN') && (
                       <Button variant="outline" onClick={() => onSelectPeriode(shiftPeriode(periode, -1))}>
                         Lihat {periodeLabel(shiftPeriode(periode, -1))}
+                      </Button>
+                    )}
+                    {kegiatanSaya && (
+                      <Button variant="outline" onClick={() => onSelectKegiatanSaya(false)}>
+                        Semua kegiatan
                       </Button>
                     )}
                     <Button onClick={() => onSelectPeriode({ mode: 'SEMUA' })}>
@@ -502,6 +484,7 @@ export function MonitoringRealisasiView({
                   sortBy={sortBy}
                   onSortChange={setSortBy}
                   resultLabel={`${filteredPegawaiRows.length} pegawai ditampilkan`}
+                  actions={aksi}
                 />
 
                 {filteredPegawaiRows.length === 0 ? (
@@ -525,6 +508,7 @@ export function MonitoringRealisasiView({
                   sortBy={sortBy}
                   onSortChange={setSortBy}
                   resultLabel={`${filteredFungsiRows.length} fungsi ditampilkan`}
+                  actions={aksi}
                 />
 
                 {filteredFungsiRows.length === 0 ? (
@@ -553,6 +537,7 @@ export function MonitoringRealisasiView({
             onSortChange={setSortBy}
             onBack={() => onSelectPegawai?.(null)}
             onSelectFungsi={onSelectFungsi}
+            actions={aksi}
           />
         )}
 
@@ -567,6 +552,7 @@ export function MonitoringRealisasiView({
             onSortChange={setSortBy}
             onBack={() => onSelectFungsi(null)}
             onSelectKegiatan={(id) => onSelectKegiatan(selectedFungsi.id, id)}
+            actions={aksi}
           />
         )}
 
@@ -603,7 +589,8 @@ export function MonitoringRealisasiView({
               ? onSelectKegiatan(selectedFungsi.id, null)
               : onSelectKomponen(selectedFungsi.id, selectedKegiatan.id, null))}
             onOpenDocument={setSelectedDocument}
-            shareAction={shareAction}
+            filterLanjutan={stopAtKegiatan}
+            actions={aksi}
           />
         )}
 
@@ -749,6 +736,7 @@ function SimpleReportToolbar({
   sortBy,
   onSortChange,
   resultLabel,
+  actions,
 }: {
   search: string
   onSearchChange: (value: string) => void
@@ -757,6 +745,7 @@ function SimpleReportToolbar({
   sortBy: SortMode
   onSortChange: (value: SortMode) => void
   resultLabel: string
+  actions?: ReactNode
 }) {
   return (
     <FilterToolbar
@@ -771,6 +760,7 @@ function SimpleReportToolbar({
         />
       )}
       resultLabel={resultLabel}
+      actions={actions}
     />
   )
 }
@@ -875,6 +865,7 @@ function PegawaiDetailView({
   onSortChange,
   onBack,
   onSelectFungsi,
+  actions,
 }: {
   pegawai: PegawaiRow
   rows: FungsiRow[]
@@ -885,6 +876,7 @@ function PegawaiDetailView({
   onSortChange: (value: SortMode) => void
   onBack: () => void
   onSelectFungsi: (id: string) => void
+  actions?: ReactNode
 }) {
   return (
     <>
@@ -904,6 +896,7 @@ function PegawaiDetailView({
         sortBy={sortBy}
         onSortChange={onSortChange}
         resultLabel={`${rows.length} dari ${pegawai.fungsi.length} fungsi ditampilkan`}
+        actions={actions}
       />
       {rows.length === 0 ? (
         <EmptyState
@@ -1050,6 +1043,7 @@ function FungsiDetailView({
   onSortChange,
   onBack,
   onSelectKegiatan,
+  actions,
 }: {
   fungsi: FungsiRow
   rows: KegiatanRow[]
@@ -1060,6 +1054,7 @@ function FungsiDetailView({
   onSortChange: (value: SortMode) => void
   onBack: () => void
   onSelectKegiatan: (id: string) => void
+  actions?: ReactNode
 }) {
   return (
     <>
@@ -1079,6 +1074,7 @@ function FungsiDetailView({
         sortBy={sortBy}
         onSortChange={onSortChange}
         resultLabel={`${rows.length} dari ${fungsi.kegiatan.length} kegiatan ditampilkan`}
+        actions={actions}
       />
       {rows.length === 0 ? (
         <EmptyState
@@ -1357,140 +1353,6 @@ function KegiatanList({ rows, onSelect }: { rows: KegiatanRow[]; onSelect: (id: 
   )
 }
 
-type DocumentGroup = {
-  level: 'kegiatan' | 'komponen'
-  nama: string
-  dokumen: LaporanKinerjaRow[]
-  totalNominal: number
-}
-
-function KegiatanDocumentView({
-  fungsi,
-  kegiatan,
-  group,
-  dokumen,
-  totalDokumen,
-  limit,
-  search,
-  onSearchChange,
-  filter,
-  onFilterChange,
-  sortBy,
-  onSortChange,
-  onBack,
-  onOpenDocument,
-  shareAction,
-}: {
-  fungsi: FungsiRow
-  kegiatan: KegiatanRow
-  group: DocumentGroup
-  dokumen: LaporanKinerjaRow[]
-  totalDokumen: number
-  limit: number | null
-  search: string
-  onSearchChange: (value: string) => void
-  filter: DetailFilterValue
-  onFilterChange: (value: DetailFilterValue) => void
-  sortBy: DetailSortMode
-  onSortChange: (value: DetailSortMode) => void
-  onBack: () => void
-  onOpenDocument: (dokumen: LaporanKinerjaRow) => void
-  shareAction: ReactNode
-}) {
-  const pembuatOptions = useMemo(
-    () => buildPersonOptions(group.dokumen, row => row.pengaju_id, row => row.pengaju_nama || 'Tidak diketahui'),
-    [group.dokumen],
-  )
-  const isKegiatanLevel = group.level === 'kegiatan'
-
-  return (
-    <>
-      <ReportBackHeader
-        title={group.nama}
-        subtitle={isKegiatanLevel ? `${fungsi.nama} / Detail Kegiatan` : `${fungsi.nama} / ${kegiatan.nama} / Detail Komponen`}
-        description={isKegiatanLevel ? 'Daftar dokumen dalam kegiatan terpilih.' : 'Daftar dokumen dalam komponen terpilih.'}
-        onBack={onBack}
-        backLabel={isKegiatanLevel ? 'Kembali ke daftar kegiatan' : 'Kembali ke detail komponen'}
-      />
-      <DocumentGroupCards
-        label={isKegiatanLevel ? 'Nama Kegiatan' : 'Nama Komponen'}
-        nama={group.nama}
-        detail={isKegiatanLevel ? fungsi.nama : `${kegiatan.nama} · ${fungsi.nama}`}
-        dokumen={group.dokumen}
-        totalNominal={group.totalNominal}
-      />
-      <KegiatanDetailToolbar
-        search={search}
-        onSearchChange={onSearchChange}
-        filter={filter}
-        onFilterChange={onFilterChange}
-        pembuatOptions={pembuatOptions}
-        sortBy={sortBy}
-        onSortChange={onSortChange}
-        resultLabel={`${dokumen.length} dari ${totalDokumen} dokumen ditampilkan`}
-        actions={shareAction}
-      />
-      {dokumen.length === 0 ? (
-        <EmptyState
-          title="Tidak ada dokumen yang cocok"
-          description="Ubah kata kunci atau filter untuk melihat dokumen lain dalam kegiatan ini."
-          icon={<Search size={20} />}
-        />
-      ) : (
-        <DocumentTable
-          dokumen={dokumen}
-          totalLimit={limit}
-          onOpenDocument={onOpenDocument}
-        />
-      )}
-    </>
-  )
-}
-
-function ReportBackHeader({
-  title,
-  subtitle,
-  description,
-  onBack,
-  backLabel,
-}: {
-  title: string
-  subtitle: string
-  description: string
-  onBack: () => void
-  backLabel: string
-}) {
-  const scopeNote = useContext(ScopeNoteContext)
-  return (
-    <section className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div className="flex min-w-0 items-start gap-4">
-        <Button
-          type="button"
-          size="icon-lg"
-          variant="ghost"
-          className="mt-1 size-10 shrink-0 rounded-xl border border-zinc-200 bg-bg-surface text-zinc-600 shadow-sm hover:border-brand-border-strong hover:bg-brand-surface hover:text-brand-solid"
-          onClick={onBack}
-          aria-label={backLabel}
-        >
-          <ArrowLeft size={18} />
-        </Button>
-        <div className="min-w-0">
-          <p className="mb-1 text-xs font-semibold text-zinc-600">{subtitle}</p>
-          <h1 className="font-headline text-2xl font-extrabold tracking-tight text-zinc-950 sm:text-[30px]">
-            {title}
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm font-medium leading-6 text-zinc-700">
-            {description}
-          </p>
-        </div>
-      </div>
-      <div className="max-w-xs rounded-[18px] border border-brand-border bg-bg-surface px-4 py-3 text-xs font-bold text-brand-text shadow-sm">
-        {scopeNote}
-      </div>
-    </section>
-  )
-}
-
 function KegiatanDetailCards({ kegiatan }: { kegiatan: KegiatanRow }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1526,398 +1388,6 @@ function KegiatanDetailCards({ kegiatan }: { kegiatan: KegiatanRow }) {
   )
 }
 
-function DocumentGroupCards({
-  label,
-  nama,
-  detail,
-  dokumen,
-  totalNominal,
-}: {
-  label: string
-  nama: string
-  detail: string
-  dokumen: LaporanKinerjaRow[]
-  totalNominal: number
-}) {
-  const materialDokumen = dokumen.filter(row => row.status === 'COMPLETED')
-  const belumDiberkaskan = materialDokumen.filter(row => !row.is_diberkaskan).length
-  const sudahDiberkaskan = materialDokumen.filter(row => row.is_diberkaskan).length
-
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <SummaryCard
-        label={label}
-        value={nama}
-        detail={detail}
-        icon={<FolderOpen size={16} />}
-        tone="neutral"
-      />
-      <SummaryCard
-        label="Belum Diberkaskan"
-        value={belumDiberkaskan.toLocaleString('id-ID')}
-        detail="Menunggu Pemberkasan"
-        icon={<ClipboardList size={16} />}
-        tone="gold"
-      />
-      <SummaryCard
-        label="Sudah Diberkaskan"
-        value={sudahDiberkaskan.toLocaleString('id-ID')}
-        detail="Sudah Masuk Berkas"
-        icon={<FileText size={16} />}
-        tone="orange"
-      />
-      <SummaryCard
-        label="Total Nominal Realisasi"
-        value={formatCurrency(totalNominal)}
-        detail={detailTotalNominal(dokumen)}
-        icon={<Banknote size={16} />}
-        tone="money"
-      />
-    </div>
-  )
-}
-
-function KegiatanDetailToolbar({
-  search,
-  onSearchChange,
-  filter,
-  onFilterChange,
-  pembuatOptions,
-  sortBy,
-  onSortChange,
-  resultLabel,
-  actions,
-}: {
-  search: string
-  onSearchChange: (value: string) => void
-  filter: DetailFilterValue
-  onFilterChange: (value: DetailFilterValue) => void
-  pembuatOptions: { id: string; nama: string }[]
-  sortBy: DetailSortMode
-  onSortChange: (value: DetailSortMode) => void
-  resultLabel: string
-  actions?: ReactNode
-}) {
-  return (
-    <FilterToolbar
-      search={{
-        value: search,
-        onChange: onSearchChange,
-        placeholder: 'Cari berdasarkan judul dokumen, jenis, atau pengaju...',
-        label: 'Cari dokumen kegiatan',
-      }}
-      fields={(
-        <>
-          <PembuatFilterSelect
-            value={filter.pengajuId}
-            options={pembuatOptions}
-            onChange={(pengajuId) => onFilterChange({ ...filter, pengajuId })}
-          />
-          <ToolbarFilterField
-            label="Status"
-            allLabel="Semua Status"
-            value={filter.status === 'ALL' ? undefined : filter.status}
-            options={STATUS_FILTER_OPTIONS}
-            onChange={(status) => onFilterChange({ ...filter, status: (status ?? 'ALL') as StatusFilter })}
-          />
-          <ToolbarSelectField
-            label="Urutkan"
-            srLabel="dokumen kegiatan"
-            value={sortBy}
-            options={DETAIL_SORT_OPTIONS.map(option => ({ id: option.value, nama: option.label }))}
-            onChange={(value) => onSortChange(value as DetailSortMode)}
-          />
-        </>
-      )}
-      resultLabel={resultLabel}
-      actions={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined}
-    />
-  )
-}
-
-function DocumentTable({
-  dokumen,
-  totalLimit,
-  onOpenDocument,
-}: {
-  dokumen: LaporanKinerjaRow[]
-  totalLimit: number | null
-  onOpenDocument: (dokumen: LaporanKinerjaRow) => void
-}) {
-  return (
-    <>
-      <div className="hidden overflow-hidden rounded-[26px] border border-zinc-200/80 bg-bg-surface shadow-[0_3px_14px_rgba(15,23,42,0.07)] md:block">
-        <Table className="text-left">
-          <TableHeader>
-            <TableRow className="border-neutral-200 bg-neutral-100 hover:bg-neutral-100">
-              <TableHead className={TABLE_HEAD_CLASS}>Judul Dokumen</TableHead>
-              <TableHead className={TABLE_HEAD_CLASS}>Tanggal Dokumen</TableHead>
-              <TableHead className={TABLE_HEAD_CLASS}>Status</TableHead>
-              <TableHead className={`text-center ${TABLE_HEAD_CLASS}`}>Nominal Realisasi</TableHead>
-              <TableHead className={`w-20 text-right ${TABLE_HEAD_CLASS}`}>Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody className="divide-y divide-zinc-100 text-[13px]">
-            {dokumen.map(row => (
-              <TableRow
-                key={row.id}
-                className="group cursor-pointer border-zinc-100 bg-bg-surface transition-colors hover:bg-brand-surface/70"
-                onClick={() => onOpenDocument(row)}
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    onOpenDocument(row)
-                  }
-                }}
-                aria-label={`Metadata dokumen ${row.judul}`}
-              >
-                <TableCell className="max-w-[460px] px-6 py-5">
-                  <JudulDokumenBerlabel judul={row.judul} jalur={row.jalur} className="line-clamp-2" />
-                  <p className="mt-1 text-xs font-medium text-zinc-500">
-                    Pembuat: {row.pengaju_nama || 'Tidak diketahui'}
-                    {row.sumber === 'MANUAL' ? ' · Penambahan Dokumen (KSBU)' : ''}
-                  </p>
-                </TableCell>
-                <TableCell className="px-6 py-5">
-                  <DateCell value={row.tanggal} />
-                </TableCell>
-                <TableCell className="px-6 py-5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <ReportStatusBadge status={row.status} />
-                    <LampiranDibersihkanBadge
-                      lampiranDibersihkanAt={row.lampiran_dibersihkan_at}
-                      lampiranDibersihkanAlasan={row.lampiran_dibersihkan_alasan}
-                    />
-                  </div>
-                </TableCell>
-                <TableCell className="px-6 py-5 text-center font-mono text-sm font-bold text-zinc-950">
-                  <DocumentNominal row={row} />
-                </TableCell>
-                <TableCell className="px-6 py-5 text-right">
-                  <ChevronActionButton label={`Metadata dokumen ${row.judul}`} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <div className="border-t border-zinc-100 px-6 py-3 text-xs font-medium text-zinc-500">
-          Menampilkan {dokumen.length}{totalLimit ? ` dari maksimal ${totalLimit}` : ''} dokumen.
-        </div>
-      </div>
-
-      <div className="space-y-3 md:hidden">
-        {dokumen.map((row, idx) => (
-          <PegawaiPanel
-            key={row.id}
-            className="group cursor-pointer space-y-3 border-zinc-200/80 p-4 shadow-[0_2px_10px_rgba(15,23,42,0.06)] transition hover:border-brand-border hover:bg-bg-surface"
-            onClick={() => onOpenDocument(row)}
-            tabIndex={0}
-            role="button"
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault()
-                onOpenDocument(row)
-              }
-            }}
-            aria-label={`Metadata dokumen ${row.judul}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-brand-solid-active/70">Dokumen #{idx + 1}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h2 className="line-clamp-2 text-sm font-semibold text-zinc-950">{row.judul}</h2>
-                  <LabelKetuaTim jalur={row.jalur} />
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                <ReportStatusBadge status={row.status} />
-                <LampiranDibersihkanBadge
-                  lampiranDibersihkanAt={row.lampiran_dibersihkan_at}
-                  lampiranDibersihkanAlasan={row.lampiran_dibersihkan_alasan}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs text-zinc-600">
-              <InfoTile label="Tanggal" value={<DateCell value={row.tanggal} className="mt-1" />} className="col-span-2" />
-              <InfoTile
-                label="Pembuat"
-                value={row.sumber === 'MANUAL' ? `${row.pengaju_nama || 'Tidak diketahui'} · Penambahan Dokumen (KSBU)` : (row.pengaju_nama || 'Tidak diketahui')}
-                className="col-span-2"
-              />
-              {row.berkas_dimusnahkan && (
-                <InfoTile label="Nominal Realisasi" value={<DocumentNominal row={row} />} className="col-span-2 font-mono font-bold" />
-              )}
-            </div>
-            <div className="border-t border-zinc-100 pt-3">
-              <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => onOpenDocument(row)}>
-                Detail Metadata
-                <ChevronRight size={14} />
-              </Button>
-            </div>
-          </PegawaiPanel>
-        ))}
-      </div>
-    </>
-  )
-}
-
-/** D-30: status final sebagai jenis dokumen (Material / Non-Material). */
-function ReportStatusBadge({ status }: { status: LaporanKinerjaRow['status'] }) {
-  return (
-    <span className={[
-      'inline-flex w-fit items-center rounded-md border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-nowrap',
-      status === 'COMPLETED'
-        ? 'border-emerald-200/80 bg-emerald-50/80 text-emerald-700'
-        : 'border-zinc-200 bg-zinc-50 text-zinc-600',
-    ].join(' ')}>
-      {laporanStatusLabel(status)}
-    </span>
-  )
-}
-
-function DocumentNominal({ row }: { row: LaporanKinerjaRow }) {
-  if (!row.berkas_dimusnahkan) return <>{formatNullableCurrency(row.nominal_realisasi)}</>
-
-  return (
-    <span className="inline-flex flex-col items-center gap-0.5">
-      <span className="text-zinc-400 line-through">{formatNullableCurrency(row.nominal_realisasi)}</span>
-      <span className="font-sans text-[11px] font-bold text-danger-text">{BERKAS_DIMUSNAHKAN_NOMINAL_NOTE}</span>
-    </span>
-  )
-}
-
-export type SummaryCardTone = 'neutral' | 'gold' | 'orange' | 'money'
-
-/** Fase 5: consolidates 4 palette clusters that PegawaiDetailCards, FungsiDetailCards,
- * KegiatanDetailCards, and DocumentGroupCards each repeated byte-identical via 5 raw
- * className props — see tema-global plan Fase 5. */
-const SUMMARY_CARD_TONE_CLASS: Record<SummaryCardTone, {
-  card: string
-  label: string
-  icon: string
-  value?: string
-  detail?: string
-}> = {
-  neutral: {
-    card: 'border-brand-border bg-bg-surface',
-    label: 'text-brand-text-muted',
-    icon: 'border-brand-border-strong text-brand-text-muted',
-  },
-  gold: {
-    card: 'border-warning-border bg-warning-surface',
-    label: 'text-[#B77900]',
-    icon: 'border-warning-border text-[#B77900]',
-  },
-  orange: {
-    card: 'border-brand-border-strong bg-brand-surface',
-    label: 'text-brand-solid-active',
-    icon: 'border-brand-gradient-to text-brand-solid',
-  },
-  money: {
-    card: 'border-money-border bg-money-surface shadow-[0_2px_0_rgba(16,185,129,0.18)]',
-    label: 'text-money-text',
-    icon: 'border-money-icon-border text-money-icon',
-    value: 'font-mono text-[24px] text-money-value',
-    detail: 'text-money-text',
-  },
-}
-
-/**
- * Kartu ringkasan bersama (Monitoring Realisasi, Laporan Kinerja, Laporan
- * Kegiatan, Monitoring Dokumen Tim). Bila `onClick` diisi, kartu menjadi
- * tombol filter: ada hover, petunjuk aksi di bawah, dan tampilan aktif.
- */
-export function SummaryCard({
-  label,
-  value,
-  detail,
-  icon,
-  tone,
-  onClick,
-  active = false,
-  actionHint = 'Klik untuk menyaring',
-}: {
-  label: string
-  value: ReactNode
-  detail: string
-  icon: ReactNode
-  tone: SummaryCardTone
-  onClick?: () => void
-  active?: boolean
-  actionHint?: string
-}) {
-  const t = SUMMARY_CARD_TONE_CLASS[tone]
-  const isInteractive = Boolean(onClick)
-  const Root = isInteractive ? 'button' : 'div'
-
-  return (
-    <Root
-      {...(isInteractive ? { type: 'button' as const, onClick, 'aria-pressed': active } : {})}
-      className={[
-        'group flex min-h-[140px] flex-col justify-between rounded-[22px] border p-5 text-left shadow-sm',
-        t.card,
-        isInteractive
-          ? 'cursor-pointer transition duration-200 ease-out hover:-translate-y-1 hover:border-brand-border-strong hover:shadow-[0_12px_28px_rgba(15,23,42,0.12)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-border/70 active:translate-y-0'
-          : '',
-        active ? '-translate-y-1 border-brand-border-strong ring-4 ring-brand-border/70' : '',
-      ].join(' ')}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className={['text-[10px] font-black uppercase tracking-[0.14em]', t.label].join(' ')}>{label}</p>
-        <span className={['flex size-7 items-center justify-center rounded-full border bg-white/65 shadow-sm shadow-zinc-950/5', t.icon].join(' ')}>
-          {icon}
-        </span>
-      </div>
-      <div>
-        <p className={['line-clamp-2 font-headline text-[18px] font-extrabold leading-tight tracking-tight text-zinc-950', t.value ?? ''].join(' ')}>{value}</p>
-        <p className={['mt-3 text-[10px] font-semibold uppercase tracking-[0.04em] text-zinc-500', t.detail ?? ''].join(' ')}>{detail}</p>
-        {isInteractive && (
-          <span
-            className={[
-              'mt-3 flex items-center gap-1 border-t border-zinc-950/10 pt-2.5 text-[11px] font-bold transition-colors',
-              active ? 'text-brand-text' : 'text-zinc-500 group-hover:text-brand-text',
-            ].join(' ')}
-          >
-            {active ? (
-              <>
-                <X size={12} aria-hidden="true" />
-                Filter aktif · klik untuk lepas
-              </>
-            ) : (
-              <>
-                {actionHint}
-                <ArrowRight size={12} className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
-              </>
-            )}
-          </span>
-        )}
-      </div>
-    </Root>
-  )
-}
-
-function ChevronActionButton({ label }: { label: string }) {
-  return (
-    <Button
-      size="icon-lg"
-      variant="ghost"
-      className="size-10 rounded-xl border border-zinc-200/80 bg-zinc-50 text-zinc-600 opacity-100 shadow-sm transition hover:border-brand-border-strong hover:bg-brand-surface hover:text-brand-solid hover:shadow-[0_0_0_4px_rgba(251,146,60,0.12)] group-hover:border-brand-border-strong group-hover:bg-brand-surface group-hover:text-brand-solid group-hover:shadow-[0_0_0_4px_rgba(251,146,60,0.12)] [&_svg]:!size-5"
-      aria-label={label}
-    >
-      <ChevronRight strokeWidth={2.35} />
-    </Button>
-  )
-}
-
-function CountPill({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex w-fit rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-extrabold text-zinc-700">
-      {children}
-    </span>
-  )
-}
-
 function StatusSummary({ dokumen }: { dokumen: LaporanKinerjaRow[] }) {
   const counts = dokumen.reduce(
     (total, row) => {
@@ -1943,59 +1413,3 @@ function StatusPill({ children, className }: { children: ReactNode; className: s
   )
 }
 
-function DateCell({ value, className }: { value: string; className?: string }) {
-  return (
-    <span className={['inline-flex items-center gap-2 text-sm font-semibold text-zinc-500', className ?? ''].join(' ')}>
-      <Clock3 size={16} strokeWidth={1.8} className="shrink-0 text-zinc-500" aria-hidden="true" />
-      {value ? formatDate(value) : '-'}
-    </span>
-  )
-}
-
-function InfoTile({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
-  return (
-    <div className={['rounded-xl border border-zinc-200/80 bg-bg-surface p-2.5', className ?? ''].join(' ')}>
-      <p className="font-semibold text-zinc-500">{label}</p>
-      <div className="mt-0.5 text-zinc-900">{value}</div>
-    </div>
-  )
-}
-
-function compareDocuments(a: LaporanKinerjaRow, b: LaporanKinerjaRow, sortBy: DetailSortMode) {
-  if (sortBy === 'oldest') return dateValue(a.tanggal) - dateValue(b.tanggal)
-  if (sortBy === 'title_asc') return a.judul.localeCompare(b.judul, 'id-ID')
-  if (sortBy === 'submitter_asc') return a.pengaju_nama.localeCompare(b.pengaju_nama, 'id-ID')
-  if (sortBy === 'nominal_desc') return (b.nominal_realisasi ?? 0) - (a.nominal_realisasi ?? 0)
-  return dateValue(b.tanggal) - dateValue(a.tanggal)
-}
-
-function formatStatusLabel(status: LaporanKinerjaRow['status']) {
-  return laporanStatusLabel(status)
-}
-
-function formatDate(value: string) {
-  if (!value) return '-'
-  return new Date(value).toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
-}
-
-function detailTotalNominal(rows: LaporanKinerjaRow[]) {
-  return ['Akumulasi Seluruh Dokumen', keteranganPorsiKetuaTim(rows)].filter(Boolean).join(' · ')
-}
-
-function formatNullableCurrency(value: number | null) {
-  if (value === null) return '-'
-  return formatCurrency(value)
-}
-
-function formatCurrency(value: number) {
-  if (!value) return '-'
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value)
-}

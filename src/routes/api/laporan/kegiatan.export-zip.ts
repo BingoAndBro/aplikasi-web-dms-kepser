@@ -16,11 +16,7 @@ import {
 import { getLocalServerSession, type LocalServerSession } from '#/lib/auth/local-server-auth'
 import { parseLampiranUrls } from '#/lib/dokumen'
 import type { DokumenRow } from '#/lib/dokumen/types'
-import {
-  buildLaporanZipEntries,
-  buildManualArsipZipEntries,
-  loadManualArsipExportRows,
-} from '#/lib/export/laporan-zip-entries'
+import { buildLaporanZipEntries } from '#/lib/export/laporan-zip-entries'
 import {
   ambilTiketZip,
   bacaModeZip,
@@ -33,10 +29,10 @@ import {
   type SumberZip,
 } from '#/lib/export/unduh-zip'
 import { kegiatanExportZipRequestSchema } from '#/lib/schemas/export'
-import { LAPORAN_KEGIATAN_SCOPE_STATUSES } from '#/lib/laporan/kegiatan-scope'
+import { MONITORING_TIM_STATUSES } from '#/lib/laporan/kegiatan-scope'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
-const KIND_TIKET = 'laporan-kegiatan'
+const KIND_TIKET = 'monitoring-tim'
 const LABEL_LOG = 'laporan/kegiatan.export-zip'
 
 export const Route = createFileRoute('/api/laporan/kegiatan/export-zip')({
@@ -61,7 +57,7 @@ export const Route = createFileRoute('/api/laporan/kegiatan/export-zip')({
         }
 
         const mode = bacaModeZip(request)
-        const tooMany = tolakTerlaluBanyak(parsed.data.dokumen_ids.length + parsed.data.manual_arsip_ids.length, mode)
+        const tooMany = tolakTerlaluBanyak(parsed.data.dokumen_ids.length, mode)
         if (tooMany) return tooMany
 
         try {
@@ -107,7 +103,6 @@ async function unduh(session: LocalServerSession, sumber: SumberZip, data: Kegia
   const response = await responsUnduhZip(sumber, data.nomor)
   console.info(`[${LABEL_LOG}] export completed`, {
     actor: session.user.id,
-    scope: data.scope ?? 'final',
     documentCount: sumber.daftar.length,
   })
   return response
@@ -115,17 +110,13 @@ async function unduh(session: LocalServerSession, sumber: SumberZip, data: Kegia
 
 /** Hanya dokumen dari kegiatan yang dipimpin peminta; ID lain diabaikan diam-diam. */
 async function muatSumberKegiatan(session: LocalServerSession, data: KegiatanExportRequest): Promise<SumberZip> {
-  const scope = data.scope ?? 'final'
-  const isMonitoring = scope === 'monitoring'
   const keterangan = {
     requesterLabel: session.user.displayName ?? session.user.username,
     requesterRole: 'PEGAWAI',
     // Ekspor dari Monitoring Dokumen Tim bisa memuat dokumen yang belum final; tandai di
     // nama file & daftar isi supaya tidak tercampur dengan dokumen Selesai/Tersimpan.
-    sourceDescription: isMonitoring
-      ? 'Monitoring Dokumen Tim (filter aktif klien) - TERMASUK DOKUMEN YANG MASIH DIPROSES'
-      : 'Laporan Kegiatan (filter aktif klien)',
-    awalan: isMonitoring ? 'Monitoring Dokumen Tim' : 'Laporan Kegiatan',
+    sourceDescription: 'Monitoring Dokumen Tim (filter aktif klien) - TERMASUK DOKUMEN YANG MASIH DIPROSES',
+    awalan: 'Monitoring Dokumen Tim',
   }
 
   const assignments = await db
@@ -140,7 +131,7 @@ async function muatSumberKegiatan(session: LocalServerSession, data: KegiatanExp
 
   const kegiatanIds = assignments.map(assignment => assignment.kegiatan_id)
 
-  const rawRows = data.dokumen_ids.length === 0 ? [] : await db
+  const rawRows = await db
     .select({
       id: dokumenTransaksi.id,
       judul: dokumenTransaksi.judul,
@@ -182,7 +173,7 @@ async function muatSumberKegiatan(session: LocalServerSession, data: KegiatanExp
     .where(and(
       inArray(dokumenTransaksi.id, data.dokumen_ids),
       inArray(dokumenTransaksi.kegiatanJenisId, kegiatanIds),
-      inArray(dokumenTransaksi.status, [...LAPORAN_KEGIATAN_SCOPE_STATUSES[scope]]),
+      inArray(dokumenTransaksi.status, [...MONITORING_TIM_STATUSES]),
     ))
 
   const rows: DokumenRow[] = rawRows.map(row => ({
@@ -203,20 +194,7 @@ async function muatSumberKegiatan(session: LocalServerSession, data: KegiatanExp
     detail_permintaan_nama: row.detail_permintaan_nama ?? undefined,
   }))
 
-  // D-29: dokumen tambahan KSBU dari kegiatan yang dipimpin (disaring di
-  // server). Schema menolak manual_arsip_ids untuk scope=monitoring.
-  const manualRows = await loadManualArsipExportRows({
-    manualArsipIds: data.manual_arsip_ids,
-    kegiatanIds,
-  })
-
-  return {
-    ...keterangan,
-    daftar: [
-      ...await buildLaporanZipEntries(rows),
-      ...await buildManualArsipZipEntries(manualRows),
-    ],
-  }
+  return { ...keterangan, daftar: await buildLaporanZipEntries(rows) }
 }
 
 function normalizeNumericValue(value: string | number | null): number | null {

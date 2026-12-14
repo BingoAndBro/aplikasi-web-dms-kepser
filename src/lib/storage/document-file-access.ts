@@ -16,6 +16,7 @@ import {
 } from '#/lib/constants/archive-status'
 import { ROLES } from '#/lib/constants/roles'
 import { bisaDibacaKetuaTimKegiatan, bisaDibacaPpk, bisaDibacaPpspm } from '#/lib/dokumen/hak-baca'
+import { bisaBukaLaporanKinerja, dokumenMasukLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import { assertSafeLogicalStoragePath } from '#/lib/storage/local-storage-paths'
 import { createInternalFileAccessUrl } from '#/lib/storage/internal-file-access-url'
 import type { FileAccessTokenPayload } from '#/lib/storage/file-access-token'
@@ -390,22 +391,13 @@ async function canSessionReadDocument(
   // beberapa peran, jadi yang tidak cocok harus jatuh ke cek berikutnya.
   if (session.roles.includes(ROLES.PPK) && bisaDibacaPpk(document)) return true
   if (session.roles.includes(ROLES.PPSPM) && bisaDibacaPpspm(document)) return true
-  if (session.roles.includes(ROLES.KEPALA_SUB_BAGIAN_UMUM) && document.status === 'COMPLETED') {
-    return true
-  }
-  // PJ Kinerja: lampiran dokumen final yang tampil di Laporan Kinerja
-  // (material COMPLETED, non-material TERSIMPAN) — sama dengan GET /api/dokumen/$id.
-  if (
-    session.roles.includes(ROLES.PENANGGUNG_JAWAB_KINERJA)
-    && (document.status === 'COMPLETED' || document.status === 'TERSIMPAN')
-  ) {
-    return true
-  }
+  // Siapa pun yang boleh membuka Laporan Kinerja juga boleh membuka lampirannya --
+  // sama dengan GET /api/dokumen/$id.
+  if (dokumenMasukLaporanKinerja(document.status)) return bisaBukaLaporanKinerja(session)
 
-  // PJ Kegiatan boleh membuka lampiran dokumen di kegiatan yang ia pimpin --
-  // konsisten dengan "Ekspor Semua File (ZIP)" di Laporan Kegiatan yang
-  // sudah memberi mereka seluruh file kegiatan itu. DRAFT dan DIBATALKAN
-  // tidak termasuk: keduanya ranah pribadi pembuat.
+  // PJ Kegiatan boleh membuka lampiran dokumen yang masih diproses di kegiatan
+  // yang ia pimpin (Monitoring Dokumen Tim). DRAFT dan DIBATALKAN tidak termasuk:
+  // keduanya ranah pribadi pembuat.
   if (!bisaDibacaKetuaTimKegiatan(document)) return false
 
   const assignment = await db

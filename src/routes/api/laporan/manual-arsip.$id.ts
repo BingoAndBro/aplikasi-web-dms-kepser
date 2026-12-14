@@ -8,7 +8,7 @@ import {
 } from '#/lib/manual-arsip'
 
 // Read-only detail of a manual KSBU document for Laporan Kinerja / Monitoring
-// Nominal Realisasi (T-5/D-26) and Laporan Kegiatan (D-28). Laporan Kegiatan
+// Nominal Realisasi (T-5/D-26). Laporan Kinerja
 // keeps destroyed documents visible (nominal not counted), so a destroyed
 // document still returns its metadata with `dimusnahkan: true`. `status_arsip`
 // is the EFFECTIVE status, i.e. that of the berkas holding it (D-29). Its files
@@ -17,7 +17,7 @@ export const Route = createFileRoute('/api/laporan/manual-arsip/$id')({
   server: {
     handlers: {
       GET: async ({ request, params }: { request: Request; params: Record<string, string> }) => {
-        const sessionOrResponse = await requireLaporanManualArsipSession(request, params.id)
+        const sessionOrResponse = await requireLaporanManualArsipSession(request)
         if (sessionOrResponse instanceof Response) return sessionOrResponse
 
         if (!isUuid(params.id)) {

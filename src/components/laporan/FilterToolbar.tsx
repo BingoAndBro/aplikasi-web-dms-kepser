@@ -13,7 +13,7 @@ export type ToolbarOption = { id: string; nama: string }
 
 /**
  * Toolbar filter bersama untuk halaman daftar (Monitoring Dokumen Tim,
- * Laporan Kegiatan, Monitoring Realisasi, Laporan Kinerja, Activity Log).
+ * Nominal Realisasi, Laporan Kinerja, Activity Log).
  *
  *   baris 1: [pencarian ..................] [Filter Lanjutan]
  *   baris 2: LABEL [field ▾]   LABEL [field ▾]  (filter utama + urutan)

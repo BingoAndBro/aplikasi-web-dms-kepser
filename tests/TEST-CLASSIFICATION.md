@@ -1,6 +1,6 @@
 # Klasifikasi File Test (`pnpm test`)
 
-`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **164 file** unit (di luar `tests/integration/`, per 14 Des 2026). Tabel di bawah mencatat 151 di
+`pnpm test` menjalankan Vitest dengan config `vitest.config.ts` (`include: ['tests/**/*.test.ts']`, `environment: 'node'`). Pola tersebut mencakup **168 file** unit (di luar `tests/integration/`, per 14 Des 2026). Tabel di bawah mencatat 155 di
 antaranya, termasuk semua file dari fitur Google Drive. 13 file lama berikut belum diklasifikasi (dibuat sebelum fitur
 Google Drive): `dokumen/dokumen-patch-route`, `dokumen/karakteristik-label-source`, `dokumen/kelengkapan-match`,
 `dokumen/legacy-draft-submit-removal-source`, `dokumen/master-data-read-requires-session`, `laporan/download-ticket`,
@@ -157,6 +157,10 @@ Catatan umum:
 |---|---|---|---|
 | tests/unit/laporan/export-zip.test.ts | Unit/Component test + static source guard (gabungan) | White-box | Menguji route ekspor ZIP laporan (mocked): hak akses, rencana yang membagi > 500 dokumen, tiket yang tetap menolaknya, dan keberadaan tombol/dialog ekspor via source guard. |
 | tests/unit/laporan/hierarchical-filter-select-mount.test.ts | Unit test (static source guard) | White-box | Memverifikasi Select bertingkat pada HierarchicalFilter tetap "mounted" via source guard (RP-04). |
+| tests/unit/laporan/filter-dokumen-kinerja.test.ts | Unit test | White-box | Menguji saringan daftar dokumen Laporan Kinerja: pencarian, filter lanjutan, urutan, dan pilihan komponen. |
+| tests/unit/laporan/hak-laporan-kinerja.test.ts | Unit/Component test (DB tiruan in-memory) | Black-box | Matriks tujuh peran dan tanpa login terhadap handler asli: laporan, detail, lampiran, dokumen Kepala Sub Bagian Umum, ZIP, dan tautan. |
+| tests/unit/laporan/kinerja-navigasi.test.ts | Unit test + static source guard (gabungan) | White-box | Menguji menu Laporan Kinerja per peran, `kegiatan=saya` di setiap perpindahan tingkat, dan halaman `/pegawai/laporan/kinerja`. |
+| tests/unit/laporan/lingkup-kinerja.test.ts | Unit test | White-box | Menguji judul, keterangan, dan daftar ID dokumen dari tingkat Laporan Kinerja yang sedang tampil. |
 | tests/unit/laporan/kinerja-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route API Laporan Kinerja dengan dependency di-mock. |
 | tests/unit/laporan/kinerja-visual-parity-source.test.ts | Unit test (static source guard) | White-box | Memverifikasi paritas visual halaman Laporan Kinerja via source guard. |
 | tests/unit/laporan/manual-arsip-route.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji route read-only detail & lampiran dokumen manual KSBU untuk Laporan Kinerja/Monitoring Nominal (matriks peran, id tidak valid, dokumen dimusnahkan). |

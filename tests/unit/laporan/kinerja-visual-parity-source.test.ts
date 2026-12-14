@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { Route as LaporanKegiatanRoute } from '#/routes/pegawai/laporan/kegiatan'
+
 const repoRoot = process.cwd()
 
 function readSource(relativePath: string) {
@@ -9,8 +11,12 @@ function readSource(relativePath: string) {
 }
 
 const SHARED_VIEW = 'src/components/kinerja/MonitoringRealisasiView.tsx'
+// Laporannya dipecah menjadi tampilan utama, daftar dokumen, dan potongan bersama.
+const readLaporan = () => [SHARED_VIEW, 'src/components/kinerja/DaftarDokumenKegiatan.tsx', 'src/components/kinerja/bagian-laporan.tsx']
+  .map(readSource).join('\n')
 const PERIODE_SELECTOR = 'src/components/laporan/PeriodeSelector.tsx'
 const KINERJA_ROUTE = 'src/routes/penanggung-jawab-kinerja/laporan-kinerja.tsx'
+const PEGAWAI_ROUTE = 'src/routes/pegawai/laporan/kinerja.tsx'
 const MONITORING_ROUTES = [
   'src/routes/ppk/monitoring-realisasi.tsx',
   'src/routes/ppspm/monitoring-realisasi.tsx',
@@ -19,7 +25,7 @@ const MONITORING_ROUTES = [
 describe('laporan kinerja visual parity source guard', () => {
   it('keeps laporan kinerja function-first with same-route drilldown', () => {
     const route = readSource(KINERJA_ROUTE)
-    const view = readSource(SHARED_VIEW)
+    const view = readLaporan()
 
     // The thin route wrapper still owns the route contract.
     expect(route).toContain('validateSearch')
@@ -31,7 +37,6 @@ describe('laporan kinerja visual parity source guard', () => {
     // The shared view owns the function-first drilldown implementation.
     expect(view).toContain("apiFetch<LaporanKinerjaResponse>('/laporan/kinerja'")
     expect(view).toContain('buildFungsiRows')
-    expect(view).toContain('buildKegiatanRows')
     expect(view).toContain('FungsiList')
     expect(view).toContain('KegiatanList')
     expect(view).toContain('KegiatanDocumentView')
@@ -41,7 +46,7 @@ describe('laporan kinerja visual parity source guard', () => {
   })
 
   it('keeps required report controls and approved chevron-style actions', () => {
-    const source = readSource(SHARED_VIEW)
+    const source = readLaporan()
 
     expect(source).toContain('Terakhir diperbarui')
     expect(source).toContain('Nominal terbesar')
@@ -68,7 +73,7 @@ describe('laporan kinerja visual parity source guard', () => {
   })
 
   it('keeps the periode selector and the komponen drilldown level', () => {
-    const source = readSource(SHARED_VIEW)
+    const source = readLaporan()
     const periodeSelector = readSource(PERIODE_SELECTOR)
 
     expect(source).toContain('PeriodeSelector')
@@ -86,7 +91,7 @@ describe('laporan kinerja visual parity source guard', () => {
   // dokumen alur, ManualArsipDetailDialog untuk dokumen manual KSBU) — bukan
   // lewat link ke halaman dokumen pegawai atau URL file mentah di view ini.
   it('opens realisasi documents through the shared detail dialogs, never a raw route or file URL', () => {
-    for (const relativePath of [SHARED_VIEW, KINERJA_ROUTE, ...MONITORING_ROUTES]) {
+    for (const relativePath of [SHARED_VIEW, KINERJA_ROUTE, PEGAWAI_ROUTE, ...MONITORING_ROUTES]) {
       const source = readSource(relativePath)
 
       expect(source).not.toContain('to="/pegawai/dokumen/$id"')
@@ -98,7 +103,7 @@ describe('laporan kinerja visual parity source guard', () => {
       expect(source).not.toContain('approve_destruction')
     }
 
-    const view = readSource(SHARED_VIEW)
+    const view = readLaporan()
     expect(view).toContain("selectedDocument?.sumber === 'WORKFLOW'")
     expect(view).toContain("selectedDocument?.sumber === 'MANUAL'")
   })
@@ -141,17 +146,17 @@ describe('laporan kinerja visual parity source guard', () => {
     }
   })
 
-  it('keeps laporan kegiatan column label cleanup', () => {
-    const source = readSource('src/routes/pegawai/laporan/kegiatan.tsx')
-
-    expect(source).toContain('Jumlah Dokumen')
-    expect(source).not.toContain('<TableHead className={TABLE_HEAD_CLASS}>Dokumen</TableHead>')
+  it('alamat Laporan Kegiatan lama dialihkan dengan saringan "Kegiatan yang saya pimpin" aktif', () => {
+    const { beforeLoad } = LaporanKegiatanRoute.options as unknown as { beforeLoad: () => void }
+    let tujuan: unknown
+    try { beforeLoad() } catch (error) { tujuan = error }
+    expect(tujuan).toMatchObject({ options: { to: '/pegawai/laporan/kinerja', search: { kegiatan: 'saya' } } })
   })
 
   // T-5 / D-26: manual KSBU documents must be visibly labelled, not blended
   // in silently with documents that went through PPK/PPSPM approval.
   it('labels manual KSBU documents distinctly in the shared realisasi view', () => {
-    const source = readSource(SHARED_VIEW)
+    const source = readLaporan()
 
     expect(source).toContain("row.sumber === 'MANUAL'")
     expect(source).toContain('Penambahan Dokumen (KSBU)')

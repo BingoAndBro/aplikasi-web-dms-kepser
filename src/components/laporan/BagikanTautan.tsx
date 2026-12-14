@@ -1,5 +1,5 @@
 /**
- * "Bagikan Tautan" di halaman laporan (Laporan Saya, Laporan Kegiatan, Laporan Kinerja): membuat satu
+ * "Bagikan Tautan" di halaman laporan (Laporan Saya dan Laporan Kinerja): membuat satu
  * tautan permanen berisi dokumen yang sedang ditampilkan. Dua link DMS (Wajib login, Tanpa login) hanya
  * bisa dibuka dari jaringan kantor; link Google Drive bisa dibuka dari mana saja oleh pegawai yang punya
  * akses arsip dan email luar yang ditambahkan pembuatnya.
@@ -72,12 +72,15 @@ export function BagikanTautanActions({
   manualArsipIds = [],
   defaultJudul,
   keterangan,
+  peringatan,
 }: {
   sumber: LaporanTautanSumber
   dokumenIds: string[]
   manualArsipIds?: string[]
   defaultJudul: string
   keterangan: string
+  /** Catatan kuning sebelum membuat tautan, mis. data laporannya terpotong. */
+  peringatan?: string
 }) {
   const [shareOpen, setShareOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -113,6 +116,7 @@ export function BagikanTautanActions({
         manualArsipIds={manualArsipIds}
         defaultJudul={defaultJudul}
         keterangan={keterangan}
+        peringatan={peringatan}
       />
       <RiwayatTautanDialog open={historyOpen} onOpenChange={setHistoryOpen} sumber={sumber} />
     </>
@@ -144,6 +148,7 @@ function BagikanTautanDialog({
   manualArsipIds,
   defaultJudul,
   keterangan,
+  peringatan,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -152,6 +157,8 @@ function BagikanTautanDialog({
   manualArsipIds: string[]
   defaultJudul: string
   keterangan: string
+  /** Catatan kuning sebelum membuat tautan, mis. data laporannya terpotong. */
+  peringatan?: string
 }) {
   const [judul, setJudul] = useState(defaultJudul)
   const [akses, setAkses] = useState<LaporanTautanAkses>(TAUTAN_AKSES.LOGIN)
@@ -289,6 +296,7 @@ function BagikanTautanDialog({
                 {keterangan}
               </p>
             )}
+            {peringatan && <p className={CATATAN_KUNING_CLASS}>{peringatan}</p>}
 
             <fieldset disabled={pending}>
               <legend className="sr-only">Siapa yang dapat membuka</legend>

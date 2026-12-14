@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// D-28: Laporan Kegiatan (GET /api/laporan/kegiatan?scope=final) memuat dokumen
-// tambahan KSBU dari kegiatan yang dipimpin, dan totalnya sama dengan Nominal
-// Realisasi (GET /api/laporan/kinerja). Kedua handler ASLI dijalankan terhadap
-// satu fixture in-memory (helpers/fake-laporan-db.ts), jadi filter server
+// Laporan Kinerja dengan saringan "Kegiatan yang saya pimpin" (dulu Laporan Kegiatan) memuat dokumen
+// tambahan KSBU dari kegiatan yang dipimpin, dan totalnya sama dengan Nominal Realisasi. Handler ASLI
+// dijalankan terhadap satu fixture in-memory (helpers/fake-laporan-db.ts), jadi filter server
 // (kegiatan, status, komponen, dimusnahkan, periode) benar-benar diuji.
 
 vi.mock('drizzle-orm', async (importActual) => ({
@@ -68,12 +67,11 @@ import { berkasArsip, berkasArsipItem, manualArsip, manualArsipAttachment } from
 import { users } from '#/db/schema/auth'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { ketuaTimAssignments, masterFungsi, masterKegiatan, masterKomponen } from '#/db/schema/master'
-import { countedNominalRealisasi } from '#/lib/laporan/kegiatan-scope'
 import { totalNominal, type LaporanKinerjaRow } from '#/lib/laporan/monitoring-rows'
-import { isTanggalInPeriode, resolvePeriodeRange } from '#/lib/laporan/periode'
+import { resolvePeriodeRange } from '#/lib/laporan/periode'
 import { Route as KegiatanRoute } from '#/routes/api/laporan/kegiatan'
-import { Route as KegiatanExportZipRoute } from '#/routes/api/laporan/kegiatan.export-zip'
 import { Route as KinerjaRoute } from '#/routes/api/laporan/kinerja'
+import { Route as KinerjaExportZipRoute } from '#/routes/api/laporan/kinerja.export-zip'
 import { setFakeTables } from './helpers/fake-laporan-db'
 
 type GetHandler = (args: { request: Request }) => Promise<Response>
@@ -81,7 +79,7 @@ const handler = (route: unknown) =>
   (route as { options: { server: { handlers: { GET: GetHandler } } } }).options.server.handlers.GET
 const kegiatanGet = handler(KegiatanRoute)
 const kinerjaGet = handler(KinerjaRoute)
-const exportZipHandlers = (KegiatanExportZipRoute as unknown as {
+const exportZipHandlers = (KinerjaExportZipRoute as unknown as {
   options: { server: { handlers: { POST: GetHandler; GET: GetHandler } } }
 }).options.server.handlers
 const exportZipPost = exportZipHandlers.POST
@@ -214,25 +212,16 @@ function session(userId: string, roles: string[]) {
   return { user: { id: userId, username: 'u' }, userId, roles, activeRole: roles[0], sessionId: 's' }
 }
 
-type KegiatanRow = {
-  id: string
-  sumber: 'WORKFLOW' | 'MANUAL'
-  berkas_dimusnahkan: boolean
-  kegiatan_jenis_id: string
-  status: string
-  tanggal: string
-  is_non_material: boolean
-  nominal_realisasi: number | null
-}
-
-async function fetchLaporanKegiatan(userId = KETUA_TIM, scope = 'final'): Promise<KegiatanRow[]> {
+async function fetchKegiatanSaya(userId = KETUA_TIM, periode = ''): Promise<LaporanKinerjaRow[]> {
   mocks.getLocalServerSession.mockResolvedValue(session(userId, ['PEGAWAI']))
-  const response = await kegiatanGet({ request: new Request(`http://localhost/api/laporan/kegiatan?scope=${scope}`) })
+  const response = await kinerjaGet({
+    request: new Request(`http://localhost/api/laporan/kinerja?scope=laporan_kinerja&kegiatan=saya${periode}`),
+  })
   expect(response.status).toBe(200)
   return (await response.json()).dokumen
 }
 
-describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
+describe('Kegiatan yang saya pimpin di Laporan Kinerja (dulu Laporan Kegiatan)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -240,15 +229,14 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
   })
 
   it('(1) PJ Kegiatan melihat dokumen tambahan KSBU dari kegiatan yang ia pimpin, ditandai sumber MANUAL', async () => {
-    const rows = await fetchLaporanKegiatan()
+    const rows = await fetchKegiatanSaya()
     const m1 = rows.find((row) => row.id === 'M1')
 
     expect(m1).toMatchObject({
       sumber: 'MANUAL',
       status: 'COMPLETED',
-      kegiatan_jenis_id: K1,
+      kegiatan_nama: 'Kegiatan Survei',
       tanggal: '2026-08-10',
-      is_non_material: false,
       nominal_realisasi: 250000,
       berkas_dimusnahkan: false,
     })
@@ -256,24 +244,17 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
   })
 
   it('(2) tidak memuat dokumen (alur maupun manual) dari kegiatan yang dipimpin orang lain — disaring di server', async () => {
-    const ids = (await fetchLaporanKegiatan()).map((row) => row.id)
+    const ids = (await fetchKegiatanSaya()).map((row) => row.id)
 
     expect(ids).not.toContain('M4-k2')
     expect(ids).not.toContain('D6-k2')
 
-    const otherIds = (await fetchLaporanKegiatan(OTHER_KETUA_TIM)).map((row) => row.id)
+    const otherIds = (await fetchKegiatanSaya(OTHER_KETUA_TIM)).map((row) => row.id)
     expect(otherIds.sort()).toEqual(['D6-k2', 'M4-k2'])
   })
 
-  it('returns nothing for a Pegawai who leads no kegiatan', async () => {
-    mocks.getLocalServerSession.mockResolvedValue(session(PPK_USER, ['PEGAWAI']))
-    const response = await kegiatanGet({ request: new Request('http://localhost/api/laporan/kegiatan') })
-
-    expect(await response.json()).toEqual({ dokumen: [], isKetuaTim: false })
-  })
-
   it('(3) dokumen DIMUSNAHKAN tetap tampil dengan penanda, tetapi tidak masuk total', async () => {
-    const rows = await fetchLaporanKegiatan()
+    const rows = await fetchKegiatanSaya()
     const flag = (id: string) => rows.find((row) => row.id === id)?.berkas_dimusnahkan
 
     // manual & alur: mengikuti status arsip berkas penaungnya
@@ -285,27 +266,35 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
     expect(flag('M1')).toBe(false)
 
     const destroyed = rows.filter((row) => row.berkas_dimusnahkan)
-    expect(destroyed.map((row) => countedNominalRealisasi(row))).toEqual([0, 0])
+    expect(destroyed).toHaveLength(2)
+    expect(totalNominal(destroyed)).toBe(0)
   })
 
   it('tidak memuat dokumen material tanpa Komponen (data yatim), sama seperti Nominal Realisasi', async () => {
-    const ids = (await fetchLaporanKegiatan()).map((row) => row.id)
+    const ids = (await fetchKegiatanSaya()).map((row) => row.id)
     expect(ids).not.toContain('D7-tanpa-komponen')
     expect(ids).toContain('D3-nonmaterial')
   })
 
-  it('scope=monitoring (Monitoring Dokumen Tim) tidak berubah: tanpa dokumen manual', async () => {
-    const rows = await fetchLaporanKegiatan(KETUA_TIM, 'monitoring')
+  it('/api/laporan/kegiatan hanya melayani Monitoring Dokumen Tim: tanpa dokumen manual, dan scope lain 400', async () => {
+    mocks.getLocalServerSession.mockResolvedValue(session(KETUA_TIM, ['PEGAWAI']))
+    const minta = (query: string) => kegiatanGet({ request: new Request(`http://localhost/api/laporan/kegiatan${query}`) })
 
-    expect(rows.some((row) => row.sumber === 'MANUAL')).toBe(false)
-    expect(rows.map((row) => row.id)).toContain('D5-belum-final')
+    const ids = (await (await minta('?scope=monitoring')).json()).dokumen.map((row: { id: string }) => row.id)
+    expect(ids).toContain('D5-belum-final')
+    expect(ids.filter((id: string) => id.startsWith('M') || id === 'D6-k2')).toEqual([])
+    expect((await minta('')).status).toBe(400)
+    expect((await minta('?scope=final')).status).toBe(400)
+
+    mocks.getLocalServerSession.mockResolvedValue(session(PPK_USER, ['PEGAWAI']))
+    expect(await (await minta('?scope=monitoring')).json()).toEqual({ dokumen: [], isKetuaTim: false })
   })
 
   it('menandai dokumen tambahan PJ Kegiatan lewat jalur, dan tetap menghitungnya', async () => {
     seed({
       dokumen: [dokumen('D9-ketua-tim', { jalur: 'KETUA_TIM', namaDokumen: 'Honor Petugas', nominalRealisasi: '800000.00' })],
     })
-    const rows = await fetchLaporanKegiatan() as Array<KegiatanRow & { jalur?: string; leaf_node_nama?: string }>
+    const rows = await fetchKegiatanSaya()
 
     expect(rows.find((row) => row.id === 'D9-ketua-tim')).toMatchObject({
       jalur: 'KETUA_TIM',
@@ -322,11 +311,9 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
   })
 
   it('(5) total satu kegiatan dalam satu periode sama dengan Nominal Realisasi', async () => {
-    // Laporan Kegiatan: periode disaring di klien dengan isTanggalInPeriode
-    // pada `tanggal` (tanggal dokumen), total memakai countedNominalRealisasi.
-    const kegiatanRows = (await fetchLaporanKegiatan())
-      .filter((row) => row.kegiatan_jenis_id === K1 && isTanggalInPeriode(row.tanggal, TW3_2026))
-    const laporanKegiatanTotal = kegiatanRows.reduce((sum, row) => sum + countedNominalRealisasi(row), 0)
+    const periode = `&start_date=${TW3_2026.dari}&end_date=${TW3_2026.sampai}`
+    const kegiatanRows = await fetchKegiatanSaya(KETUA_TIM, periode)
+    const laporanKinerjaTotal = totalNominal(kegiatanRows)
 
     // Nominal Realisasi (PPK): periode dikirim ke server sebagai start_date/end_date.
     mocks.getLocalServerSession.mockResolvedValue(session(PPK_USER, ['PPK']))
@@ -342,10 +329,10 @@ describe('GET /api/laporan/kegiatan — dokumen tambahan KSBU (D-28)', () => {
     // D1 (1.000.000) + M1 (250.000) + M3 (150.000, berkas INAKTIF tetap dihitung).
     // Tidak dihitung: D2/M2 (berkas dimusnahkan), D3/D8 (non-material),
     // D4 (TW2), D5 (belum final), D7 (tanpa komponen).
-    expect(laporanKegiatanTotal).toBe(1_400_000)
-    expect(nominalRealisasiTotal).toBe(laporanKegiatanTotal)
+    expect(laporanKinerjaTotal).toBe(1_400_000)
+    expect(nominalRealisasiTotal).toBe(laporanKinerjaTotal)
 
-    // Selisih sah hanya pada JUMLAH BARIS: Laporan Kegiatan juga menampilkan
+    // Selisih sah hanya pada JUMLAH BARIS: Laporan Kinerja juga menampilkan
     // non-material dan dokumen dimusnahkan (tanpa nominal yang dihitung).
     expect(k1NominalRows.map((row) => row.id).sort()).toEqual(['D1', 'M1', 'M3-berkas-inaktif'])
     expect(kegiatanRows.map((row) => row.id).sort()).toEqual([
@@ -398,12 +385,12 @@ describe('GET /api/laporan/kinerja?scope=laporan_kinerja — berkas dimusnahkan 
     expect(k1.find((row) => row.id === 'D1')?.lampiran_dibersihkan_at).toBeNull()
     expect(k1.find((row) => row.id === 'M1')?.lampiran_dibersihkan_at).toBeNull()
 
-    // Total sama dengan Nominal Realisasi dan Laporan Kegiatan: D1 + M1 + M3.
+    // Total sama dengan Nominal Realisasi: D1 + M1 + M3.
     expect(totalNominal(k1)).toBe(1_400_000)
   })
 })
 
-describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)', () => {
+describe('POST /api/laporan/kinerja/export-zip — dokumen tambahan KSBU (D-29)', () => {
   // Skema ekspor mewajibkan UUID, jadi tes ini memakai baris tambahan ber-id UUID.
   const DOC_UUID = 'ffffffff-0000-4000-8000-000000000001'
   const MANUAL_K1 = 'ffffffff-0000-4000-8000-000000000011'
@@ -447,22 +434,27 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
     mocks.streamDocumentZip.mockResolvedValue(new Response('zip', { status: 200 }))
   })
 
-  function post(body: unknown) {
+  function postTicket(body: unknown) {
     return exportZipPost({
-      request: new Request('http://localhost/api/laporan/kegiatan/export-zip', {
+      request: new Request('http://localhost/api/laporan/kinerja/export-zip?mode=ticket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' },
         body: JSON.stringify(body),
       }),
     })
   }
+  const get = (url: string) => exportZipGet({ request: new Request(`http://localhost${url}`) })
+
+  async function postTicketLaluUnduh(body: unknown) {
+    const { download_url } = await (await postTicket(body)).json()
+    expect((await get(download_url)).status).toBe(200)
+  }
 
   type Entry = { dokumen: { sumber: string; id: string }; files: Array<{ nama: string; logicalPath: string }>; skipReason?: string }
   const plannedEntries = (): Entry[] => mocks.streamDocumentZip.mock.calls[0][0]
 
-  it('ikut mengekspor lampiran dokumen tambahan KSBU dari kegiatan yang dipimpin, dan mengabaikan kegiatan lain', async () => {
-    const response = await post({ manual_arsip_ids: [MANUAL_K1, MANUAL_K2] })
-    expect(response.status).toBe(200)
+  it('mengekspor lampiran dokumen tambahan KSBU menurut urutannya', async () => {
+    await postTicketLaluUnduh({ manual_arsip_ids: [MANUAL_K1] })
 
     const entries = plannedEntries()
     expect(entries).toHaveLength(1)
@@ -475,7 +467,7 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
   })
 
   it('mencatat dokumen tambahan KSBU yang berkasnya dimusnahkan di daftar isi, tanpa file', async () => {
-    await post({ manual_arsip_ids: [MANUAL_K1_DIMUSNAHKAN] })
+    await postTicketLaluUnduh({ manual_arsip_ids: [MANUAL_K1_DIMUSNAHKAN] })
 
     expect(plannedEntries()).toEqual([
       expect.objectContaining({ files: [], skipReason: 'berkas dimusnahkan, lampiran sudah dihapus' }),
@@ -483,7 +475,7 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
   })
 
   it('menggabungkan dokumen alur dan dokumen tambahan KSBU dalam satu ZIP', async () => {
-    await post({ dokumen_ids: [DOC_UUID], manual_arsip_ids: [MANUAL_K1] })
+    await postTicketLaluUnduh({ dokumen_ids: [DOC_UUID], manual_arsip_ids: [MANUAL_K1] })
 
     expect(plannedEntries().map((entry) => [entry.dokumen.sumber, entry.dokumen.id])).toEqual([
       ['DOKUMEN', DOC_UUID],
@@ -491,30 +483,13 @@ describe('POST /api/laporan/kegiatan/export-zip — dokumen tambahan KSBU (D-29)
     ])
   })
 
-  it('menolak manual_arsip_ids dari Monitoring Dokumen Tim dan permintaan tanpa dokumen (400)', async () => {
-    expect((await post({ scope: 'monitoring', dokumen_ids: [DOC_UUID], manual_arsip_ids: [MANUAL_K1] })).status).toBe(400)
-    expect((await post({ dokumen_ids: [], manual_arsip_ids: [] })).status).toBe(400)
-    expect(mocks.streamDocumentZip).not.toHaveBeenCalled()
-  })
-
   describe('D-31: unduhan bawaan browser lewat tiket', () => {
-    function postTicket(body: unknown) {
-      return exportZipPost({
-        request: new Request('http://localhost/api/laporan/kegiatan/export-zip?mode=ticket', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' },
-          body: JSON.stringify(body),
-        }),
-      })
-    }
-    const get = (url: string) => exportZipGet({ request: new Request(`http://localhost${url}`) })
-
     it('POST ?mode=ticket memvalidasi lalu mengembalikan tautan GET, tanpa membuat ZIP', async () => {
       const response = await postTicket({ dokumen_ids: [DOC_UUID], manual_arsip_ids: [MANUAL_K1] })
 
       expect(response.status).toBe(200)
       const body = await response.json()
-      expect(body.download_url).toMatch(/^\/api\/laporan\/kegiatan\/export-zip\?ticket=[\w-]{40,}$/)
+      expect(body.download_url).toMatch(/^\/api\/laporan\/kinerja\/export-zip\?ticket=[\w-]{40,}$/)
       expect(mocks.streamDocumentZip).not.toHaveBeenCalled()
     })
 

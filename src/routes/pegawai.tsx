@@ -13,6 +13,7 @@ import {
   RoleDashboardHeader,
   RoleDashboardPage,
 } from '#/components/dashboard/RoleDashboardPrimitives'
+import { lihatLaporanKinerjaPegawai } from '#/config/navigation'
 import { apiFetch } from '#/lib/api-client'
 import { getClientAuthState } from '#/lib/auth-state'
 import { ROLES } from '#/lib/constants/roles'
@@ -179,7 +180,9 @@ function PegawaiLayout() {
                 ...(ketuaTim.isKetuaTim
                   ? [{ href: ROUTES.PEGAWAI.MONITORING_DOKUMEN_TIM, label: 'Monitoring Dokumen Tim', icon: <ListChecks size={16} /> }]
                   : []),
-                { href: ROUTES.PEGAWAI.LAPORAN_KEGIATAN, label: 'Laporan Kegiatan', icon: <BarChart3 size={16} /> },
+                ...(lihatLaporanKinerjaPegawai({ pjKegiatan: ketuaTim.isKetuaTim, roles: authState.roles })
+                  ? [{ href: ROUTES.PEGAWAI.LAPORAN_KINERJA, label: 'Laporan Kinerja', icon: <BarChart3 size={16} /> }]
+                  : []),
               ]}
             />
           </div>

@@ -16,31 +16,10 @@ export const exportZipRequestSchema = z
 
 export type ExportZipRequest = z.infer<typeof exportZipRequestSchema>
 
-const MINIMAL_SATU = { message: 'Pilih minimal satu dokumen', path: ['dokumen_ids'] }
+/** Monitoring Dokumen Tim. `scope` wajib supaya pemanggil lama yang meminta Laporan Kegiatan ditolak. */
+export const kegiatanExportZipRequestSchema = exportZipRequestSchema.extend({ scope: z.literal('monitoring') })
 
-function adaDokumen(value: { dokumen_ids: string[]; manual_arsip_ids: string[] }): boolean {
-  return value.dokumen_ids.length + value.manual_arsip_ids.length > 0
-}
-
-// Laporan Kegiatan & Monitoring Dokumen Tim berbagi endpoint ekspor yang sama;
-// `scope` menentukan status mana yang boleh ikut (lihat kegiatan-scope.ts).
-// D-29: Laporan Kegiatan (scope final) juga mengirim `manual_arsip_ids`
-// (dokumen tambahan KSBU). Minimal satu dokumen dari salah satu daftar.
-export const kegiatanExportZipRequestSchema = z
-  .object({
-    dokumen_ids: idsSchema.default([]),
-    manual_arsip_ids: idsSchema.default([]),
-    scope: z.enum(['final', 'monitoring']).optional(),
-    nomor: nomorSchema,
-  })
-  .strict()
-  .refine(adaDokumen, MINIMAL_SATU)
-  .refine(
-    (value) => value.scope !== 'monitoring' || value.manual_arsip_ids.length === 0,
-    { message: 'Dokumen tambahan KSBU hanya bisa diekspor dari Laporan Kegiatan', path: ['manual_arsip_ids'] },
-  )
-
-/** Satu bagian ZIP tautan atau berkas arsip; daftar lengkapnya sudah diketahui server. */
+/** Laporan Kinerja, dan satu bagian ZIP tautan atau berkas arsip. Server selalu menyaring ID-nya lagi. */
 export const bagianZipRequestSchema = z
   .object({
     dokumen_ids: idsSchema.default([]),
@@ -48,6 +27,9 @@ export const bagianZipRequestSchema = z
     nomor: nomorSchema,
   })
   .strict()
-  .refine(adaDokumen, MINIMAL_SATU)
+  .refine(
+    value => value.dokumen_ids.length + value.manual_arsip_ids.length > 0,
+    { message: 'Pilih minimal satu dokumen', path: ['dokumen_ids'] },
+  )
 
 export type BagianZipRequest = z.infer<typeof bagianZipRequestSchema>

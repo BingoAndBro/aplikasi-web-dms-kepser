@@ -1,4 +1,4 @@
-// Dipakai klien (Laporan Saya, Laporan Kegiatan, Laporan Kinerja) — jangan
+// Dipakai klien (Laporan Saya dan Laporan Kinerja) — jangan
 // impor modul server di sini.
 
 /**

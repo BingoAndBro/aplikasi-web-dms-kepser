@@ -5,6 +5,7 @@ import { googleDriveAkun } from './google-drive-akun'
 
 const appSchema = pgSchema('app')
 
+// LAPORAN_KEGIATAN hanya dipakai tautan lama, sebelum halamannya digabung ke Laporan Kinerja.
 export const LAPORAN_TAUTAN_SUMBER_VALUES = ['LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA'] as const
 export type LaporanTautanSumber = typeof LAPORAN_TAUTAN_SUMBER_VALUES[number]
 

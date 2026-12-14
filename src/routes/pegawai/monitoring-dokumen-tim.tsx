@@ -11,7 +11,7 @@ import {
 } from '#/components/laporan/actionButtonStyles'
 import { ExportZipDialog } from '#/components/laporan/ExportZipDialog'
 import { FilterToolbar, PembuatFilterSelect, ToolbarSelectField, buildPersonOptions } from '#/components/laporan/FilterToolbar'
-import { SummaryCard } from '#/components/kinerja/MonitoringRealisasiView'
+import { SummaryCard } from '#/components/kinerja/bagian-laporan'
 import { PegawaiPanel } from '#/components/pegawai/PegawaiPagePrimitives'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
@@ -234,7 +234,7 @@ function MonitoringDokumenTimPage() {
                 </h1>
                 <p className="mt-1 max-w-3xl text-sm font-medium leading-6 text-zinc-700">
                   Lihat posisi setiap dokumen yang diajukan anggota tim pada kegiatan yang Anda pimpin,
-                  dari validasi PPK sampai selesai. Dokumen Selesai dan Tersimpan tetap tersedia di Laporan Kegiatan.
+                  dari validasi PPK sampai selesai. Dokumen Selesai dan Tersimpan tetap tersedia di Laporan Kinerja.
                 </p>
               </div>
             </section>

@@ -6,7 +6,7 @@ import {
   X,
 } from 'lucide-react'
 
-import { NAV_CONFIG } from '#/config/navigation'
+import { menuTerlihat } from '#/config/navigation'
 import { ROLE_DISPLAY, ROLES } from '#/lib/constants/roles'
 import { ROUTES } from '#/lib/constants/routes'
 import { getWorkspaceLabelFallback } from '#/lib/workspace-label'
@@ -47,16 +47,6 @@ function matchesNavItem(
   return true
 }
 
-// Nav items visible only to a PEGAWAI who leads at least one kegiatan
-// (PJ Kegiatan -- not a role, only an assignment; see AppLayout's
-// /users/me/ketua-tim fetch).
-const KETUA_TIM_ONLY_NAV_IDS = new Set([
-  'penambahan_dokumen_tim',
-  'monitoring_dokumen_tim',
-  'laporan_kegiatan',
-  'pembersihan_dokumen',
-])
-
 export function AppSidebar({
   activeRole,
   appSubtitle,
@@ -64,6 +54,7 @@ export function AppSidebar({
   pathname,
   searchStr,
   hasKetuaTimAssignment,
+  userRoles,
   staleNonMaterialCount,
   mobileOpen,
   onMobileOpenChange,
@@ -77,7 +68,9 @@ export function AppSidebar({
   appTitle?: string
   pathname: string
   searchStr?: string
+  /** PJ Kegiatan bukan peran, hanya penugasan; lihat /users/me/ketua-tim di AppLayout. */
   hasKetuaTimAssignment?: boolean
+  userRoles: readonly RoleName[]
   /** Badge count for the "Pembersihan Dokumen" nav item (0/undefined hides the badge). */
   staleNonMaterialCount?: number
   mobileOpen: boolean
@@ -85,18 +78,7 @@ export function AppSidebar({
   onLogout: () => void | Promise<void>
 }) {
   const navGroups = React.useMemo(() => {
-    const groups = NAV_CONFIG[activeRole] ?? []
-    const visibleGroups =
-      activeRole !== ROLES.PEGAWAI || hasKetuaTimAssignment
-        ? groups
-        : groups
-            .map((group) => ({
-              ...group,
-              items: group.items.filter((item) => !KETUA_TIM_ONLY_NAV_IDS.has(item.id)),
-            }))
-            .filter((group) => group.items.length > 0)
-
-    return visibleGroups
+    return menuTerlihat(activeRole, { pjKegiatan: hasKetuaTimAssignment ?? false, roles: userRoles })
       .map((group) => ({
         ...group,
         items: group.items
@@ -109,7 +91,7 @@ export function AppSidebar({
             : item),
       }))
       .filter((group) => group.items.length > 0)
-  }, [activeRole, hasKetuaTimAssignment, staleNonMaterialCount])
+  }, [activeRole, hasKetuaTimAssignment, staleNonMaterialCount, userRoles])
   const directActiveId = React.useMemo(() => {
     for (const group of navGroups) {
       for (const item of group.items) {

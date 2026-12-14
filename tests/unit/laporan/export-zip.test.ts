@@ -256,7 +256,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
       .mockReturnValueOnce(chainable([documentRow({ id: DOC_A, created_by: OTHER_USER_ID })]))
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A] }),
+      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(200)
@@ -280,21 +280,13 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     expect(options.filename).toContain('Monitoring Dokumen Tim')
   })
 
-  it('keeps the Laporan Kegiatan labels when scope is omitted', async () => {
-    mocks.dbSelect
-      .mockReturnValueOnce(chainable([{ kegiatan_id: KEGIATAN_ID }]))
-      .mockReturnValueOnce(chainable([documentRow()]))
-
-    await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A] }),
-    })
-
-    const [[, options]] = mocks.streamDocumentZip.mock.calls
-    expect(options.sourceDescription).toBe('Laporan Kegiatan (filter aktif klien)')
-    expect(options.filename).toContain('Laporan Kegiatan')
-  })
-
-  it('rejects an unknown scope value', async () => {
+  it('menolak scope lain, tanpa scope (dulu Laporan Kegiatan), dan dokumen tambahan KSBU', async () => {
+    for (const isi of [{}, { scope: 'final' }, { scope: 'monitoring', manual_arsip_ids: [DOC_A] }]) {
+      const ditolak = await kegiatanHandler({
+        request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], ...isi }),
+      })
+      expect(ditolak.status).toBe(400)
+    }
     const response = await kegiatanHandler({
       request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], scope: 'semua' }),
     })
@@ -309,7 +301,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
       .mockReturnValueOnce(chainable([documentRow({ id: DOC_A })]))
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A, DOC_B] }),
+      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A, DOC_B], scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(200)
@@ -321,7 +313,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     mocks.dbSelect.mockReturnValueOnce(chainable([]))
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A] }),
+      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(200)
@@ -332,7 +324,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     const ids = Array.from({ length: 501 }, (_, i) => `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`)
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: ids }),
+      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: ids, scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(413)
@@ -343,7 +335,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
     mocks.getLocalServerSession.mockResolvedValue(null)
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A] }),
+      request: postRequest('http://localhost/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(401)
@@ -351,7 +343,7 @@ describe('POST /api/laporan/kegiatan.export-zip', () => {
 
   it('rejects a bad Origin before authorization', async () => {
     const response = await kegiatanHandler({
-      request: postRequest('http://evil.test/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A] }),
+      request: postRequest('http://evil.test/api/laporan/kegiatan.export-zip', { dokumen_ids: [DOC_A], scope: 'monitoring' }),
     })
 
     expect(response.status).toBe(403)
@@ -403,7 +395,7 @@ describe('?mode=rencana (saya dan kegiatan)', () => {
       .mockReturnValueOnce(chainable([documentRow({ id: DOC_A })]))
 
     const response = await kegiatanHandler({
-      request: postRequest('http://localhost/api/laporan/kegiatan/export-zip?mode=rencana', { dokumen_ids: [DOC_A, DOC_B] }),
+      request: postRequest('http://localhost/api/laporan/kegiatan/export-zip?mode=rencana', { dokumen_ids: [DOC_A, DOC_B], scope: 'monitoring' }),
     })
 
     const { bagian } = await response.json()
@@ -447,7 +439,7 @@ describe('extractContentDispositionFilename', () => {
   })
 })
 
-describe('Ekspor Semua File (ZIP) buttons + dialog (/pegawai/laporan/saya, /pegawai/laporan/kegiatan)', () => {
+describe('Ekspor Semua File (ZIP) buttons + dialog', () => {
   // D-31: ekspor diunduh secara bawaan browser lewat tiket, bukan fetch + blob
   // (lihat src/lib/export/download-ticket.ts). Pembagiannya dihitung server.
   it('/pegawai/laporan/saya mengekspor dokumen hasil filter', () => {
@@ -458,18 +450,6 @@ describe('Ekspor Semua File (ZIP) buttons + dialog (/pegawai/laporan/saya, /pega
     expect(source).toContain('body={{ dokumen_ids: filtered.map((dok) => dok.id) }}')
     expect(source).toContain('disabled={exportCount === 0}')
     expect(source).toContain('exportCount={filtered.length}')
-    expect(source).not.toContain('> 500')
-  })
-
-  it('/pegawai/laporan/kegiatan mengekspor dokumen kegiatan yang sedang dibuka, termasuk dokumen tambahan (D-29)', () => {
-    const source = readFileSync('src/routes/pegawai/laporan/kegiatan.tsx', 'utf8')
-
-    expect(source).toContain('Ekspor Semua File (ZIP)')
-    expect(source).toContain('endpoint="/api/laporan/kegiatan/export-zip"')
-    expect(source).toContain("const exportDocumentIds = selectedDocuments.filter(dok => dok.sumber !== 'MANUAL').map(dok => dok.id)")
-    expect(source).toContain("const exportManualArsipIds = selectedDocuments.filter(dok => dok.sumber === 'MANUAL').map(dok => dok.id)")
-    expect(source).toContain('exportBody={{ dokumen_ids: exportDocumentIds, manual_arsip_ids: exportManualArsipIds }}')
-    expect(source).toContain('exportCount={selectedDocuments.length}')
     expect(source).not.toContain('> 500')
   })
 

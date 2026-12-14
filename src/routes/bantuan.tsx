@@ -134,7 +134,13 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'pegawai-laporan',
     category: 'PEGAWAI',
     question: 'Di mana saya bisa melihat rekap dokumen dan realisasi saya?',
-    answer: 'Gunakan menu "Laporan Saya" untuk melihat rekap dokumen pribadi. Jika Anda ditugaskan sebagai Penanggung Jawab Kegiatan, gunakan menu "Laporan Kegiatan" untuk rekap tingkat kegiatan.',
+    answer: 'Gunakan menu "Laporan Saya" untuk melihat rekap dokumen pribadi. PJ Kegiatan dan Kepala Sub Bagian Umum juga punya menu "Laporan Kinerja" berisi dokumen selesai dari semua kegiatan.',
+  },
+  {
+    id: 'pegawai-laporan-kinerja',
+    category: 'PEGAWAI',
+    question: 'Saya PJ Kegiatan, ke mana pindahnya Laporan Kegiatan?',
+    answer: 'Laporan Kegiatan sudah digabung ke menu "Laporan Kinerja". Pilih "Kegiatan yang saya pimpin" di bawah pilihan periode untuk melihat isi yang sama seperti dulu. Tombol "Bagikan Tautan" dan "Unduh ZIP" ada di daftar fungsi, daftar kegiatan, dan daftar dokumen; isinya dokumen yang sedang tampil. Tautan yang dulu Anda buat dari Laporan Kegiatan tetap berlaku dan ada di "Riwayat Tautan".',
   },
   {
     id: 'ppk-validasi',

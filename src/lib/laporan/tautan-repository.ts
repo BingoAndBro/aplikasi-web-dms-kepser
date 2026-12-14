@@ -14,7 +14,6 @@ import { auditLog } from '#/db/schema/audit'
 import { users } from '#/db/schema/auth'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import {
-  ketuaTimAssignments,
   masterDetailPermintaan,
   masterFungsi,
   masterJenisPermintaan,
@@ -27,12 +26,11 @@ import { manualArsipEffectiveStatusArsip } from '#/lib/archive/manual-arsip-effe
 import { DOC_STATUS } from '#/lib/constants/document-status'
 import { parseLampiranUrls } from '#/lib/dokumen'
 import type { DokumenRow } from '#/lib/dokumen/types'
-import { LAPORAN_KEGIATAN_SCOPE_STATUSES } from '#/lib/laporan/kegiatan-scope'
 
 /**
  * Akses basis data untuk Tautan Laporan (lihat src/lib/laporan/tautan.ts).
  * Kueri pembatasan di sini meniru persis kondisi endpoint ekspor ZIP yang
- * sudah ada (saya.export-zip.ts, kegiatan.export-zip.ts) dan GET
+ * sudah ada (saya.export-zip.ts) dan GET
  * /api/laporan/kinerja; ubah bersama bila aturan cakupan laporan berubah.
  */
 
@@ -48,47 +46,6 @@ export async function selectSayaDokumenIds(userId: string, ids: readonly string[
       inArray(dokumenTransaksi.id, [...ids]),
       eq(dokumenTransaksi.createdBy, userId),
       inArray(dokumenTransaksi.status, [DOC_STATUS.COMPLETED, DOC_STATUS.TERSIMPAN]),
-    ))
-  return rows.map(row => row.id)
-}
-
-export async function selectKetuaTimKegiatanIds(userId: string): Promise<string[]> {
-  const rows = await db
-    .select({ kegiatanId: ketuaTimAssignments.kegiatanId })
-    .from(ketuaTimAssignments)
-    .where(eq(ketuaTimAssignments.userId, userId))
-  return rows.map(row => row.kegiatanId)
-}
-
-/** Laporan Kegiatan: kegiatan yang dipimpin, scope final (= kegiatan.export-zip.ts). */
-export async function selectKegiatanDokumenIds(
-  kegiatanIds: readonly string[],
-  ids: readonly string[],
-): Promise<string[]> {
-  if (ids.length === 0 || kegiatanIds.length === 0) return []
-  const rows = await db
-    .select({ id: dokumenTransaksi.id })
-    .from(dokumenTransaksi)
-    .where(and(
-      inArray(dokumenTransaksi.id, [...ids]),
-      inArray(dokumenTransaksi.kegiatanJenisId, [...kegiatanIds]),
-      inArray(dokumenTransaksi.status, [...LAPORAN_KEGIATAN_SCOPE_STATUSES.final]),
-    ))
-  return rows.map(row => row.id)
-}
-
-/** Dokumen tambahan KSBU dari kegiatan yang dipimpin (= loadManualArsipExportRows). */
-export async function selectManualArsipIdsByKegiatan(
-  kegiatanIds: readonly string[],
-  ids: readonly string[],
-): Promise<string[]> {
-  if (ids.length === 0 || kegiatanIds.length === 0) return []
-  const rows = await db
-    .select({ id: manualArsip.id })
-    .from(manualArsip)
-    .where(and(
-      inArray(manualArsip.id, [...ids]),
-      inArray(manualArsip.kegiatanId, [...kegiatanIds]),
     ))
   return rows.map(row => row.id)
 }
@@ -197,16 +154,21 @@ export async function loadDriveRingkasanByTautanIds(
   }]))
 }
 
+/** Laporan Kegiatan sudah digabung ke Laporan Kinerja, jadi tautan lamanya tampil di riwayat yang sama. */
+const sumberRiwayat = (sumber: LaporanTautanSumber): LaporanTautanSumber[] =>
+  sumber === 'LAPORAN_KINERJA' ? ['LAPORAN_KINERJA', 'LAPORAN_KEGIATAN'] : [sumber]
+
 export async function listTautanByCreator(
   userId: string,
   sumber: LaporanTautanSumber | undefined,
+  executor: TautanRepositoryExecutor = db,
 ): Promise<LaporanTautan[]> {
-  return db
+  return executor
     .select()
     .from(laporanTautan)
     .where(and(
       eq(laporanTautan.createdBy, userId),
-      sumber ? eq(laporanTautan.sumber, sumber) : undefined,
+      sumber ? inArray(laporanTautan.sumber, sumberRiwayat(sumber)) : undefined,
     ))
     .orderBy(desc(laporanTautan.createdAt))
     .limit(100)

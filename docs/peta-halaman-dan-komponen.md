@@ -32,8 +32,8 @@ PJ Kegiatan tidak punya prefiks route sendiri. Halamannya berada di bawah `/pega
 | Pegawai | Log Aktivitas | `/pegawai/activity-log` | `routes/pegawai/activity-log.tsx` | `activity-log/ActivityLogView` (`scope="self"`) | `pegawai/50-log-aktivitas.png` |
 | PJ Kegiatan | Penambahan Dokumen (wizard) | `/pegawai/penambahan-dokumen` | `routes/pegawai/penambahan-dokumen.tsx` | `StepIndicator`, `form/StepFungsiTanggal`, `form/StepKegiatan`, `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `ConfirmDialog` | tidak dipotret |
 | PJ Kegiatan | Revisi Dokumen yang ditambahkan sendiri | `/pegawai/dokumen/:id/revisi` | `routes/pegawai/dokumen/$id/revisi.tsx` → `components/dokumen/RevisiKetuaTim.tsx` | `form/IsianKetuaTim`, `KelengkapanChecklist` (`maxDokumen`), `LabelKetuaTim`, `BatalkanDokumenButton`, `ActivityLog`, `ConfirmDialog` | tidak dipotret |
-| PJ Kegiatan | Monitoring Dokumen Tim | `/pegawai/monitoring-dokumen-tim` | `routes/pegawai/monitoring-dokumen-tim.tsx` | `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `SummaryCard` (dari `kinerja/MonitoringRealisasiView`) | `ketua-tim/01-…`, `02-…` |
-| PJ Kegiatan | Laporan Kegiatan | `/pegawai/laporan/kegiatan` | `routes/pegawai/laporan/kegiatan.tsx` | `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `arsip/ManualArsipDetailDialog`, `SummaryCard` | `ketua-tim/03-…` s.d. `05-…`, `11-…` |
+| PJ Kegiatan | Monitoring Dokumen Tim | `/pegawai/monitoring-dokumen-tim` | `routes/pegawai/monitoring-dokumen-tim.tsx` | `laporan/FilterToolbar`, `laporan/ExportZipDialog`, `dokumen/DokumenDetailDialog`, `SummaryCard` (dari `kinerja/bagian-laporan`) | `ketua-tim/01-…`, `02-…` |
+| PJ Kegiatan, KSBU | Laporan Kinerja | `/pegawai/laporan/kinerja` | `routes/pegawai/laporan/kinerja.tsx` | `kinerja/MonitoringRealisasiView` (`scope="laporan_kinerja"`), `kinerja/SaringanKegiatan` (hanya PJ Kegiatan), `kinerja/AksiLaporanKinerja` | `ketua-tim/03-…` s.d. `05-…`, `11-…` (halaman Laporan Kegiatan lama) |
 | PJ Kegiatan | Pembersihan Dokumen (Non-Material) | `/pegawai/pembersihan-dokumen` | `routes/pegawai/pembersihan-dokumen.tsx` | `ui/ConfirmDialog` (`requireTyped`), `dokumen/DokumenDetailDialog` | `ketua-tim/06-…` s.d. `09-…` |
 | PPK | Dashboard PPK | `/ppk` | `routes/ppk/index.tsx` | `RoleDashboardPrimitives` | `ppk/01-dashboard.png` |
 | PPK | Validasi Dokumen | `/ppk/inbox` | `routes/ppk/inbox.tsx` | `workflow/PpkPpspmPagePrimitives` | `ppk/02-validasi-dokumen.png` |
@@ -168,44 +168,46 @@ Setiap halaman adalah berkas terpisah, dengan sumber data (`/ppk/inbox`, `/ppk/t
 
 ### D. Monitoring/laporan berbasis `MonitoringRealisasiView` (satu komponen)
 
-**Komponen bersama:** `components/kinerja/MonitoringRealisasiView.tsx` (1.953 baris) dan `components/kinerja/monitoringRealisasiNavigation.ts`. Di dalamnya dipakai `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `dokumen/DokumenDetailDialog`, dan `arsip/ManualArsipDetailDialog`.
+**Komponen bersama:** `components/kinerja/MonitoringRealisasiView.tsx` (tingkat fungsi, kegiatan, komponen, dan pegawai), `DaftarDokumenKegiatan.tsx` (daftar dokumen satu kegiatan), `FilterLanjutanDokumen.tsx`, `SaringanKegiatan.tsx`, `AksiLaporanKinerja.tsx`, `bagian-laporan.tsx` (kartu dan potongan tampilan bersama), dan `monitoringRealisasiNavigation.ts`. Di dalamnya dipakai `laporan/PeriodeSelector`, `laporan/FilterToolbar`, `dokumen/DokumenDetailDialog`, dan `arsip/ManualArsipDetailDialog`.
 
-**Anggota:** `routes/ppk/monitoring-realisasi.tsx`, `routes/ppspm/monitoring-realisasi.tsx`, dan `routes/penanggung-jawab-kinerja/laporan-kinerja.tsx`. Ketiganya mendeklarasikan parameter URL yang sama (`fungsiId`, `kegiatanId`, `komponenId`, `groupBy`, `pegawaiId`, `periode`, `tahun`, `triwulan`, `bulan`, `dari`, `sampai`). `diff` route PPK dengan PPSPM hanya menunjukkan perbedaan path dan nama fungsi.
+**Anggota:** `routes/ppk/monitoring-realisasi.tsx`, `routes/ppspm/monitoring-realisasi.tsx`, `routes/penanggung-jawab-kinerja/laporan-kinerja.tsx`, dan `routes/pegawai/laporan/kinerja.tsx`. Semuanya mendeklarasikan parameter URL yang sama (`fungsiId`, `kegiatanId`, `komponenId`, `groupBy`, `pegawaiId`, `periode`, `tahun`, `triwulan`, `bulan`, `dari`, `sampai`); halaman Pegawai menambah `kegiatan=saya`. `diff` route PPK dengan PPSPM hanya menunjukkan perbedaan path dan nama fungsi.
 
 **Yang berbeda (hanya lewat props):**
 
-| Aspek | Nominal Realisasi (PPK, PPSPM) | Laporan Kinerja (PJ Kinerja) |
+| Aspek | Nominal Realisasi (PPK, PPSPM) | Laporan Kinerja (PJ Kinerja, PJ Kegiatan, KSBU) |
 |---|---|---|
 | Judul | "Monitoring Nominal Realisasi" | bawaan "Laporan Kinerja" |
 | `scope` | tidak diisi | `"laporan_kinerja"` (dikirim ke `/laporan/kinerja?scope=`) |
 | Kedalaman drill-down | Fungsi → Kegiatan → **Komponen** → Dokumen | Fungsi → Kegiatan → Dokumen (`stopAtKegiatan`, D-30) |
 | Catatan cakupan | Material Selesai + dokumen tambahan KSBU; dokumen dari berkas dimusnahkan **tidak ditampilkan** | Material Selesai + Non-Material Tersimpan + tambahan KSBU; dokumen dari berkas dimusnahkan **tetap ditampilkan**, tetapi nominalnya tidak dihitung |
 
-Mode "per pegawai" (`groupBy=pegawai`) tersedia di ketiga route, karena ketiganya meneruskan `onSelectPegawai`/`onSelectGroupBy` dari `createMonitoringRealisasiHandlers`. Kode komponen ini tidak memuat tombol Ekspor ZIP.
+| Filter Lanjutan daftar dokumen | tidak ada | Jenis dokumen, Komponen, Jenis, Kategori, Detail Permintaan, Pembuat, Urutkan |
+| Tautan dan ZIP | tidak ada | Bagikan Tautan, Riwayat Tautan, dan Unduh ZIP di semua tingkat |
+
+Mode "per pegawai" (`groupBy=pegawai`) tersedia di semua route, karena semuanya meneruskan `onSelectPegawai`/`onSelectGroupBy` dari `createMonitoringRealisasiHandlers`.
 
 Dokumen tambahan PJ Kegiatan diberi label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`), dan setiap total menyebut porsinya, misalnya "termasuk Rp8.000.000 ditambahkan PJ Kegiatan" (`lib/laporan/porsi-ketua-tim.ts`).
 
 ### E. Laporan halaman Pegawai/PJ Kegiatan (mirip, kode terpisah)
 
-**Komponen bersama:** `components/laporan/ExportZipDialog.tsx`, `components/laporan/FilterToolbar.tsx`, `components/laporan/PeriodeSelector.tsx`, `components/dokumen/DokumenDetailDialog.tsx`, `components/dokumen/LampiranDibersihkanBadge.tsx`, `PegawaiPanel`, dan `SummaryCard` (diimpor dari `kinerja/MonitoringRealisasiView.tsx`).
+**Komponen bersama:** `components/laporan/ExportZipDialog.tsx`, `components/laporan/FilterToolbar.tsx`, `components/laporan/PeriodeSelector.tsx`, `components/dokumen/DokumenDetailDialog.tsx`, `components/dokumen/LampiranDibersihkanBadge.tsx`, `PegawaiPanel`, dan `SummaryCard` (diimpor dari `kinerja/bagian-laporan.tsx`).
 
-**Anggota:** `routes/pegawai/laporan/saya.tsx` (592 baris), `routes/pegawai/laporan/kegiatan.tsx` (1.440 baris), `routes/pegawai/monitoring-dokumen-tim.tsx` (770 baris).
+**Anggota:** `routes/pegawai/laporan/saya.tsx` dan `routes/pegawai/monitoring-dokumen-tim.tsx`. `routes/pegawai/laporan/kegiatan.tsx` hanya mengalihkan ke Laporan Kinerja dengan saringan "Kegiatan yang saya pimpin".
 
 **Yang berbeda:**
 
-| Aspek | Laporan Saya | Laporan Kegiatan | Monitoring Dokumen Tim |
-|---|---|---|---|
-| Filter periode | `PeriodeSelector`, bawaan **BULANAN** | `PeriodeSelector`, bawaan **TRIWULAN** | **tidak ada** `PeriodeSelector`; hanya rentang "Tanggal Dokumen Dari/Sampai" (`DatePicker`) |
-| Filter lain | `HierarchicalFilter` (Fungsi, Kegiatan; rentang tanggal disembunyikan dengan `showDateRange={false}`), Status | `FilterToolbar`: Fungsi, Komponen, Jenis, Kategori, Detail Permintaan, Pembuat, Status, rentang tanggal, Urutkan | `FilterToolbar`: Kegiatan, Pembuat, Posisi Dokumen, "Tertahan (belum selesai)", rentang tanggal, Urutkan |
-| Kolom | Judul Dokumen, Kegiatan, Status, Tanggal, Aksi | Tingkat kegiatan: Kegiatan, Fungsi, Jumlah Dokumen, Nominal Realisasi, Tanggal Terakhir, Aksi. Tingkat dokumen: Judul, Jenis Scope, Status, Tanggal Dokumen, Nominal Realisasi, Aksi | Judul Dokumen, Kegiatan, Posisi Saat Ini, Aktivitas Terakhir, Aksi |
-| Kartu ringkasan | — | 4 `SummaryCard` (mis. Total Nominal Realisasi, Dokumen Material/Non-Material) | 4 `SummaryCard` posisi (Validasi PPK, Persetujuan PPSPM, Perlu Revisi, Selesai) |
-| Pop-up detail | `DokumenDetailDialog` | `DokumenDetailDialog` + `ManualArsipDetailDialog` (dokumen tambahan KSBU) | `DokumenDetailDialog` |
-| Periode di URL | tidak dibaca (tanpa `validateSearch`) | tidak dibaca (`validateSearch` hanya `kegiatanId`) | — |
+| Aspek | Laporan Saya | Monitoring Dokumen Tim |
+|---|---|---|
+| Filter periode | `PeriodeSelector`, bawaan **BULANAN** | **tidak ada** `PeriodeSelector`; hanya rentang "Tanggal Dokumen Dari/Sampai" (`DatePicker`) |
+| Filter lain | `HierarchicalFilter` (Fungsi, Kegiatan; rentang tanggal disembunyikan dengan `showDateRange={false}`), Status | `FilterToolbar`: Kegiatan, Pembuat, Posisi Dokumen, "Tertahan (belum selesai)", rentang tanggal, Urutkan |
+| Kolom | Judul Dokumen, Kegiatan, Status, Tanggal, Aksi | Judul Dokumen, Kegiatan, Posisi Saat Ini, Aktivitas Terakhir, Aksi |
+| Kartu ringkasan | — | 4 `SummaryCard` posisi (Validasi PPK, Persetujuan PPSPM, Perlu Revisi, Selesai) |
+| Pop-up detail | `DokumenDetailDialog` | `DokumenDetailDialog` |
+| Periode di URL | tidak dibaca (tanpa `validateSearch`) | — |
 
-Ketiganya memakai label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`); Laporan Kegiatan juga menyebut porsi nominalnya di kartu Total Nominal Realisasi.
+Keduanya memakai label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`).
 
 **Tampak mirip, kode terpisah:**
-- **Laporan Kegiatan vs Laporan Kinerja.** Keduanya punya catatan cakupan yang hampir sama, tetapi Laporan Kegiatan ditulis di berkas sendiri. Laporan Kegiatan tidak memakai `MonitoringRealisasiView`; ia hanya mengimpor `SummaryCard` dari sana.
 - **Pembersihan Dokumen PJ Kegiatan** (`pegawai/pembersihan-dokumen.tsx`) memakai `DokumenDetailDialog` dan `DatePicker` seperti kelompok ini, tetapi bukan halaman laporan.
 
 ### F. Arsip/berkas KSBU
@@ -288,13 +290,13 @@ Halaman lain yang memakai sebagian primitif ini: `kasubag/inbox.tsx`, `kasubag/d
   - `ConfirmProvider`/`useConfirm()` adalah versi imperatif, dipakai di `AttachmentViewer`.
 - **Tampak mirip, kode terpisah.** Profil memakai `ui/AppDialog`, bukan `ConfirmDialog`.
 
-**K2. Pop-up detail dokumen.** Komponennya `components/dokumen/DokumenDetailDialog.tsx`, yang merender `AttachmentViewer` dan `ActivityLog`. Dipakai oleh Laporan Saya, Laporan Kegiatan, Monitoring Dokumen Tim, Pembersihan Dokumen, dan `MonitoringRealisasiView` (Nominal Realisasi, Laporan Kinerja). Untuk dokumen tambahan KSBU dipakai `components/arsip/ManualArsipDetailDialog.tsx` (Laporan Kegiatan, `MonitoringRealisasiView`).
+**K2. Pop-up detail dokumen.** Komponennya `components/dokumen/DokumenDetailDialog.tsx`, yang merender `AttachmentViewer` dan `ActivityLog`. Dipakai oleh Laporan Saya, Monitoring Dokumen Tim, Pembersihan Dokumen, dan `MonitoringRealisasiView` (Nominal Realisasi, Laporan Kinerja). Untuk dokumen tambahan KSBU dipakai `components/arsip/ManualArsipDetailDialog.tsx` (`MonitoringRealisasiView`).
 
 Tampak mirip, kode terpisah: pop-up detail dokumen di Detail Berkas (`kasubag-…/22b-…`) adalah fungsi lokal `DocumentMetadataDialog` di `kasubag/berkas/$id.tsx`, bukan `DokumenDetailDialog`.
 
-**K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kegiatan, Monitoring Dokumen Tim, Detail Berkas ("Ekspor ZIP Berkas"), dan halaman tautan ("Unduh Semua (ZIP)"). Bila isinya lebih dari 500 dokumen atau 2 GB, dialog menampilkan daftar bagian dengan tombol Unduh masing-masing.
+**K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kinerja, Monitoring Dokumen Tim, Detail Berkas ("Ekspor ZIP Berkas"), dan halaman tautan ("Unduh Semua (ZIP)"). Bila isinya lebih dari 500 dokumen atau 2 GB, dialog menampilkan daftar bagian dengan tombol Unduh masing-masing.
 
-**K4. Bagikan Tautan dan Riwayat Tautan.** `components/laporan/BagikanTautan.tsx` (dialog buat) dan `RiwayatTautanDialog.tsx`, dipakai Laporan Saya, Laporan Kegiatan, dan Laporan Kinerja. Keduanya memakai `RincianTautanDrive.tsx` (link per dokumen) dan `EmailLuarTautan.tsx`; kolom email pegawainya `components/google-drive/FormulirEmailArsip.tsx`, sama dengan di Profil.
+**K4. Bagikan Tautan dan Riwayat Tautan.** `components/laporan/BagikanTautan.tsx` (dialog buat) dan `RiwayatTautanDialog.tsx`, dipakai Laporan Saya dan Laporan Kinerja. Keduanya memakai `RincianTautanDrive.tsx` (link per dokumen) dan `EmailLuarTautan.tsx`; kolom email pegawainya `components/google-drive/FormulirEmailArsip.tsx`, sama dengan di Profil.
 
 **K5. Kartu "Arsip Kantor di Google Drive".** `components/dashboard/KartuArsipDrive.tsx`, di lima beranda selain Admin.
 
@@ -312,7 +314,7 @@ Login, Profil, Bantuan, Forbidden, Pengklasifikasian KSBU (secara struktur terma
 | B. Penyunting revisi | Halaman Revisi — tab Metadata & Lampiran | `pegawai/32-revisi-dokumen-tab-lampiran.png` | Menampilkan `AttachmentEditor`; Ajukan Ulang PPK dan Edit tidak dipotret |
 | C. Daftar alur kerja | Validasi Dokumen (PPK) | `ppk/02-validasi-dokumen.png` | Memakai semua primitif termasuk `WorkflowPagination` |
 | D. `MonitoringRealisasiView` | Nominal Realisasi — per fungsi (PPK) | `ppk/13-nominal-realisasi-per-fungsi.png` | Tampilan awal komponen; drill-down ke Komponen hanya ada di varian ini |
-| E. Laporan Pegawai/PJ Kegiatan | Laporan Kegiatan | `ketua-tim/03-laporan-kegiatan.png` | Memuat `PeriodeSelector`, `FilterToolbar`, dan tabel. **Lihat catatan di bawah:** gambar ini menampilkan mode Triwulan, bukan Tahunan |
+| E. Laporan Pegawai/PJ Kegiatan | Laporan Saya | `pegawai/40-laporan-saya.png` | Memuat `PeriodeSelector`, filter, dan tabel. **Lihat catatan di bawah:** gambar ini menampilkan mode Bulanan, bukan Tahunan |
 | F. Arsip KSBU | Berkas Terbuka | `kepala-sub-bagian-umum/20-berkas-terbuka.png` | Pola daftar berkas paling dasar |
 | G. Data master Admin | Master Kegiatan | `admin/12-master-kegiatan.png` | Varian "standar" (filter induk + relasi) yang dipakai 4 dari 8 halaman master |
 | H. Wizard | Ajukan Dokumen (Material) — Informasi Dasar (terisi) | `pegawai/03-ajukan-dokumen-material-langkah-1-terisi.png` | Memperlihatkan `StepIndicator` dan langkah form bersama |
@@ -327,9 +329,9 @@ Login, Profil, Bantuan, Forbidden, Pengklasifikasian KSBU (secara struktur terma
 | Gambar | Keterangan INDEX.md | Yang tampil di gambar |
 |---|---|---|
 | `pegawai/40-laporan-saya.png` | Laporan Saya (Tahunan) | **Bulanan · Oktober 2026** |
-| `ketua-tim/03-laporan-kegiatan.png` | Laporan Kegiatan (Tahunan) | **Triwulan · TW4 Okt–Des 2026** |
+| `ketua-tim/03-laporan-kegiatan.png` (halamannya sudah digabung ke Laporan Kinerja) | Laporan Kegiatan (Tahunan) | **Triwulan · TW4 Okt–Des 2026** |
 
-Penyebabnya: `capture.mjs` (baris 392 dan 411) membuka halaman dengan `?periode=TAHUNAN&tahun=2026`. Namun `routes/pegawai/laporan/saya.tsx` tidak punya `validateSearch`, dan `routes/pegawai/laporan/kegiatan.tsx` hanya membaca `kegiatanId`. Periode disimpan di state lokal (`defaultPeriode('BULANAN')` dan `defaultPeriode('TRIWULAN')`), jadi halaman selalu dibuka dengan mode bawaannya. Gambar Nominal Realisasi dan Laporan Kinerja tidak terkena masalah ini, karena route-nya membaca `periode` dari URL.
+Penyebabnya: `capture.mjs` (baris 392 dan 411) membuka halaman dengan `?periode=TAHUNAN&tahun=2026`. Namun `routes/pegawai/laporan/saya.tsx` tidak punya `validateSearch`, dan `routes/pegawai/laporan/kegiatan.tsx` (waktu itu) hanya membaca `kegiatanId`. Periode disimpan di state lokal (`defaultPeriode('BULANAN')` dan `defaultPeriode('TRIWULAN')`), jadi halaman selalu dibuka dengan mode bawaannya. Gambar Nominal Realisasi dan Laporan Kinerja tidak terkena masalah ini, karena route-nya membaca `periode` dari URL.
 
 ---
 

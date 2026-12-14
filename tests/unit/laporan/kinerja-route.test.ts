@@ -49,6 +49,12 @@ vi.mock('#/db/client', () => ({
   },
 }))
 
+// Matriks haknya (termasuk PJ Kegiatan) diuji dengan aturan asli di hak-laporan-kinerja.test.ts.
+vi.mock('#/lib/laporan/hak-laporan-kinerja', () => ({
+  bisaBukaLaporanKinerja: async ({ roles }: { roles: string[] }) => roles.includes('PENANGGUNG_JAWAB_KINERJA'),
+  ambilKegiatanDipimpin: async () => [],
+}))
+
 import { Route as LaporanKinerjaRoute } from '#/routes/api/laporan/kinerja'
 
 type RouteGetHandler = (args: {
@@ -141,6 +147,7 @@ describe('Laporan Kinerja API route', () => {
       truncated: false,
       final_statuses: NARROW_FINAL_STATUSES,
       tahun_tersedia: [],
+      pj_kegiatan: false,
     })
     expect(body.dokumen).toHaveLength(2)
     expect(body.dokumen.map((row: { status: string }) => row.status)).toEqual(['COMPLETED', 'COMPLETED'])

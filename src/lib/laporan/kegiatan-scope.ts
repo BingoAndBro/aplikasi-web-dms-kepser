@@ -1,22 +1,14 @@
-// Dipakai server (api/laporan/kegiatan + export-zip) dan klien (Laporan
-// Kegiatan, Monitoring Dokumen Tim) -- jangan impor modul server di sini.
+// Dipakai server (api/laporan/kegiatan + export-zip) dan klien (Monitoring
+// Dokumen Tim, Laporan Kinerja) -- jangan impor modul server di sini.
 
 /**
- * `final`  -> Laporan Kegiatan: hanya dokumen yang sudah final.
- * `monitoring` -> Monitoring Dokumen Tim: semua dokumen yang SUDAH DIAJUKAN, dari
- *             validasi PPK sampai selesai. DRAFT tidak pernah ikut karena
- *             belum diajukan (masih ranah pribadi pegawai).
+ * Monitoring Dokumen Tim: semua dokumen yang SUDAH DIAJUKAN, dari validasi PPK
+ * sampai selesai. DRAFT tidak pernah ikut karena belum diajukan (masih ranah
+ * pribadi pegawai).
  */
-export type LaporanKegiatanScope = 'final' | 'monitoring'
-
-export const LAPORAN_KEGIATAN_SCOPE_STATUSES = {
-  final: ['COMPLETED', 'TERSIMPAN'],
-  monitoring: ['IN_PPK_VALIDATION', 'IN_PPSPM_APPROVAL', 'NEED_REVISION', 'COMPLETED', 'TERSIMPAN'],
-} as const satisfies Record<LaporanKegiatanScope, readonly string[]>
-
-export function parseLaporanKegiatanScope(value: unknown): LaporanKegiatanScope {
-  return value === 'monitoring' ? 'monitoring' : 'final'
-}
+export const MONITORING_TIM_STATUSES = [
+  'IN_PPK_VALIDATION', 'IN_PPSPM_APPROVAL', 'NEED_REVISION', 'COMPLETED', 'TERSIMPAN',
+] as const
 
 export type PosisiDokumen =
   | 'DI_PPK'
@@ -52,21 +44,6 @@ export function getPosisiDokumen(dok: { status: string; revision_target?: string
     default:
       return null
   }
-}
-
-/**
- * Nominal yang dijumlahkan ke total realisasi Laporan Kegiatan — sama dengan
- * yang dihitung Nominal Realisasi (D-28): dokumen non-material tidak bernominal,
- * dan dokumen yang berkasnya sudah dimusnahkan (alur maupun tambahan KSBU)
- * tetap tampil di daftar tetapi nominalnya tidak lagi dihitung.
- */
-export function countedNominalRealisasi(dok: {
-  is_non_material: boolean
-  berkas_dimusnahkan?: boolean
-  nominal_realisasi: number | null
-}): number {
-  if (dok.is_non_material || dok.berkas_dimusnahkan) return 0
-  return dok.nominal_realisasi ?? 0
 }
 
 /** Keterangan di sel nominal untuk dokumen yang berkasnya dimusnahkan (D-28/D-29). */

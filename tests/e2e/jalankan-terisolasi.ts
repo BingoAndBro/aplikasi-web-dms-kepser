@@ -117,7 +117,7 @@ async function isiAlurArsipDrive({ databaseUrl, storageRoot, kataSandi, google }
         tanggal: '2026-12-01',
         nominalRealisasi: '500000',
         createdBy: pembuat,
-        lampiranUrls: [{ nama: `Kuitansi ${nama}.pdf`, url, kelengkapan_id: 'lainnya', uploaded_at: new Date().toISOString() }],
+        lampiranUrls: [{ nama: `Kuitansi ${nama}.pdf`, url, kelengkapan_id: randomUUID(), uploaded_at: new Date().toISOString() }],
       })
     }
 

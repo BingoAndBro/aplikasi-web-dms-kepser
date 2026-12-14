@@ -46,6 +46,8 @@ export type MenuGroup = {
 
 export { ROLE_DEFAULT_ROUTE }
 
+const GRUP_PJ_KEGIATAN = 'PJ Kegiatan'
+
 export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
   PEGAWAI: [
     {
@@ -62,11 +64,11 @@ export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
       ],
     },
     {
-      title: 'PJ Kegiatan',
+      title: GRUP_PJ_KEGIATAN,
       items: [
         { id: 'penambahan_dokumen_tim', label: 'Penambahan Dokumen', icon: FilePlus, to: ROUTES.PEGAWAI.PENAMBAHAN_DOKUMEN },
         { id: 'monitoring_dokumen_tim', label: 'Monitoring Dokumen Tim', icon: ListChecks, to: ROUTES.PEGAWAI.MONITORING_DOKUMEN_TIM },
-        { id: 'laporan_kegiatan', label: 'Laporan Kegiatan', icon: BarChart3, to: ROUTES.PEGAWAI.LAPORAN_KEGIATAN },
+        { id: 'laporan_kinerja', label: 'Laporan Kinerja', icon: BarChart3, to: ROUTES.PEGAWAI.LAPORAN_KINERJA },
         { id: 'pembersihan_dokumen', label: 'Pembersihan Dokumen', icon: Trash2, to: ROUTES.PEGAWAI.PEMBERSIHAN_DOKUMEN },
       ],
     },
@@ -226,4 +228,27 @@ export const NAV_CONFIG: Record<RoleName, MenuGroup[]> = {
       ],
     },
   ],
+}
+
+/** Laporan Kinerja di menu Pegawai: PJ Kegiatan dan pemegang peran Kasubag (penentu sebenarnya di server). */
+export function lihatLaporanKinerjaPegawai({ pjKegiatan, roles }: { pjKegiatan: boolean; roles: readonly RoleName[] }): boolean {
+  return pjKegiatan || roles.includes('KEPALA_SUB_BAGIAN_UMUM')
+}
+
+/**
+ * Menu yang tampil untuk peran aktif. Grup PJ Kegiatan di menu Pegawai mengikuti penugasan, bukan peran;
+ * Kasubag yang bukan PJ Kegiatan hanya mendapat Laporan Kinerja dari grup itu.
+ */
+export function menuTerlihat(
+  peranAktif: RoleName,
+  pengguna: { pjKegiatan: boolean; roles: readonly RoleName[] },
+): MenuGroup[] {
+  const groups = NAV_CONFIG[peranAktif] ?? []
+  if (peranAktif !== 'PEGAWAI' || pengguna.pjKegiatan) return groups
+
+  return groups.flatMap((group) => {
+    if (group.title !== GRUP_PJ_KEGIATAN) return [group]
+    if (!lihatLaporanKinerjaPegawai(pengguna)) return []
+    return [{ title: 'Laporan', items: group.items.filter(item => item.id === 'laporan_kinerja') }]
+  })
 }

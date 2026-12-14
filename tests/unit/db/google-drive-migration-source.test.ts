@@ -157,7 +157,7 @@ describe('konstanta akses DRIVE (section 01)', () => {
 
   it('createTautanRequestSchema menerima akses DRIVE sejak section 08, nilai lain tetap ditolak', () => {
     const base = {
-      sumber: 'LAPORAN_KEGIATAN',
+      sumber: 'LAPORAN_KINERJA',
       judul: 'Laporan',
       dokumen_ids: ['11111111-1111-4111-8111-111111111111'],
     }
@@ -165,5 +165,7 @@ describe('konstanta akses DRIVE (section 01)', () => {
     expect(createTautanRequestSchema.safeParse({ ...base, akses: 'DRIVE' }).success).toBe(true)
     expect(createTautanRequestSchema.safeParse({ ...base, akses: 'drive' }).success).toBe(false)
     expect(createTautanRequestSchema.safeParse({ ...base, akses: 'GOOGLE' }).success).toBe(false)
+    // Sumber lama hanya ada di tautan yang sudah dibuat.
+    expect(createTautanRequestSchema.safeParse({ ...base, sumber: 'LAPORAN_KEGIATAN' }).success).toBe(false)
   })
 })

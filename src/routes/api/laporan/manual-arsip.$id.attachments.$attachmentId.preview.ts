@@ -10,7 +10,7 @@ export const Route = createFileRoute('/api/laporan/manual-arsip/$id/attachments/
   server: {
     handlers: {
       GET: async ({ request, params }: { request: Request; params: Record<string, string> }) => {
-        const sessionOrResponse = await requireLaporanManualArsipSession(request, params.id)
+        const sessionOrResponse = await requireLaporanManualArsipSession(request)
         if (sessionOrResponse instanceof Response) return sessionOrResponse
 
         if (!isUuid(params.id) || !isUuid(params.attachmentId)) {

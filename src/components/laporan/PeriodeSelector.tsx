@@ -2,8 +2,8 @@
  * PeriodeSelector — pemilih periode laporan (Bulanan / Triwulan / Tahunan /
  * Seluruh Periode / Kustom).
  *
- * Dipakai di: Monitoring Nominal Realisasi, Laporan Kinerja, Laporan Saya &
- * Laporan Kegiatan. Default mode ditentukan oleh halaman pemakainya
+ * Dipakai di: Monitoring Nominal Realisasi, Laporan Kinerja, dan Laporan
+ * Saya. Default mode ditentukan oleh halaman pemakainya
  * (lihat defaultPeriode di lib/laporan/periode.ts).
  */
 import { useMemo } from 'react'

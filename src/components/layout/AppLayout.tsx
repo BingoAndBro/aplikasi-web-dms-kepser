@@ -443,6 +443,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           appSubtitle={appSubtitle}
           appTitle={appTitle}
           hasKetuaTimAssignment={chairmanKegiatan.length > 0}
+          userRoles={userRoles}
           staleNonMaterialCount={staleNonMaterialCount}
           mobileOpen={mobileSidebarOpen}
           onMobileOpenChange={setMobileSidebarOpen}

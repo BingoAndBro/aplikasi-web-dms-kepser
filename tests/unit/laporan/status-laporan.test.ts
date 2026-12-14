@@ -32,7 +32,6 @@ describe('status-laporan', () => {
 describe('report pages wire the Status filter and Material/Non-Material labels', () => {
   it.each([
     'src/routes/pegawai/laporan/saya.tsx',
-    'src/routes/pegawai/laporan/kegiatan.tsx',
   ])('%s filters by status and relabels its badge', (path) => {
     const source = readFileSync(path, 'utf8')
 
@@ -44,20 +43,15 @@ describe('report pages wire the Status filter and Material/Non-Material labels',
     expect(source).not.toContain("label: 'Tersimpan'")
   })
 
-  it('Laporan Kegiatan shows the Status filter on both the kegiatan list and the kegiatan detail', () => {
-    const source = readFileSync('src/routes/pegawai/laporan/kegiatan.tsx', 'utf8')
-
-    expect(source.match(/<LaporanStatusFilterField value=\{statusFilter\} onChange=\{onStatusFilterChange\} \/>/g)).toHaveLength(2)
-  })
-
   it('Laporan Kinerja stops at Kegiatan, relabels status, and shows the File Dibersihkan badge', () => {
     const source = readFileSync('src/components/kinerja/MonitoringRealisasiView.tsx', 'utf8')
 
     expect(source).toContain("const stopAtKegiatan = scope === 'laporan_kinerja'")
     expect(source).toMatch(/selectedKegiatan && !stopAtKegiatan && !selectedKomponen && \(\r?\n\s*<KomponenDetailView/)
-    expect(source).toContain('const STATUS_FILTER_OPTIONS = [...LAPORAN_STATUS_FILTER_OPTIONS]')
-    expect(source).toContain('<ReportStatusBadge status={row.status} />')
-    expect(source).not.toContain('<StatusBadge status={row.status} />')
-    expect(source.match(/lampiranDibersihkanAlasan=\{row\.lampiran_dibersihkan_alasan\}/g)).toHaveLength(2)
+    const daftar = readFileSync('src/components/kinerja/DaftarDokumenKegiatan.tsx', 'utf8')
+    expect(daftar).toContain('options={[...LAPORAN_STATUS_FILTER_OPTIONS]}')
+    expect(daftar).toContain('<ReportStatusBadge status={row.status} />')
+    expect(daftar).not.toContain('<StatusBadge status={row.status} />')
+    expect(daftar.match(/lampiranDibersihkanAlasan=\{row\.lampiran_dibersihkan_alasan\}/g)).toHaveLength(2)
   })
 })

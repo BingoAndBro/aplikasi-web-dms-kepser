@@ -16,6 +16,8 @@ export type MonitoringRealisasiSearch = {
   bulan?: number
   dari?: string
   sampai?: string
+  /** Laporan Kinerja di menu Pegawai: hanya kegiatan yang dipimpin pengguna. */
+  kegiatan?: 'saya'
 }
 
 export type MonitoringRealisasiHandlers = {
@@ -31,6 +33,8 @@ export type MonitoringRealisasiHandlers = {
   onSelectKegiatan: (fungsiId: string, kegiatanId: string | null) => void
   onSelectKomponen: (fungsiId: string, kegiatanId: string, komponenId: string | null) => void
   onSelectPeriode: (next: PeriodeValue) => void
+  kegiatanSaya: boolean
+  onSelectKegiatanSaya: (saya: boolean) => void
 }
 
 type PeriodeSearchFields = Pick<MonitoringRealisasiSearch, 'periode' | 'tahun' | 'triwulan' | 'bulan' | 'dari' | 'sampai'>
@@ -54,8 +58,8 @@ function periodeToSearch(periode: PeriodeValue): PeriodeSearchFields {
 
 /**
  * Builds the navigation props for {@link MonitoringRealisasiView}. The view is
- * shared by the PPK, Ppspm, and Penanggung Jawab Kinerja routes, so the
- * search-param wiring lives here to keep the three thin wrappers in sync.
+ * shared by the PPK, Ppspm, Penanggung Jawab Kinerja, and Pegawai routes, so the
+ * search-param wiring lives here to keep the thin wrappers in sync.
  *
  * `go` receives the next search object and is expected to call the route's
  * `navigate({ to, search })`.
@@ -75,10 +79,18 @@ export function createMonitoringRealisasiHandlers(
     sampai: search.sampai,
   })
 
-  // Every navigation stays on the same periode unless the user explicitly
-  // changes it, so the periode fields are spread into every `go()` call
-  // alongside the pegawai scope below.
-  const periodeScope: PeriodeSearchFields = periodeToSearch(periode)
+  // Every navigation stays on the same periode and kegiatan filter unless the
+  // user explicitly changes it, so these fields are spread into every `go()`
+  // call alongside the pegawai scope below.
+  const kegiatanScope: MonitoringRealisasiSearch = search.kegiatan ? { kegiatan: search.kegiatan } : {}
+  const periodeScope: MonitoringRealisasiSearch = { ...periodeToSearch(periode), ...kegiatanScope }
+
+  // Changing the periode or the kegiatan filter keeps the opened fungsi/kegiatan.
+  const drilldown: MonitoringRealisasiSearch = {
+    fungsiId: search.fungsiId,
+    kegiatanId: search.kegiatanId,
+    komponenId: search.komponenId,
+  }
 
   // In "pegawai" mode every drilldown level keeps the selected pegawai in the
   // URL so the back navigation lands on that pegawai instead of the root list.
@@ -115,12 +127,9 @@ export function createMonitoringRealisasiHandlers(
           : { ...pegawaiScope, ...periodeScope, fungsiId, kegiatanId },
       ),
     onSelectPeriode: (next) =>
-      go({
-        ...pegawaiScope,
-        fungsiId: search.fungsiId,
-        kegiatanId: search.kegiatanId,
-        komponenId: search.komponenId,
-        ...periodeToSearch(next),
-      }),
+      go({ ...pegawaiScope, ...drilldown, ...periodeToSearch(next), ...kegiatanScope }),
+    kegiatanSaya: search.kegiatan === 'saya',
+    onSelectKegiatanSaya: (saya) =>
+      go({ ...pegawaiScope, ...drilldown, ...periodeToSearch(periode), ...(saya ? { kegiatan: 'saya' } : {}) }),
   }
 }

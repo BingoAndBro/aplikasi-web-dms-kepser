@@ -12,6 +12,11 @@ export type LaporanKinerjaRow = {
   kegiatan_nama: string | null
   komponen_id: string | null
   komponen_nama: string | null
+  jenis_permintaan_id: string | null
+  kategori_permintaan_id: string | null
+  detail_permintaan_id: string | null
+  /** Nama paling rinci dokumen (namaLeafDokumen), untuk pencarian. */
+  leaf_node_nama: string | null
   tahun: number
   tanggal: string
   pengaju_id: string | null

@@ -14,7 +14,7 @@ import { BERKAS_DIMUSNAHKAN_DETAIL_MESSAGE, BERKAS_DIMUSNAHKAN_NOMINAL_SUFFIX } 
 
 /**
  * Pop up detail dokumen yang di-reuse di seluruh halaman laporan (Laporan
- * Bulanan, Laporan Kegiatan, Laporan Kinerja, Pembersihan Dokumen), meniru
+ * Saya, Laporan Kinerja, Pembersihan Dokumen), meniru
  * pola "Detail Dokumen Berkas" di halaman Berkas kasubag: metadata ringkas +
  * lampiran dengan tombol preview/download. Riwayat aktivitas hanya tampil
  * bila `showRiwayat` (dipakai Monitoring Dokumen Tim untuk melacak posisi dokumen).

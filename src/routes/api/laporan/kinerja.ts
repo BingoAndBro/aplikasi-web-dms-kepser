@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, desc, eq, gte, isNotNull, lte, notInArray, or } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, lte, notInArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '#/db/client'
@@ -7,18 +7,22 @@ import { berkasArsipItem } from '#/db/schema/arsip'
 import { users } from '#/db/schema/auth'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import {
+  masterDetailPermintaan,
   masterFungsi,
+  masterJenisPermintaan,
+  masterKategoriPermintaan,
   masterKegiatan,
   masterKomponen,
 } from '#/db/schema/master'
 import {
   getLocalServerSession,
   hasAnyLocalRole,
-  hasLocalRole,
 } from '#/lib/auth/local-server-auth'
 import { ARCHIVE_SOURCE_TYPE } from '#/lib/constants/archive-status'
 import { DOC_STATUS, DOKUMEN_JALUR_VALUES, type DokumenJalur } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
+import { namaLeafDokumen } from '#/lib/dokumen/nama-leaf'
+import { ambilKegiatanDipimpin, bisaBukaLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import {
   isManualArsipDestroyed,
   listManualRealisasiRows,
@@ -32,9 +36,10 @@ import {
 // yatim, bukan realisasi yang bisa dipertanggungjawabkan, jadi ikut dibuang
 // (lihat isNotNull(komponenId) di bawah). Dokumen non-material (TERSIMPAN)
 // tidak pernah punya nominal realisasi — hanya disertakan saat
-// ?scope=laporan_kinerja diminta oleh halaman Laporan Kinerja, dan scope itu
-// hanya diizinkan untuk PJ Kinerja (403 untuk PPK/PPSPM). Monitoring
-// Realisasi (PPK/PPSPM) hanya melihat dokumen material COMPLETED.
+// ?scope=laporan_kinerja diminta oleh halaman Laporan Kinerja. Scope itu
+// diizinkan menurut bisaBukaLaporanKinerja (PJ Kinerja, Kepala Sub Bagian Umum,
+// dan PJ Kegiatan; 403 untuk PPK/PPSPM). Monitoring Realisasi (PPK/PPSPM) hanya
+// melihat dokumen material COMPLETED.
 const ALL_LAPORAN_KINERJA_STATUSES = [
   DOC_STATUS.COMPLETED,
   DOC_STATUS.TERSIMPAN,
@@ -63,6 +68,11 @@ const laporanKinerjaRowSchema = z.object({
   kegiatan_nama: z.string().nullable(),
   komponen_id: z.string().nullable(),
   komponen_nama: z.string().nullable(),
+  jenis_permintaan_id: z.string().nullable(),
+  kategori_permintaan_id: z.string().nullable(),
+  detail_permintaan_id: z.string().nullable(),
+  /** Nama paling rinci (namaLeafDokumen), dipakai pencarian daftar dokumen. */
+  leaf_node_nama: z.string().nullable(),
   tahun: z.number(),
   tanggal: z.string(),
   pengaju_id: z.string().nullable(),
@@ -86,6 +96,8 @@ const laporanKinerjaResponseSchema = z.object({
     truncated: z.boolean(),
     final_statuses: z.array(z.enum(ALL_LAPORAN_KINERJA_STATUSES)),
     tahun_tersedia: z.array(z.number()),
+    /** Pengguna memimpin minimal satu kegiatan, jadi saringan `kegiatan=saya` berguna baginya. */
+    pj_kegiatan: z.boolean(),
   }),
 })
 
@@ -127,25 +139,25 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        if (
-          !hasAnyLocalRole(session, [
-            ROLES.PENANGGUNG_JAWAB_KINERJA,
-            ROLES.PPK,
-            ROLES.PPSPM,
-          ])
-        ) {
-          return Response.json({ error: 'Forbidden' }, { status: 403 })
-        }
-
         const url = new URL(request.url)
         const startDateParam = url.searchParams.get('start_date')
         const endDateParam = url.searchParams.get('end_date')
+        const kegiatanParam = url.searchParams.get('kegiatan')
         const includeNonMaterial = url.searchParams.get('scope') === 'laporan_kinerja'
 
-        // Laporan Kinerja (material + non-material) belongs to PJ Kinerja;
-        // PPK/PPSPM only get the material-only Monitoring Realisasi view.
-        if (includeNonMaterial && !hasLocalRole(session, ROLES.PENANGGUNG_JAWAB_KINERJA)) {
-          return Response.json({ error: 'Forbidden' }, { status: 403 })
+        try {
+          // PPK/PPSPM only get the material-only Monitoring Realisasi view.
+          const diizinkan = includeNonMaterial
+            ? await bisaBukaLaporanKinerja(session)
+            : hasAnyLocalRole(session, [ROLES.PENANGGUNG_JAWAB_KINERJA, ROLES.PPK, ROLES.PPSPM])
+          if (!diizinkan) return Response.json({ error: 'Forbidden' }, { status: 403 })
+        } catch {
+          console.error('[laporan/kinerja] GET access check failed')
+          return Response.json({ error: 'Gagal mengambil data' }, { status: 500 })
+        }
+
+        if (kegiatanParam !== null && kegiatanParam !== 'saya') {
+          return Response.json({ error: 'Parameter kegiatan tidak valid' }, { status: 400 })
         }
 
         if (startDateParam && !ISO_DATE_PATTERN.test(startDateParam)) {
@@ -157,11 +169,17 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
         }
 
         try {
+          // "Kegiatan yang saya pimpin" disaring di sini, bukan di klien, supaya batas
+          // baris di bawah tidak memotong kegiatan yang dipimpin. Pengguna yang bukan
+          // PJ Kegiatan mendapat daftar kosong (inArray dengan nol nilai).
+          const kegiatanDipimpin = includeNonMaterial ? await ambilKegiatanDipimpin(session.user.id) : []
+          const kegiatanIds = includeNonMaterial && kegiatanParam === 'saya' ? kegiatanDipimpin : undefined
+
           // Dokumen (alur maupun tambahan KSBU) yang ikut dalam berkas arsip
           // yang sudah DIMUSNAHKAN tidak lagi dihitung sebagai realisasi —
           // otoritas "dimusnahkan" ada pada join berkas_arsip_item → berkas_arsip
           // (loadDestroyedArchiveIds), sama seperti guard akses lampiran di
-          // document-file-access.ts. Aturan ini dipakai juga oleh Laporan Kegiatan.
+          // document-file-access.ts.
           //   - Nominal Realisasi (PPK/PPSPM): dokumen itu tidak ditampilkan.
           //   - Laporan Kinerja (scope=laporan_kinerja, D-29): tetap ditampilkan
           //     dengan `berkas_dimusnahkan: true` — metadata sengaja tidak
@@ -206,6 +224,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
                   ),
                 )
               : materialFilter,
+            kegiatanIds ? inArray(dokumenTransaksi.kegiatanJenisId, kegiatanIds) : undefined,
             hideDestroyed && destroyedDocumentIds.length > 0
               ? notInArray(dokumenTransaksi.id, destroyedDocumentIds)
               : undefined,
@@ -221,6 +240,14 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
               kegiatan_nama: masterKegiatan.nama,
               komponen_id: dokumenTransaksi.komponenId,
               komponen_nama: masterKomponen.nama,
+              jenis_permintaan_id: dokumenTransaksi.jenisPermintaanId,
+              kategori_permintaan_id: dokumenTransaksi.kategoriPermintaanId,
+              detail_permintaan_id: dokumenTransaksi.detailPermintaanId,
+              jenis_permintaan_nama: masterJenisPermintaan.nama,
+              kategori_permintaan_nama: masterKategoriPermintaan.nama,
+              detail_permintaan_nama: masterDetailPermintaan.nama,
+              nama_dokumen: dokumenTransaksi.namaDokumen,
+              is_non_material: dokumenTransaksi.isNonMaterial,
               tahun: dokumenTransaksi.tahun,
               tanggal: dokumenTransaksi.tanggal,
               pengaju_id: dokumenTransaksi.createdBy,
@@ -237,6 +264,9 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             .leftJoin(masterFungsi, eq(dokumenTransaksi.fungsiId, masterFungsi.id))
             .leftJoin(masterKegiatan, eq(dokumenTransaksi.kegiatanJenisId, masterKegiatan.id))
             .leftJoin(masterKomponen, eq(dokumenTransaksi.komponenId, masterKomponen.id))
+            .leftJoin(masterJenisPermintaan, eq(dokumenTransaksi.jenisPermintaanId, masterJenisPermintaan.id))
+            .leftJoin(masterKategoriPermintaan, eq(dokumenTransaksi.kategoriPermintaanId, masterKategoriPermintaan.id))
+            .leftJoin(masterDetailPermintaan, eq(dokumenTransaksi.detailPermintaanId, masterDetailPermintaan.id))
             .leftJoin(users, eq(dokumenTransaksi.createdBy, users.id))
             .where(and(
               scopeFilter,
@@ -265,34 +295,14 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
           // berkasnya DIMUSNAHKAN mengikuti aturan dokumen alur di atas
           // (D-28/D-29).
           const manualRows = await listManualRealisasiRows({
+            kegiatanIds,
             startDate: startDateParam,
             endDate: endDateParam,
             destroyed: hideDestroyed ? 'exclude' : 'include',
             destroyedManualArsipIds: destroyed.manualArsipIds,
           })
 
-          type CombinedRow = {
-            id: string
-            judul: string
-            status: 'COMPLETED' | 'TERSIMPAN'
-            sumber: 'WORKFLOW' | 'MANUAL'
-            jalur: DokumenJalur | null
-            fungsi_nama: string | null
-            kegiatan_nama: string | null
-            komponen_id: string | null
-            komponen_nama: string | null
-            tahun: number
-            tanggal: string
-            pengaju_id: string | null
-            pengaju_nama: string
-            created_at: string
-            updated_at: string
-            nominal_realisasi: number | null
-            is_diberkaskan: boolean
-            lampiran_dibersihkan_at: string | null
-            lampiran_dibersihkan_alasan: string | null
-            berkas_dimusnahkan: boolean
-          }
+          type CombinedRow = z.input<typeof laporanKinerjaRowSchema>
 
           const workflowCombined: CombinedRow[] = rows.map((row) => ({
             id: row.id,
@@ -304,6 +314,10 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             kegiatan_nama: row.kegiatan_nama,
             komponen_id: row.komponen_id,
             komponen_nama: row.komponen_nama,
+            jenis_permintaan_id: row.jenis_permintaan_id ?? null,
+            kategori_permintaan_id: row.kategori_permintaan_id ?? null,
+            detail_permintaan_id: row.detail_permintaan_id ?? null,
+            leaf_node_nama: namaLeafDokumen(row),
             tahun: row.tahun,
             tanggal: row.tanggal,
             pengaju_id: row.pengaju_id ?? null,
@@ -331,6 +345,10 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
             kegiatan_nama: row.kegiatan_nama,
             komponen_id: row.komponen_id,
             komponen_nama: row.komponen_nama,
+            jenis_permintaan_id: null,
+            kategori_permintaan_id: null,
+            detail_permintaan_id: null,
+            leaf_node_nama: row.komponen_nama ?? row.kegiatan_nama,
             tahun: tahunFromManualTanggal(row.tanggal),
             tanggal: row.tanggal,
             pengaju_id: row.pengaju_id ?? null,
@@ -376,6 +394,7 @@ export const Route = createFileRoute('/api/laporan/kinerja')({
                 ? [...ALL_LAPORAN_KINERJA_STATUSES]
                 : [DOC_STATUS.COMPLETED],
               tahun_tersedia: tahunTersedia,
+              pj_kegiatan: kegiatanDipimpin.length > 0,
             },
           })
 

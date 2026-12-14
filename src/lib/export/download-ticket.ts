@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 
 /**
- * Tiket unduh ZIP laporan (D-31). Ekspor ZIP Laporan Saya / Laporan Kegiatan /
+ * Tiket unduh ZIP laporan (D-31). Ekspor ZIP Laporan Saya / Laporan Kinerja /
  * Monitoring Dokumen Tim dulu diunduh lewat `fetch()` + blob di halaman. Di
  * Edge dengan ekstensi/pengelola unduhan, respons berbentuk lampiran ZIP
  * direbut oleh ekstensi dan `fetch` halaman gagal ("Failed to fetch"),

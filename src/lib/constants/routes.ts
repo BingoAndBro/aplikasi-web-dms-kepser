@@ -13,7 +13,7 @@ export const ROUTES = {
     AJU_DOKUMEN: '/pegawai/dokumen/aju',
     REVISI: '/pegawai/revisi',
     LAPORAN_SAYA: '/pegawai/laporan/saya',
-    LAPORAN_KEGIATAN: '/pegawai/laporan/kegiatan',
+    LAPORAN_KINERJA: '/pegawai/laporan/kinerja',
     PENAMBAHAN_DOKUMEN: '/pegawai/penambahan-dokumen',
     MONITORING_DOKUMEN_TIM: '/pegawai/monitoring-dokumen-tim',
     PEMBERSIHAN_DOKUMEN: '/pegawai/pembersihan-dokumen',

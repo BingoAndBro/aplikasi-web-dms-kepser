@@ -75,8 +75,8 @@ export function currentBulan(now: Date = new Date()): PeriodeValue {
 }
 
 /**
- * Today's periode in the given default mode. Monitoring Realisasi, Laporan
- * Kinerja and Laporan Kegiatan open on the current triwulan; Laporan Saya
+ * Today's periode in the given default mode. Monitoring Realisasi and
+ * Laporan Kinerja open on the current triwulan; Laporan Saya
  * opens on the current month.
  */
 export function defaultPeriode(mode: 'TRIWULAN' | 'BULANAN' = 'TRIWULAN', now: Date = new Date()): PeriodeValue {
@@ -115,8 +115,7 @@ export function resolvePeriodeRange(periode: PeriodeValue): { dari: string | nul
 
 /**
  * Client-side counterpart of the API's start_date/end_date bounds, for pages
- * that load every document once and filter in the browser (Laporan Saya,
- * Laporan Kegiatan). `tanggal` is compared on its YYYY-MM-DD prefix.
+ * that load every document once and filter in the browser (Laporan Saya). `tanggal` is compared on its YYYY-MM-DD prefix.
  */
 export function isTanggalInPeriode(tanggal: string, range: { dari: string | null; sampai: string | null }): boolean {
   const day = tanggal.slice(0, 10)
