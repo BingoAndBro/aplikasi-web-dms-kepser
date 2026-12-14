@@ -22,6 +22,7 @@ import {
 } from '#/lib/constants/archive-status'
 import { ROLES } from '#/lib/constants/roles'
 import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { dokumenMasukBerkas } from '#/lib/google-drive/tautan-berkas'
 import { bisaBukaLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import {
   addManualDocumentToOpenBerkas,
@@ -323,6 +324,7 @@ export async function createManualArsipRecord(
         actorUserId: createdBy,
       }, { repository: berkasRepository })
       await tandaiDokumenBerubah(tx, { manualArsipIds: [source.id], now: new Date() })
+      await dokumenMasukBerkas(tx, { berkasId: openBerkas.id, now: new Date() })
 
       if (preparedAttachments.length === 0) {
         return { source, attachments: [] }

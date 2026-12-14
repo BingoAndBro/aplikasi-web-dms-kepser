@@ -56,6 +56,8 @@ describe('RP-01 — konstanta & tipe', () => {
       'BERKAS_DIPINDAHKAN_KE_INAKTIF',
       'BERKAS_DIPINDAHKAN_KE_USUL_MUSNAH',
       'BERKAS_DIMUSNAHKAN',
+      'TAUTAN_BERKAS_DIBUAT',
+      'TAUTAN_BERKAS_DICABUT',
     ])
   })
 })

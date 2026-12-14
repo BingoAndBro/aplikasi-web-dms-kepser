@@ -8,6 +8,8 @@ import path from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { gagalSebelumCommit } from '../helpers/rute'
+
 const holder = vi.hoisted(() => ({ tx: null as unknown, userId: '', peran: [] as string[], picu: 0 }))
 
 vi.mock('#/db/client', async (importOriginal) => {
@@ -441,22 +443,6 @@ async function uji(aksi: Aksi, denganAkun: boolean, run: (d: Dunia) => Promise<v
     }
     throw new Rollback()
   })).rejects.toBeInstanceOf(Rollback)
-}
-
-/** Transaksi rute gagal tepat sebelum commit, setelah semua tulisannya dijalankan. */
-function gagalSebelumCommit(tx: Tx) {
-  return new Proxy(tx, {
-    get(target, prop) {
-      if (prop === 'transaction') {
-        return (operasi: (inner: Tx) => Promise<unknown>) => target.transaction(async (inner) => {
-          await operasi(inner)
-          throw new Error('commit gagal')
-        })
-      }
-      const nilai = Reflect.get(target, prop, target)
-      return typeof nilai === 'function' ? nilai.bind(target) : nilai
-    },
-  })
 }
 
 describe.each(AKSI)('$nama', (aksi) => {

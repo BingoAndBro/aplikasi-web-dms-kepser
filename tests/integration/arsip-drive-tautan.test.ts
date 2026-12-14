@@ -11,8 +11,8 @@ import { TautanEmailError, cabutEmailTautan, tambahEmailTautan } from '#/lib/goo
 import { muatRincianTautan } from '#/lib/google-drive/rincian-tautan'
 import { AkunDriveBergantiError } from '#/lib/google-drive/tautan-arsip'
 import { cobaLagiTautanDrive } from '#/lib/google-drive/tautan-drive-repository'
-import { listTautanAktif, revokeTautanByAdmin, revokeTautanByCreator } from '#/lib/laporan/tautan-repository'
-import { uji, pasangDunia, userId, type Dunia } from '../helpers/dunia-arsip'
+import { listTautanAktif, revokeTautanByAdmin, revokeTautanByPengelola } from '#/lib/laporan/tautan-repository'
+import { uji, pasangDunia, pegawaiIni, userId, type Dunia } from '../helpers/dunia-arsip'
 
 pasangDunia()
 
@@ -25,7 +25,7 @@ const dokumenSiap = async (d: Dunia, nama = 'Translok 2026 Budi') => {
   return id
 }
 const rincian = (d: Dunia, tautanId: string, halaman = 1, oleh = userId) =>
-  muatRincianTautan({ tautanId, userId: oleh, halaman, executor: d.tx })
+  muatRincianTautan({ tautanId, oleh: { userId: oleh, roles: [] }, halaman, executor: d.tx })
 const folderDokumen = (id: string) => `DOKUMEN:${id}`
 const panggilan = (d: Dunia, method: string) => d.drive.calls.filter(call => call.method === method)
 const shortcutDiDrive = (d: Dunia) => [...d.drive.objects.values()].filter(objek => objek.targetId)
@@ -271,7 +271,7 @@ describe('email luar', () => {
       expect(ditolak).toMatchObject({ status: 'DITOLAK' })
 
       d.drive.emailDitolak.clear()
-      await cabutEmailTautan({ tautanId, emailId: ditolak.id, userId, now: d.sekarang }, d.tx)
+      await cabutEmailTautan({ tautanId, emailId: ditolak.id, oleh: pegawaiIni(), now: d.sekarang }, d.tx)
       await d.tambahEmail(tautanId, LUAR)
       await d.jalankan()
       expect(await d.pelihatDiDrive(folderDokumen(id))).toEqual([LUAR])
@@ -284,7 +284,7 @@ describe('email luar', () => {
       const tautanId = await d.buatTautan([id], { emailLuar: [LUAR, 'kedua@luar.test'] })
       await d.jalankan()
       const { email_luar: emails } = (await rincian(d, tautanId))!
-      await cabutEmailTautan({ tautanId, emailId: emails.find(item => item.email === LUAR)!.id, userId, now: d.sekarang }, d.tx)
+      await cabutEmailTautan({ tautanId, emailId: emails.find(item => item.email === LUAR)!.id, oleh: pegawaiIni(), now: d.sekarang }, d.tx)
       await d.jalankan()
       for (const kunci of [`TAUTAN:${tautanId}`, folderDokumen(id)]) {
         expect(await d.pelihatDiDrive(kunci)).toEqual(['kedua@luar.test'])
@@ -335,9 +335,9 @@ describe('email luar', () => {
       const lain = await d.pegawai(null)
       const { email_luar: [email] } = (await rincian(d, tautanId))!
       const now = d.sekarang
-      await expect(tambahEmailTautan({ tautanId, userId: lain, email: 'x@luar.test', now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
-      await expect(cabutEmailTautan({ tautanId, emailId: email.id, userId: lain, now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
-      await expect(cabutEmailTautan({ tautanId, emailId: randomUUID(), userId, now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
+      await expect(tambahEmailTautan({ tautanId, oleh: { userId: lain, roles: [] }, email: 'x@luar.test', now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
+      await expect(cabutEmailTautan({ tautanId, emailId: email.id, oleh: { userId: lain, roles: [] }, now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
+      await expect(cabutEmailTautan({ tautanId, emailId: randomUUID(), oleh: pegawaiIni(), now }, d.tx)).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
       expect(await rincian(d, tautanId, 1, lain)).toBeNull()
       await d.cabutTautan(tautanId)
       await expect(d.tambahEmail(tautanId, 'x@luar.test')).rejects.toMatchObject({ kode: 'TIDAK_DITEMUKAN' })
@@ -353,7 +353,7 @@ describe('email luar', () => {
       await d.nonaktifkanAkun()
       await expect(d.tambahEmail(tautanId, 'x@luar.test')).rejects.toMatchObject({ kode: 'AKUN_DIGANTI' })
       const { email_luar: [email] } = (await rincian(d, tautanId))!
-      await cabutEmailTautan({ tautanId, emailId: email.id, userId, now: d.sekarang }, d.tx)
+      await cabutEmailTautan({ tautanId, emailId: email.id, oleh: pegawaiIni(), now: d.sekarang }, d.tx)
       await d.jalankan()
       expect(await d.pelihatDiDrive(folderDokumen(id))).toEqual([])
     })
@@ -439,7 +439,7 @@ describe('ADMIN: Tautan Dibagikan', () => {
       const drive = await d.buatTautan([await dokumenSiap(d)], { judul: 'Drive', emailLuar: [LUAR] })
       const dua = await d.buatTautan([await dokumenSiap(d, 'Lain')], { judul: 'Email dicabut', emailLuar: [LUAR] })
       const [{ id: emailId }] = await d.tx.select({ id: app.laporanTautanEmail.id }).from(app.laporanTautanEmail).where(eq(app.laporanTautanEmail.tautanId, dua))
-      await cabutEmailTautan({ tautanId: dua, emailId, userId, now: d.sekarang }, d.tx)
+      await cabutEmailTautan({ tautanId: dua, emailId, oleh: pegawaiIni(), now: d.sekarang }, d.tx)
       const pegawai = await d.pegawai(null, { aktif: false })
       const isi = { sumber: 'LAPORAN_SAYA' as const, keterangan: null, dokumenIds: [], manualArsipIds: [], createdBy: pegawai }
       const [login, dicabut] = await d.tx.insert(app.laporanTautan).values([
@@ -460,7 +460,7 @@ describe('ADMIN: Tautan Dibagikan', () => {
   it('selain pembuat dan ADMIN tidak bisa mencabut', async () => {
     await uji(async (d) => {
       const tautanId = await d.buatTautan([await dokumenSiap(d)])
-      expect(await revokeTautanByCreator(tautanId, await d.pegawai(null), d.tx, d.sekarang)).toBe('not_found')
+      expect(await revokeTautanByPengelola(tautanId, { userId: await d.pegawai(null), roles: [] }, d.tx, d.sekarang)).toBe('not_found')
       expect((await d.tautan(tautanId)).revokedAt).toBeNull()
     })
   })
@@ -604,7 +604,7 @@ describe('rincian dan coba lagi', () => {
       d.drive.failNext('createShortcut', 'KUOTA_PENUH')
       await d.jalankan()
       expect(await d.tautan(tautanId)).toMatchObject({ driveStatus: 'GAGAL' })
-      expect(await cobaLagiTautanDrive({ tautanId, userId, now: d.sekarang }, d.tx)).toBe('DIJADWALKAN')
+      expect(await cobaLagiTautanDrive({ tautanId, oleh: pegawaiIni(), now: d.sekarang }, d.tx)).toBe('DIJADWALKAN')
       await d.jalankan()
       expect(await d.tautan(tautanId)).toMatchObject({ driveStatus: 'SIAP' })
     })

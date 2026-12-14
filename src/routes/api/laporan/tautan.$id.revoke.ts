@@ -3,10 +3,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { getLocalServerSession } from '#/lib/auth/local-server-auth'
 import { triggerDriveRunner } from '#/lib/google-drive/runner'
 import { isUuid } from '#/lib/laporan/tautan'
-import { revokeTautanByCreator } from '#/lib/laporan/tautan-repository'
+import { revokeTautanByPengelola } from '#/lib/laporan/tautan-repository'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
-// Mencabut tautan: hanya pembuatnya. Tautan yang dicabut langsung tidak bisa
+// Mencabut tautan: hanya pengelolanya (lihat hak-tautan.ts). Tautan yang dicabut langsung tidak bisa
 // dibuka lagi (410) dan tidak bisa diaktifkan kembali -- buat tautan baru.
 export const Route = createFileRoute('/api/laporan/tautan/$id/revoke')({
   ssr: false,
@@ -26,7 +26,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/revoke')({
         }
 
         try {
-          const result = await revokeTautanByCreator(params.id, session.user.id)
+          const result = await revokeTautanByPengelola(params.id, { userId: session.user.id, roles: session.roles })
           if (result === 'not_found') {
             return Response.json({ error: 'Tautan tidak ditemukan' }, { status: 404 })
           }

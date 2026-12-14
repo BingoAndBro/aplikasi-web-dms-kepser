@@ -23,6 +23,8 @@ Pola tetap setiap handler, mengikuti `src/routes/api/ppk/kembalikan/$id.ts`:
 - Token tautan diperiksa lebih dulu karena jenis akses (`LOGIN`, tampil sebagai "DMS · Wajib login", atau `PUBLIK`, "DMS · Tanpa login") menentukan perlu tidaknya sesi.
 - Tautan `LOGIN` mewajibkan login; tautan `PUBLIK` dapat dibuka tanpa akun.
 - Isi tautan dibatasi pada dokumen yang boleh dibaca pembuatnya, paling banyak `TAUTAN_MAX_DOKUMEN` (500).
+- Tautan berkas (sumber `BERKAS`) dibuat di `/kasubag/berkas/$id`. Isinya isi berkas saat dibuka, tanpa batas jumlah; `?halaman=` dan `?cari=` dikerjakan server. "Unduh Semua" dijawab 409 selama berkas terbuka dan 410 setelah dimusnahkan.
+- Tautan laporan dikelola pembuatnya; tautan berkas dikelola siapa pun yang sedang menjabat Kepala Sub Bagian Umum. Selain itu 404.
 - Tautan `DRIVE` tidak punya halaman di DMS: rute ini menjawab 404 yang sama dengan token salah. Tautannya dibuka lewat link folder Google Drive.
 
 ## Rute Halaman

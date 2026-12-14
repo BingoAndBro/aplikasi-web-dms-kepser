@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => {
   }
 
   return {
+    tx: {},
+    dokumenMasukBerkas: vi.fn(),
     getLocalServerSession: vi.fn(),
     getOrCreateOpenBerkasForKlasifikasi: vi.fn(),
     addWorkflowDocumentToOpenBerkas: vi.fn(),
@@ -38,11 +40,14 @@ vi.mock('#/lib/auth/local-server-auth', () => ({
 }))
 
 vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
+vi.mock('#/lib/google-drive/tautan-berkas', () => ({ dokumenMasukBerkas: mocks.dokumenMasukBerkas }))
+vi.mock('#/db/client', () => ({ db: { transaction: (operasi: (tx: object) => Promise<unknown>) => operasi(mocks.tx) } }))
 vi.mock('#/lib/archive/berkas-arsip-service', () => ({
   BerkasArsipServiceError: mocks.BerkasArsipServiceError,
   getOrCreateOpenBerkasForKlasifikasi: mocks.getOrCreateOpenBerkasForKlasifikasi,
   addWorkflowDocumentToOpenBerkas: mocks.addWorkflowDocumentToOpenBerkas,
   addManualDocumentToOpenBerkas: mocks.addManualDocumentToOpenBerkas,
+  createBerkasArsipRepositoryForExecutor: (tx: object) => ({ tx }),
   closeBerkasArsip: mocks.closeBerkasArsip,
   transitionBerkasArchiveStatus: mocks.transitionBerkasArchiveStatus,
 }))
@@ -228,7 +233,8 @@ describe('berkas arsip API routes', () => {
       berkasId: BERKAS_ID,
       dokumenId: DOKUMEN_ID,
       actorUserId: USER_ID,
-    })
+    }, { repository: { tx: mocks.tx } })
+    expect(mocks.dokumenMasukBerkas).toHaveBeenCalledWith(mocks.tx, { berkasId: BERKAS_ID, now: expect.any(Date) })
 
     const manual = await addItemPostHandler({
       request: jsonRequest(`/api/kasubag/berkas/${BERKAS_ID}/items`, {
@@ -246,7 +252,8 @@ describe('berkas arsip API routes', () => {
       berkasId: BERKAS_ID,
       manualArsipId: MANUAL_ARSIP_ID,
       actorUserId: USER_ID,
-    })
+    }, { repository: { tx: mocks.tx } })
+    expect(mocks.dokumenMasukBerkas).toHaveBeenCalledWith(mocks.tx, { berkasId: BERKAS_ID, now: expect.any(Date) })
     expectNoSensitiveOutput(manualBody)
   })
 

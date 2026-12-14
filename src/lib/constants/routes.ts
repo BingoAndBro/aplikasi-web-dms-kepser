@@ -96,6 +96,10 @@ export const DOKUMEN_API = {
 } as const
 
 export const TAUTAN_API = {
+  riwayat: (sumber: string) => `/api/laporan/tautan?sumber=${encodeURIComponent(sumber)}`,
+  /** Tautan satu berkas arsip, untuk Kepala Sub Bagian Umum. */
+  berkas: (berkasId: string) => `/api/kasubag/berkas/${encodeURIComponent(berkasId)}/tautan`,
+  cabut: (id: string) => `/api/laporan/tautan/${encodeURIComponent(id)}/revoke`,
   ADMIN: '/api/admin/tautan',
   cabutOlehAdmin: (id: string) => `/api/admin/tautan/${encodeURIComponent(id)}/cabut`,
   rincian: (id: string, halaman = 1) => `/api/laporan/tautan/${encodeURIComponent(id)}?halaman=${halaman}`,

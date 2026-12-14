@@ -1,35 +1,33 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { Clock3, Download, FileText, Link2, Search, Unlink } from 'lucide-react'
+import { Download, FileText, Link2, Search, Unlink } from 'lucide-react'
 
 import { PageLayout } from '#/components/dashboard/PageLayout'
-import { StreamedAttachmentViewer } from '#/components/dokumen/StreamedAttachmentViewer'
 import { DIALOG_PRIMARY_BUTTON_CLASS } from '#/components/laporan/actionButtonStyles'
 import { ExportZipDialog } from '#/components/laporan/ExportZipDialog'
+import { IsiTautanBerkas, KeadaanBerkas, bisaUnduhBerkas } from '#/components/laporan/IsiTautanBerkas'
+import { TautanDokumenCard } from '#/components/laporan/TautanDokumenCard'
 import { Button } from '#/components/ui/button'
 import { EmptyState } from '#/components/ui/EmptyState'
 import { ErrorState } from '#/components/ui/ErrorState'
 import { LoadingState } from '#/components/ui/LoadingState'
 import { ApiError, apiFetch } from '#/lib/api-client'
 import { ROUTES } from '#/lib/constants/routes'
-import { laporanStatusLabel } from '#/lib/laporan/status-laporan'
 import {
   TAUTAN_AKSES_LABEL,
   TAUTAN_LOGIN_REQUIRED_CODE,
   TAUTAN_SUMBER_LABEL,
   buildLoginHref,
-  buildTautanDokumenFileUrl,
   buildTautanExportZipEndpoint,
-  buildTautanManualFileUrl,
   type TautanDetailResponse,
-  type TautanDokumenItem,
 } from '#/lib/laporan/tautan-shared'
-import { formatDate, formatDateTime } from '#/lib/utils/format'
+import { formatDateTime } from '#/lib/utils/format'
 
 // Halaman pembuka Tautan Laporan (lihat src/lib/laporan/tautan.ts). Tidak
 // terikat role: siapa pun yang login boleh membuka, isinya snapshot dokumen
-// yang dibagikan pembuat tautan. Bila belum login, AppLayout mengarahkan ke
-// /login?next=/tautan/... lalu kembali ke sini setelah login.
+// yang dibagikan pembuat tautan, atau isi berkas saat ini untuk tautan berkas.
+// Bila belum login, AppLayout mengarahkan ke /login?next=/tautan/... lalu kembali
+// ke sini setelah login.
 export const Route = createFileRoute('/tautan/$token')({
   component: TautanLaporanPage,
 })
@@ -133,6 +131,7 @@ function TautanLaporanPage() {
                   <p className="mt-1 text-sm font-medium text-zinc-700">
                     Dibagikan oleh {detail.dibuat_oleh} · {formatDateTime(detail.created_at)}
                   </p>
+                  {detail.berkas && <KeadaanBerkas berkas={detail.berkas} />}
                   {detail.keterangan && (
                     <p className="mt-2 max-w-2xl rounded-xl border border-brand-border bg-bg-surface px-3 py-2 text-xs font-semibold text-zinc-700">
                       {detail.keterangan}
@@ -140,15 +139,17 @@ function TautanLaporanPage() {
                   )}
                 </div>
               </div>
-              <Button
-                type="button"
-                className={`shrink-0 ${DIALOG_PRIMARY_BUTTON_CLASS}`}
-                disabled={detail.dokumen.length === 0}
-                onClick={() => setZipOpen(true)}
-              >
-                <Download size={15} />
-                Unduh Semua (ZIP)
-              </Button>
+              {(!detail.berkas || bisaUnduhBerkas(detail.berkas)) && (
+                <Button
+                  type="button"
+                  className={`shrink-0 ${DIALOG_PRIMARY_BUTTON_CLASS}`}
+                  disabled={detail.dokumen.length === 0}
+                  onClick={() => setZipOpen(true)}
+                >
+                  <Download size={15} />
+                  Unduh Semua (ZIP)
+                </Button>
+              )}
             </section>
 
             <ExportZipDialog
@@ -165,7 +166,9 @@ function TautanLaporanPage() {
               </div>
             )}
 
-            {detail.dokumen.length === 0 ? (
+            {detail.berkas ? (
+              <IsiTautanBerkas key={token} token={token} awal={detail} />
+            ) : detail.dokumen.length === 0 ? (
               <EmptyState
                 icon={<FileText size={20} />}
                 title="Tidak ada dokumen"
@@ -210,48 +213,5 @@ function TautanLaporanPage() {
         )}
       </div>
     </PageLayout>
-  )
-}
-
-function TautanDokumenCard({ token, dokumen }: { token: string; dokumen: TautanDokumenItem }) {
-  const isManual = dokumen.sumber === 'MANUAL'
-  const meta = [dokumen.kegiatan_nama, dokumen.fungsi_nama, dokumen.pengaju_nama].filter(Boolean).join(' · ')
-
-  return (
-    <article className="space-y-3 rounded-[22px] border border-zinc-200/80 bg-bg-surface p-4 shadow-[0_2px_10px_rgba(15,23,42,0.06)] sm:p-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-tight text-zinc-950">{dokumen.judul}</h2>
-          {meta && <p className="mt-1 text-xs font-medium text-zinc-500">{meta}</p>}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-zinc-600">
-            {isManual ? 'Dokumen Tambahan KSBU' : laporanStatusLabel(dokumen.status ?? '')}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
-            <Clock3 size={14} aria-hidden="true" />
-            {dokumen.tanggal ? formatDate(dokumen.tanggal) : '-'}
-          </span>
-        </div>
-      </div>
-
-      <StreamedAttachmentViewer
-        unavailableMessage={dokumen.lampiran_tidak_tersedia}
-        items={dokumen.lampiran.map(lampiran => ({
-          key: lampiran.ref,
-          nama: lampiran.nama,
-          meta: lampiran.is_pdf ? 'PDF' : 'File',
-          isPdf: lampiran.is_pdf,
-          previewUrl: isManual
-            ? buildTautanManualFileUrl(token, dokumen.id, lampiran.ref, 'preview')
-            : buildTautanDokumenFileUrl(token, dokumen.id, Number(lampiran.ref), 'preview'),
-          downloadUrl: isManual
-            ? buildTautanManualFileUrl(token, dokumen.id, lampiran.ref, 'download')
-            : buildTautanDokumenFileUrl(token, dokumen.id, Number(lampiran.ref), 'download'),
-          fallbackFilename: lampiran.nama || 'lampiran',
-          linkHref: lampiran.link_path,
-        }))}
-      />
-    </article>
   )
 }

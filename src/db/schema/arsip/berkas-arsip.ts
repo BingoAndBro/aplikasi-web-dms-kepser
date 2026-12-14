@@ -148,7 +148,9 @@ export const berkasArsipActivity = arsipSchema.table(
         'METADATA_ARSIP_AKTIF_DIPERBARUI',
         'BERKAS_DIPINDAHKAN_KE_INAKTIF',
         'BERKAS_DIPINDAHKAN_KE_USUL_MUSNAH',
-        'BERKAS_DIMUSNAHKAN'
+        'BERKAS_DIMUSNAHKAN',
+        'TAUTAN_BERKAS_DIBUAT',
+        'TAUTAN_BERKAS_DICABUT'
       )`,
     ),
     check(

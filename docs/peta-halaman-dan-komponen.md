@@ -221,7 +221,7 @@ Keduanya memakai label "Ditambahkan PJ Kegiatan" (`dokumen/LabelKetuaTim.tsx`).
 | Berkas Terbuka | `kasubag/berkas/index.tsx` | No, Cara Pembayaran, Jumlah Dokumen, Nominal Realisasi, Status Berkas, Terakhir Diperbarui, Aksi | `WorkflowStatusSelect` (Manual/Persetujuan), urutan |
 | Berkas Tertutup | `kasubag/berkas/tertutup.tsx` | Cara Pembayaran, Nomor SPM, Jumlah Dokumen, Nominal Realisasi, Tgl Tutup, Umur Berkas, Aksi | dialog "Usulkan Pembersihan?" dan "Usulkan Semua yang Jatuh Tempo?" |
 | Pembersihan Berkas | `kasubag/pembersihan/index.tsx` | Cara Pembayaran, Nomor SPM, Jumlah Dokumen, Nominal Realisasi, Status, Umur Berkas, Tanggal Ditutup, Aksi | tab Usulan Pembersihan / Sudah Dibersihkan; "Batalkan Usulan?"; "Bersihkan File Berkas" (ketik `BERSIHKAN FILE BERKAS`) |
-| Detail Berkas | `kasubag/berkas/$id.tsx` (2.211 baris) | Daftar Dokumen: Judul Dokumen, Sumber, Tanggal Dokumen, Pengaju / Pembuat, Nominal Realisasi, Aksi | `ArchiveTabs` (Metadata Berkas / Daftar Dokumen / Riwayat Aktivitas), `CloseBerkasDialog`, ekspor ZIP, usul/bersihkan |
+| Detail Berkas | `kasubag/berkas/$id.tsx` (2.211 baris) | Daftar Dokumen: Judul Dokumen, Sumber, Tanggal Dokumen, Pengaju / Pembuat, Nominal Realisasi, Aksi | `ArchiveTabs` (Metadata Berkas / Daftar Dokumen / Riwayat Aktivitas), `CloseBerkasDialog`, ekspor ZIP, Bagikan Tautan dan Riwayat Tautan (`arsip/TautanBerkas`), usul/bersihkan |
 
 Halaman lain yang memakai sebagian primitif ini: `kasubag/inbox.tsx`, `kasubag/dokumen/$id/index.tsx` (`ArchivePanel`), dan `kasubag/penambahan-arsip.tsx`.
 
@@ -296,7 +296,7 @@ Tampak mirip, kode terpisah: pop-up detail dokumen di Detail Berkas (`kasubag-â€
 
 **K3. Dialog Ekspor ZIP.** Komponennya `components/laporan/ExportZipDialog.tsx` ("Ekspor ZIP Dokumen"), dipakai Laporan Saya, Laporan Kinerja, Monitoring Dokumen Tim, Detail Berkas ("Ekspor ZIP Berkas"), dan halaman tautan ("Unduh Semua (ZIP)"). Bila isinya lebih dari 500 dokumen atau 2 GB, dialog menampilkan daftar bagian dengan tombol Unduh masing-masing.
 
-**K4. Bagikan Tautan dan Riwayat Tautan.** `components/laporan/BagikanTautan.tsx` (dialog buat) dan `RiwayatTautanDialog.tsx`, dipakai Laporan Saya dan Laporan Kinerja. Keduanya memakai `RincianTautanDrive.tsx` (link per dokumen) dan `EmailLuarTautan.tsx`; kolom email pegawainya `components/google-drive/FormulirEmailArsip.tsx`, sama dengan di Profil.
+**K4. Bagikan Tautan dan Riwayat Tautan.** `components/laporan/BagikanTautan.tsx` (dialog buat) dan `RiwayatTautanDialog.tsx`, dipakai Laporan Saya dan Laporan Kinerja. Keduanya memakai `RincianTautanDrive.tsx` (link per dokumen) dan `EmailLuarTautan.tsx`; kolom email pegawainya `components/google-drive/FormulirEmailArsip.tsx`, sama dengan di Profil. Pilihan jenis aksesnya `PilihanAkses.tsx`, dipakai juga oleh `components/arsip/TautanBerkas.tsx` di Detail Berkas; di sana jenis yang sudah dibagikan menampilkan tautannya, bukan tombol Buat. Halaman `/tautan/:token` untuk berkas memakai `IsiTautanBerkas.tsx` (pencarian dan 50 per halaman dari server).
 
 **K5. Kartu "Arsip Kantor di Google Drive".** `components/dashboard/KartuArsipDrive.tsx`, di lima beranda selain Admin.
 

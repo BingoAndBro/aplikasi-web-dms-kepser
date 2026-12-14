@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   txUpdateSet: vi.fn(),
 }))
 
+vi.mock('#/lib/google-drive/runner', () => ({ triggerDriveRunner: vi.fn() }))
+vi.mock('#/lib/google-drive/tautan-berkas', () => ({ dokumenMasukBerkas: vi.fn() }))
 vi.mock('#/lib/auth/local-server-auth', () => ({
   getLocalServerSession: mocks.getLocalServerSession,
   hasLocalRole: (session: { roles: string[] }, role: string) => session.roles.includes(role),

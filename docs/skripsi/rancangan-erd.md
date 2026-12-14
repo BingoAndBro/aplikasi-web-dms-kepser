@@ -939,3 +939,24 @@ tetap bisa dihapus.
 | `drive_job` | `galat_kategori` | `EMAIL_DITOLAK` |
 | `audit_log` | `entity_type` | `PENGGUNA` |
 | `audit_log` | `aksi` | `DRIVE_ARSIP_DIHAPUS`, `EMAIL_DRIVE_DIUBAH`, `TAUTAN_EMAIL_DITAMBAHKAN`, `TAUTAN_EMAIL_DICABUT`, `TAUTAN_DICABUT_ADMIN` |
+
+## 13. Tambahan 14 Des 2026 — Tautan Berkas (migrasi `0029`)
+
+Tidak ada tabel baru. `laporan_tautan` bisa menunjuk satu berkas arsip; isinya dibaca dari `berkas_arsip_item` saat tautan dibuka,
+sehingga `dokumen_ids` dan `manual_arsip_ids` tautan seperti ini selalu kosong.
+
+| No | Entitas A | Entitas B | Foreign key | Kardinalitas | ON DELETE | Jenis | Relasi |
+|---|---|---|---|---|---|---|---|
+| R-63 | berkas_arsip | laporan_tautan | `berkas_id` nullable (wajib bila `BERKAS`) | `\|o--o{` | R | FK | dibagikan |
+
+| Tabel | Constraint atau nilai baru | Arti |
+|---|---|---|
+| `laporan_tautan` | `sumber` + `BERKAS` | Tautan untuk satu berkas |
+| `laporan_tautan` | CHECK `laporan_tautan_berkas_check` | `sumber = 'BERKAS'` ⇔ `berkas_id` terisi |
+| `laporan_tautan` | UNIQUE parsial (`berkas_id`, `akses`) selama `revoked_at` NULL (`laporan_tautan_berkas_akses_aktif_unique`) | Satu tautan aktif per berkas untuk tiap jenis akses |
+| `berkas_arsip_activity` | `event_type` + `TAUTAN_BERKAS_DIBUAT`, `TAUTAN_BERKAS_DICABUT` | Riwayat berkas mencatat tautannya |
+
+```mermaid
+erDiagram
+    berkas_arsip |o--o{ laporan_tautan : "dibagikan"
+```

@@ -12,7 +12,7 @@ import type { db as Database } from '#/db/client'
 import { KUNCI_FOLDER_AKAR, driveFolder } from '#/db/schema/app/drive-folder'
 import { driveJob } from '#/db/schema/app/drive-job'
 import { googleDriveAkun, type GoogleDriveAkunStatus } from '#/db/schema/app/google-drive-akun'
-import { laporanTautan } from '#/db/schema/app/laporan-tautan'
+import { laporanTautan, type LaporanTautanSumber } from '#/db/schema/app/laporan-tautan'
 import { auditLog } from '#/db/schema/audit/audit-log'
 import { DRIVE_ROOT_FOLDER_NAME } from '#/lib/google-drive/config'
 import { classifyDriveError } from '#/lib/google-drive/drive-errors'
@@ -376,6 +376,7 @@ type RingkasanAkunRow = {
 type PerluHapusRow = {
   job_id: string
   judul_tautan: string
+  sumber: LaporanTautanSumber
   created_at: Date | string
   email_akun: string
   kategori: DriveGalatKategori | null
@@ -412,9 +413,9 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
   `)
 
   const hapusResult = await run.execute<PerluHapusRow>(sql`
-    SELECT job_id, judul_tautan, created_at, email_akun, kategori FROM (
+    SELECT job_id, judul_tautan, sumber, created_at, email_akun, kategori FROM (
       SELECT DISTINCT ON (j.target_id)
-             j.id AS job_id, t.judul AS judul_tautan, t.created_at, a.email AS email_akun,
+             j.id AS job_id, t.judul AS judul_tautan, t.sumber, t.created_at, a.email AS email_akun,
              j.galat_kategori AS kategori, j.selesai_pada, t.drive_status
         FROM app.drive_job j
         JOIN app.laporan_tautan t ON t.id = j.target_id
@@ -445,7 +446,7 @@ export async function muatRingkasanAdmin({ executor }: { executor?: AkunExecutor
     perlu_hapus_manual: hapusResult.rows.map((row) => ({
       job_id: row.job_id,
       judul_tautan: row.judul_tautan,
-      nama_folder: buildDriveFolderName(row.judul_tautan, row.created_at instanceof Date ? row.created_at : new Date(row.created_at)),
+      nama_folder: buildDriveFolderName(row.judul_tautan, row.created_at instanceof Date ? row.created_at : new Date(row.created_at), row.sumber),
       email_akun: row.email_akun,
       kategori: row.kategori,
     })),

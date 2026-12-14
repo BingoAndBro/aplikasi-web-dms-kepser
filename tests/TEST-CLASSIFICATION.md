@@ -34,6 +34,7 @@ Catatan umum:
 |---|---|---|---|
 | tests/unit/arsiparis/berkas-activity-dev-reset.test.ts | Unit test | White-box | Menguji helper reset arsip development untuk log aktivitas berkas. |
 | tests/unit/arsiparis/berkas-arsip-api.test.ts | Unit/Component test (dependency di-mock) | White-box | Menguji handler route API berkas arsip dengan auth/db di-mock. |
+| tests/unit/arsiparis/tautan-berkas-ui.test.ts | Component test (render statis) | Black-box | Menguji layar tautan berkas: teks keadaan berkas, kapan Unduh Semua muncul, peringatan berkas terbuka, dan pemasangannya di rincian berkas. |
 | tests/unit/arsiparis/berkas-arsip-attachment-names.test.ts | Unit test | White-box | Menguji resolver nama lampiran berkas arsip. |
 | tests/unit/arsiparis/berkas-arsip-csv.test.ts | Unit test | White-box | Menguji helper pembuatan CSV untuk arsip folder-first. |
 | tests/unit/arsiparis/berkas-arsip-file-access.test.ts | Unit test | White-box | Menguji helper akses file item berkas arsip. |
@@ -293,13 +294,16 @@ Dijalankan terpisah dengan `vitest.integration.config.ts` (tidak termasuk `pnpm 
 | tests/integration/arsip-drive-periksa.test.ts | Integration test (FakeDrive) | White-box | Menguji `PERIKSA_ARSIP` dan aksi ADMIN: pengisian dokumen lama, tiap perbedaan di Drive (nama, lokasi, Sampah, isi, hilang), daftar yang gagal sebagian tidak menghasilkan kesimpulan, rem pengaman dan persetujuannya, jadwal, akun NONAKTIF, serta ringkasan tanpa nama dokumen. |
 | tests/integration/arsip-drive-izin.test.ts | Integration test (FakeDrive) | White-box | Menguji `SINKRON_IZIN`, email pegawai, dan keadaan kartu: memberi dan mencabut Pelihat, izin asing di folder atau file, email ditolak, respons hilang, akun NONAKTIF, email ganda atau milik akun kantor, dan audit. |
 | tests/integration/arsip-drive-tautan.test.ts | Integration test (FakeDrive) | White-box | Menguji tautan Google Drive: folder kumpulan berisi shortcut, dokumen yang ditunggu atau dilewati, 501 dokumen, email luar lintas tautan, pencabutan oleh pembuat dan ADMIN, coba lagi, rincian, dan perbaikan oleh pemeriksaan harian. |
+| tests/integration/arsip-drive-berkas.test.ts | Integration test (rute asli, FakeDrive) | Black-box | Menguji tautan Google Drive untuk satu berkas: nama folder, berkas kosong, 409, pengelola menurut jabatan; isinya bertambah lewat ketiga pintu masuk dokumen (juga batal bersama transaksinya dan akun yang sudah diganti), pemicu terlewat yang dikejar pemeriksaan harian, dan pemusnahan yang mengakhirinya. |
+| tests/integration/tautan-berkas.test.ts | Integration test (rute asli, sesi tiruan) | Black-box | Menguji Link DMS untuk satu berkas: constraint migrasi 0029, isi yang mengikuti berkas, dokumen berkas lain 404 di semua jalur, pencarian dan halaman, ZIP 409/410, permintaan bersamaan, matriks peran, dan Kasubag pengganti. |
 
-## E2E terisolasi (`npx tsx tests/e2e/jalankan-terisolasi.ts [pj-kegiatan | arsip-drive]`)
+## E2E terisolasi (`npx tsx tests/e2e/jalankan-terisolasi.ts [pj-kegiatan | arsip-drive | tautan-berkas]`)
 
 Untuk tiap alur, skrip itu membuat basis data, folder penyimpanan, dan server (port 3100) sementara, menjalankan spec-nya, lalu menghapus
-semuanya. Google Drive diganti server tiruan (`google-tiruan.ts`). Tanpa skrip itu, kedua spec dilewati supaya tidak menulis ke basis data pengembangan.
+semuanya. Google Drive diganti server tiruan (`google-tiruan.ts`). Tanpa skrip itu, spec-nya dilewati supaya tidak menulis ke basis data pengembangan.
 
 | File | Jenis Test | White/Black-box | Deskripsi Singkat |
 |---|---|---|---|
 | tests/e2e/ketua-tim-flow.spec.ts | E2E (Playwright) | Black-box | PJ Kegiatan menambah → PPK mengembalikan → diperbaiki dan dikirim ulang → Kasubag mengklasifikasikan (lalu tidak bisa dikembalikan), dan pegawai membatalkan dokumen yang ditolak PPK. Memeriksa label, porsi nominal, nama file unduhan, dan status di basis data. |
 | tests/e2e/arsip-drive-flow.spec.ts | E2E (Playwright, Google tiruan) | Black-box | Pegawai mengisi email → Buka Arsip Kantor di Beranda; membagikan tautan Google Drive kepada email luar; ADMIN melihatnya tanpa isi dokumen lalu mencabutnya. Memeriksa isi Drive dan daftar Pelihat di server tiruan. |
+| tests/e2e/tautan-berkas-flow.spec.ts | E2E (Playwright, Google tiruan) | Black-box | Kasubag membagikan berkas terbuka (tanpa login dan Google Drive) → dokumen yang diklasifikasikan kemudian muncul di link yang sama dan di Drive beserta akses email luarnya → berkas ditutup → Unduh Semua muncul dan ZIP-nya memuat semua dokumen. |

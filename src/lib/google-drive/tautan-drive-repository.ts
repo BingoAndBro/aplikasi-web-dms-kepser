@@ -8,6 +8,7 @@ import type { db as Database } from '#/db/client'
 import { driveJob } from '#/db/schema/app/drive-job'
 import { laporanTautan } from '#/db/schema/app/laporan-tautan'
 import { enqueueDriveJob } from '#/lib/google-drive/jobs'
+import { bolehKelolaTautan, type PengelolaTautan } from '#/lib/laporan/hak-tautan'
 
 export type TautanDriveExecutor = Pick<typeof Database, 'select' | 'insert' | 'update' | 'execute' | 'transaction'>
 
@@ -34,36 +35,31 @@ export async function tandaiTautanGagal(tautanId: string, executor?: TautanDrive
 export type CobaLagiHasil = 'DIJADWALKAN' | 'BUKAN_GAGAL' | 'TIDAK_DITEMUKAN'
 
 /**
- * "Coba lagi" oleh pembuat (SPEC 8.4), satu transaksi: drive_status GAGAL ->
- * MENUNGGU (bersyarat pembuat, akses DRIVE, belum dicabut, masih GAGAL), lalu
+ * "Coba lagi" oleh pengelolanya (SPEC 8.4), satu transaksi: drive_status GAGAL ->
+ * MENUNGGU (bersyarat pengelola, akses DRIVE, belum dicabut, masih GAGAL), lalu
  * job SINKRON_TAUTAN GAGAL terbaru -> MENUNGGU dengan percobaan 0, jadwal
  * `now`, galat dikosongkan. Bila sudah ada job sinkron MENUNGGU/PROSES untuk
  * tautan itu, job lama tidak diubah (partial unique `drive_job_satu_menunggu`);
  * bila tidak ada job GAGAL sama sekali, job baru di-enqueue.
- * TIDAK_DITEMUKAN: bukan pembuat / tidak ada / dicabut / bukan DRIVE (404).
+ * TIDAK_DITEMUKAN: bukan pengelolanya / tidak ada / dicabut / bukan DRIVE (404).
  */
 export async function cobaLagiTautanDrive(
-  { tautanId, userId, now }: { tautanId: string; userId: string; now: Date },
+  { tautanId, oleh, now }: { tautanId: string; oleh: PengelolaTautan; now: Date },
   executor?: TautanDriveExecutor,
 ): Promise<CobaLagiHasil> {
   const run = executor ?? await getDatabase()
   return run.transaction(async (tx) => {
-    const milikPembuat = and(
-      eq(laporanTautan.id, tautanId),
-      eq(laporanTautan.createdBy, userId),
-      eq(laporanTautan.akses, 'DRIVE'),
-      isNull(laporanTautan.revokedAt),
-    )
     const [tautan] = await tx
-      .update(laporanTautan)
-      .set({ driveStatus: 'MENUNGGU' })
-      .where(and(milikPembuat, eq(laporanTautan.driveStatus, 'GAGAL')))
-      .returning({ akunId: laporanTautan.driveAkunId })
-
-    if (!tautan) {
-      const [ada] = await tx.select({ id: laporanTautan.id }).from(laporanTautan).where(milikPembuat).limit(1)
-      return ada ? 'BUKAN_GAGAL' : 'TIDAK_DITEMUKAN'
-    }
+      .select({
+        akunId: laporanTautan.driveAkunId, status: laporanTautan.driveStatus,
+        sumber: laporanTautan.sumber, createdBy: laporanTautan.createdBy,
+      })
+      .from(laporanTautan)
+      .where(and(eq(laporanTautan.id, tautanId), eq(laporanTautan.akses, 'DRIVE'), isNull(laporanTautan.revokedAt)))
+      .for('update')
+    if (!tautan || !bolehKelolaTautan(oleh, tautan)) return 'TIDAK_DITEMUKAN'
+    if (tautan.status !== 'GAGAL') return 'BUKAN_GAGAL'
+    await tx.update(laporanTautan).set({ driveStatus: 'MENUNGGU' }).where(eq(laporanTautan.id, tautanId))
 
     const [aktif] = await tx
       .select({ id: driveJob.id })

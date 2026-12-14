@@ -3,7 +3,7 @@
 // Membuat dan mencabut tautan Google Drive (Spec A bagian 9.2 dan 9.4). Keduanya hanya menulis
 // database dan antrean, dalam satu transaksi; Drive dikerjakan SINKRON_TAUTAN, HAPUS_TAUTAN, dan
 // SINKRON_IZIN. File di arsip tidak pernah disentuh dari sini.
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { driveArsipDokumen, type DriveArsipSumber } from '#/db/schema/app/drive-arsip-dokumen'
 import { driveJob } from '#/db/schema/app/drive-job'
 import { googleDriveAkun } from '#/db/schema/app/google-drive-akun'
@@ -31,6 +31,8 @@ export type TautanDriveBaru = {
   sumber: LaporanTautanSumber
   judul: string
   keterangan: string | null
+  /** Untuk sumber BERKAS: daftar dokumennya kosong dan pemanggil mengisinya lewat samakanItemBerkas(). */
+  berkasId?: string
   /** Sudah disaring terhadap hak pembuat. */
   dokumenIds: string[]
   manualArsipIds: string[]
@@ -57,18 +59,34 @@ export async function buatTautanDrive(
       .insert(laporanTautan)
       .values({ ...isi, akses: 'DRIVE', driveAkunId: akun.id, driveStatus: 'MENUNGGU', createdAt: now })
       .returning()
-    const arsipIds = [
-      ...await siapkanArsip(tx, 'DOKUMEN', isi.dokumenIds, { akunId: akun.id, now }),
-      ...await siapkanArsip(tx, 'MANUAL_ARSIP', isi.manualArsipIds, { akunId: akun.id, now }),
-    ]
-    for (let i = 0; i < arsipIds.length; i += BARIS_PER_INSERT) {
-      await tx.insert(laporanTautanItem).values(arsipIds.slice(i, i + BARIS_PER_INSERT)
-        .map((arsipDokumenId, j) => ({ tautanId: tautan.id, arsipDokumenId, urutan: i + j })))
-    }
+    await tambahItemTautan(tx, {
+      tautanId: tautan.id, akunId: akun.id, dokumenIds: isi.dokumenIds, manualArsipIds: isi.manualArsipIds, now,
+    })
     await simpanEmailLuar(tx, { tautanId: tautan.id, emails: emailLuar, userId: isi.createdBy, now, emailAkun: akun.email })
     await enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId: akun.id, targetId: tautan.id, now })
     return tautan
   })
+}
+
+/** Menambah dokumen di akhir tautan. Pemanggil memastikan dokumennya belum ada di sana. */
+export async function tambahItemTautan(
+  tx: DriveExecutor,
+  { tautanId, akunId, dokumenIds, manualArsipIds, now }: {
+    tautanId: string; akunId: string; dokumenIds: readonly string[]; manualArsipIds: readonly string[]; now: Date
+  },
+): Promise<void> {
+  const arsipIds = [
+    ...await siapkanArsip(tx, 'DOKUMEN', dokumenIds, { akunId, now }),
+    ...await siapkanArsip(tx, 'MANUAL_ARSIP', manualArsipIds, { akunId, now }),
+  ]
+  const [{ mulai }] = await tx
+    .select({ mulai: sql<number>`COALESCE(max(${laporanTautanItem.urutan}) + 1, 0)::int` })
+    .from(laporanTautanItem)
+    .where(eq(laporanTautanItem.tautanId, tautanId))
+  for (let i = 0; i < arsipIds.length; i += BARIS_PER_INSERT) {
+    await tx.insert(laporanTautanItem).values(arsipIds.slice(i, i + BARIS_PER_INSERT)
+      .map((arsipDokumenId, j) => ({ tautanId, arsipDokumenId, urutan: mulai + i + j })))
+  }
 }
 
 /** ID baris arsip untuk tiap dokumen, dalam urutan yang sama. Yang belum lengkap di arsip didahulukan. */

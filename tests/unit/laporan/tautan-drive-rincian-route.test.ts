@@ -75,7 +75,7 @@ describe('GET /api/laporan/tautan/$id', () => {
     const response = await rincian({ query: '?halaman=3' })
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toContain('no-store')
-    expect(mocks.muatRincianTautan).toHaveBeenCalledWith({ tautanId: TAUTAN_ID, userId: USER_ID, halaman: 3 })
+    expect(mocks.muatRincianTautan).toHaveBeenCalledWith({ tautanId: TAUTAN_ID, oleh: { userId: USER_ID, roles: ['PEGAWAI'] }, halaman: 3 })
     expect(mocks.triggerDriveRunner).toHaveBeenCalledOnce()
   })
 
@@ -89,7 +89,7 @@ describe('GET /api/laporan/tautan/$id', () => {
 describe('email luar', () => {
   it('menambah dengan email yang dinormalkan, lalu memicu runner', async () => {
     expect((await tambah()).status).toBe(201)
-    expect(mocks.tambahEmailTautan).toHaveBeenCalledWith(expect.objectContaining({ tautanId: TAUTAN_ID, userId: USER_ID, email: 'mitra@luar.test' }))
+    expect(mocks.tambahEmailTautan).toHaveBeenCalledWith(expect.objectContaining({ tautanId: TAUTAN_ID, oleh: { userId: USER_ID, roles: ['PEGAWAI'] }, email: 'mitra@luar.test' }))
     expect(mocks.triggerDriveRunner).toHaveBeenCalledOnce()
   })
 
@@ -112,7 +112,7 @@ describe('email luar', () => {
 
   it('mencabut satu email; galat tak terduga 500 tanpa membocorkan isinya', async () => {
     expect((await cabut()).status).toBe(200)
-    expect(mocks.cabutEmailTautan).toHaveBeenCalledWith(expect.objectContaining({ tautanId: TAUTAN_ID, emailId: EMAIL_ID, userId: USER_ID }))
+    expect(mocks.cabutEmailTautan).toHaveBeenCalledWith(expect.objectContaining({ tautanId: TAUTAN_ID, emailId: EMAIL_ID, oleh: { userId: USER_ID, roles: ['PEGAWAI'] } }))
     mocks.cabutEmailTautan.mockRejectedValue(new Error('SELECT rahasia FROM app.laporan_tautan_email'))
     const response = await cabut()
     expect(response.status).toBe(500)

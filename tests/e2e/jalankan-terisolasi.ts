@@ -4,6 +4,7 @@
  *   npx tsx tests/e2e/jalankan-terisolasi.ts                  semua alur
  *   npx tsx tests/e2e/jalankan-terisolasi.ts pj-kegiatan      alur PJ Kegiatan saja
  *   npx tsx tests/e2e/jalankan-terisolasi.ts arsip-drive      alur arsip Google Drive saja
+ *   npx tsx tests/e2e/jalankan-terisolasi.ts tautan-berkas    alur tautan satu berkas saja
  *
  * Tiap alur mendapat basis data baru (`dms_kepser_e2e_<waktu>`), folder penyimpanan sementara, dan
  * server sendiri di port 3100, lalu semuanya dihapus lagi. Basis data pengembangan dan folder storage
@@ -33,6 +34,7 @@ type Alur = { spec: string; pakaiGoogle?: boolean; isiData: (bahan: Bahan) => Pr
 const ALUR: Record<string, Alur> = {
   'pj-kegiatan': { spec: 'tests/e2e/ketua-tim-flow.spec.ts', isiData: isiAlurPjKegiatan },
   'arsip-drive': { spec: 'tests/e2e/arsip-drive-flow.spec.ts', isiData: isiAlurArsipDrive, pakaiGoogle: true },
+  'tautan-berkas': { spec: 'tests/e2e/tautan-berkas-flow.spec.ts', isiData: isiAlurArsipDrive, pakaiGoogle: true },
 }
 
 async function isiAlurPjKegiatan({ databaseUrl, kataSandi }: Bahan) {
@@ -96,7 +98,7 @@ async function isiAlurArsipDrive({ databaseUrl, storageRoot, kataSandi, google }
     await jalankanMigrasi(pool)
     const { kegiatanId, komponenId, idPengguna } = await isiDataDasar(db, {
       passwordHash: await hashPassword(kataSandi),
-      pengguna: [['e2e.pegawai', 'PEGAWAI'], ['e2e.admin', 'ADMIN']],
+      pengguna: [['e2e.pegawai', 'PEGAWAI'], ['e2e.admin', 'ADMIN'], ['e2e.kasubag', 'KEPALA_SUB_BAGIAN_UMUM']],
     })
     const pembuat = idPengguna['e2e.pegawai']
     for (const nama of ['Budi', 'Sari']) {

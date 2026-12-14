@@ -12,29 +12,31 @@ import { TAUTAN_AKSES_LABEL, type TautanListItem } from '#/lib/laporan/tautan-sh
 // mudah hilang tanpa sengaja. Perilakunya diuji di tes rute, layanan, dan integrasi.
 const baca = (nama: string) => readFileSync(`src/components/laporan/${nama}.tsx`, 'utf8')
 const dialog = baca('BagikanTautan')
+const pilihan = baca('PilihanAkses')
 const rincian = baca('RincianTautanDrive')
 const riwayat = baca('RiwayatTautanDialog')
 const emailLuar = baca('EmailLuarTautan')
 
 describe('Dialog Bagikan Tautan', () => {
   it('mengelompokkan link DMS dan link Google Drive menurut tempat bisa dibukanya', () => {
-    expect(dialog).toContain('Link DMS (hanya dari jaringan kantor)')
-    expect(dialog).toContain('Link Google Drive (bisa dari mana saja)')
+    expect(pilihan).toContain('Link DMS (hanya dari jaringan kantor)')
+    expect(pilihan).toContain('Link Google Drive (bisa dari mana saja)')
     expect(TAUTAN_AKSES_LABEL).toEqual({ LOGIN: 'DMS · Wajib login', PUBLIK: 'DMS · Tanpa login', DRIVE: 'Google Drive' })
   })
 
   it('peringatan Tanpa login menyebut server yang sedang dibuka ke internet', () => {
-    expect(dialog).toMatch(/dibuka ke internet, misalnya lewat ngrok, tautan ini benar-benar terbuka/)
+    expect(pilihan).toMatch(/dibuka ke internet, misalnya lewat ngrok, tautan ini benar-benar terbuka/)
   })
 
   it('alasan Drive nonaktif datang dari konstanta bersama', () => {
-    expect(dialog).toContain('DRIVE_ALASAN_TIDAK_TERSEDIA[')
-    for (const pesan of Object.values(DRIVE_ALASAN_TIDAK_TERSEDIA)) expect(dialog).not.toContain(pesan)
+    expect(pilihan).toContain('DRIVE_ALASAN_TIDAK_TERSEDIA[')
+    for (const pesan of Object.values(DRIVE_ALASAN_TIDAK_TERSEDIA)) expect(dialog + pilihan).not.toContain(pesan)
   })
 
   it('pembuat tanpa email mengisinya di dialog, dan email luar yang belum ditambahkan tidak hilang diam-diam', () => {
-    expect(dialog).toContain('<EmailPembuat onSiap={setEmailPembuatSiap} />')
-    expect(dialog).toContain('belum ditambahkan. Tekan Tambah dulu')
+    expect(pilihan).toContain('<EmailPembuat onSiap={pilihan.setEmailPembuatSiap} />')
+    expect(dialog).toContain('setError(pilihan.galatDraf)')
+    expect(pilihan).toContain('belum ditambahkan. Tekan Tambah dulu')
   })
 })
 
@@ -55,7 +57,7 @@ describe('Rincian dan Riwayat', () => {
   })
 
   it('konfirmasi cabut menjelaskan bahwa arsip kantor tidak ikut dihapus', () => {
-    expect(riwayat).toContain('Dokumen di arsip kantor tidak ikut dihapus.')
+    expect(readFileSync('src/hooks/useCabutTautan.ts', 'utf8')).toContain('Dokumen di arsip kantor tidak ikut dihapus.')
   })
 
   it('tidak menampilkan path DMS maupun hitungan dibuka untuk tautan DRIVE', () => {

@@ -5,11 +5,9 @@
  * akses arsip dan email luar yang ditambahkan pembuatnya.
  * Lihat src/lib/laporan/tautan.ts untuk aturan aksesnya.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { History, Link2, Loader2 } from 'lucide-react'
 
-import { FormulirEmailArsip } from '#/components/google-drive/FormulirEmailArsip'
-import { useArsipPegawai } from '#/components/google-drive/arsip-pegawai'
 import {
   ACTION_BUTTON_ICON_CLASS,
   DIALOG_INPUT_CLASS,
@@ -17,7 +15,7 @@ import {
   DIALOG_SECONDARY_BUTTON_CLASS,
   TOOLBAR_ACTION_BUTTON_CLASS,
 } from '#/components/laporan/actionButtonStyles'
-import { EmailLuarTautan } from '#/components/laporan/EmailLuarTautan'
+import { PilihanAkses, usePilihanAkses } from '#/components/laporan/PilihanAkses'
 import { RincianTautanDrive } from '#/components/laporan/RincianTautanDrive'
 import { RiwayatTautanDialog } from '#/components/laporan/RiwayatTautanDialog'
 import {
@@ -38,13 +36,10 @@ import {
   DialogTitle,
 } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
-import { ApiError, apiFetch } from '#/lib/api-client'
 import { apiMutation } from '#/lib/api-mutation'
-import { GOOGLE_DRIVE_API } from '#/lib/constants/routes'
-import { DRIVE_ALASAN_TIDAK_TERSEDIA, type DriveAlasan, type GoogleDriveStatusResponse } from '#/lib/google-drive/shared'
+import { TAUTAN_API } from '#/lib/constants/routes'
 import {
   TAUTAN_AKSES,
-  TAUTAN_AKSES_LABEL,
   TAUTAN_JUDUL_MAX_LENGTH,
   TAUTAN_MAX_DOKUMEN,
   resolveTautanUrl,
@@ -52,19 +47,6 @@ import {
   type LaporanTautanSumber,
   type TautanCreateResponse,
 } from '#/lib/laporan/tautan-shared'
-
-const STATUS_DRIVE_GAGAL_DIMUAT = 'Status Google Drive tidak dapat dimuat'
-
-/** `kode` alasan pada 409 "Google Drive tidak tersedia" saat membuat tautan DRIVE. */
-function driveAlasanFromError(err: unknown): DriveAlasan | null {
-  if (!(err instanceof ApiError) || err.status !== 409) return null
-  const payload = err.payload
-  if (payload && typeof payload === 'object' && 'kode' in payload && typeof payload.kode === 'string'
-    && Object.hasOwn(DRIVE_ALASAN_TIDAK_TERSEDIA, payload.kode)) {
-    return payload.kode as DriveAlasan
-  }
-  return null
-}
 
 export function BagikanTautanActions({
   sumber,
@@ -118,12 +100,15 @@ export function BagikanTautanActions({
         keterangan={keterangan}
         peringatan={peringatan}
       />
-      <RiwayatTautanDialog open={historyOpen} onOpenChange={setHistoryOpen} sumber={sumber} />
+      <RiwayatTautanDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        alamat={TAUTAN_API.riwayat(sumber)}
+        keterangan="Tautan yang pernah Anda bagikan dari halaman ini."
+      />
     </>
   )
 }
-
-type DriveInfo = { tersedia: boolean; alasan: DriveAlasan | null; gagalMuat: boolean }
 
 type TautanDibuat = {
   id: string
@@ -161,61 +146,29 @@ function BagikanTautanDialog({
   peringatan?: string
 }) {
   const [judul, setJudul] = useState(defaultJudul)
-  const [akses, setAkses] = useState<LaporanTautanAkses>(TAUTAN_AKSES.LOGIN)
+  const pilihan = usePilihanAkses(open)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [driveInfo, setDriveInfo] = useState<DriveInfo | null>(null)
-  const [emailPembuatSiap, setEmailPembuatSiap] = useState(false)
-  const [emailLuar, setEmailLuar] = useState<string[]>([])
-  const [drafEmail, setDrafEmail] = useState('')
   const [created, setCreated] = useState<TautanDibuat | null>(null)
-  const isDrive = akses === TAUTAN_AKSES.DRIVE
+  const { akses } = pilihan
   const documentCount = dokumenIds.length + manualArsipIds.length
   // Batas tautan DMS mengikuti "Unduh Semua"; folder Google Drive tidak punya batas itu.
-  const overLimit = !isDrive && documentCount > TAUTAN_MAX_DOKUMEN
+  const overLimit = akses !== TAUTAN_AKSES.DRIVE && documentCount > TAUTAN_MAX_DOKUMEN
 
   // Setiap kali dibuka: mulai dari langkah 1 dengan judul sesuai filter terkini.
-  // Jenis akses selalu kembali ke Wajib login; yang lain harus dipilih lagi dengan sadar.
   useEffect(() => {
     if (!open) return
     setJudul(defaultJudul)
-    setAkses(TAUTAN_AKSES.LOGIN)
     setError('')
     setCreated(null)
-    setEmailPembuatSiap(false)
-    setEmailLuar([])
-    setDrafEmail('')
   }, [open, defaultJudul])
 
-  // Ketersediaan kartu Google Drive dimuat ulang setiap dialog dibuka.
-  useEffect(() => {
-    if (!open) return
-    let cancelled = false
-    setDriveInfo(null)
-    apiFetch<GoogleDriveStatusResponse>(GOOGLE_DRIVE_API.STATUS)
-      .then((data) => {
-        if (!cancelled) setDriveInfo({ tersedia: data.tersedia, alasan: data.alasan, gagalMuat: false })
-      })
-      .catch(() => {
-        if (!cancelled) setDriveInfo({ tersedia: false, alasan: null, gagalMuat: true })
-      })
-    return () => { cancelled = true }
-  }, [open])
-
-  const driveTersedia = driveInfo?.tersedia === true
-  const driveHint = driveInfo === null
-    ? 'Memeriksa ketersediaan Google Drive...'
-    : driveTersedia
-      ? undefined
-      : driveInfo.alasan
-        ? DRIVE_ALASAN_TIDAK_TERSEDIA[driveInfo.alasan]
-        : STATUS_DRIVE_GAGAL_DIMUAT
-  const bisaDibuat = documentCount > 0 && Boolean(judul.trim()) && !overLimit && (!isDrive || (driveTersedia && emailPembuatSiap))
+  const bisaDibuat = documentCount > 0 && Boolean(judul.trim()) && !overLimit && pilihan.siap
 
   async function handleCreate() {
     if (!bisaDibuat) return
-    if (isDrive && drafEmail.trim()) {
-      setError(`Email ${drafEmail.trim()} belum ditambahkan. Tekan Tambah dulu, atau kosongkan kolomnya.`)
+    if (pilihan.galatDraf) {
+      setError(pilihan.galatDraf)
       return
     }
 
@@ -230,7 +183,7 @@ function BagikanTautanDialog({
           keterangan,
           dokumen_ids: dokumenIds,
           manual_arsip_ids: manualArsipIds,
-          email_luar: isDrive ? emailLuar : [],
+          email_luar: pilihan.emailLuar,
         },
       })
       setCreated({
@@ -241,12 +194,7 @@ function BagikanTautanDialog({
         jumlahDiabaikan: result.jumlah_diabaikan,
       })
     } catch (err) {
-      // 409 + kode: Drive berhenti tersedia sejak dialog dibuka (mis. akun diputus Admin).
-      const alasan = driveAlasanFromError(err)
-      if (alasan) {
-        setDriveInfo({ tersedia: false, alasan, gagalMuat: false })
-        setAkses(TAUTAN_AKSES.LOGIN)
-      }
+      pilihan.tanggapiGalat(err)
       setError(errorMessage(err, 'Gagal membuat tautan'))
     } finally {
       setPending(false)
@@ -298,62 +246,7 @@ function BagikanTautanDialog({
             )}
             {peringatan && <p className={CATATAN_KUNING_CLASS}>{peringatan}</p>}
 
-            <fieldset disabled={pending}>
-              <legend className="sr-only">Siapa yang dapat membuka</legend>
-              <div role="radiogroup" aria-label="Jenis akses tautan" className="space-y-3">
-                <div className="space-y-1.5">
-                  <p className={JUDUL_BAGIAN_CLASS}>Link DMS (hanya dari jaringan kantor)</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <AksesOption
-                      selected={akses === TAUTAN_AKSES.LOGIN}
-                      onSelect={() => setAkses(TAUTAN_AKSES.LOGIN)}
-                      title="Wajib login"
-                      description="Semua pengguna DMS."
-                    />
-                    <AksesOption
-                      selected={akses === TAUTAN_AKSES.PUBLIK}
-                      onSelect={() => setAkses(TAUTAN_AKSES.PUBLIK)}
-                      title="Tanpa login"
-                      description="Siapa saja di jaringan kantor yang memegang tautannya."
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <p className={JUDUL_BAGIAN_CLASS}>Link Google Drive (bisa dari mana saja)</p>
-                  <AksesOption
-                    selected={isDrive}
-                    onSelect={() => setAkses(TAUTAN_AKSES.DRIVE)}
-                    title={TAUTAN_AKSES_LABEL.DRIVE}
-                    description="Pegawai yang punya akses arsip, dan email luar yang Anda tambahkan."
-                    disabled={!driveTersedia}
-                    hint={driveHint}
-                  />
-                </div>
-              </div>
-            </fieldset>
-            {akses === TAUTAN_AKSES.PUBLIK && (
-              <p className={CATATAN_KUNING_CLASS}>
-                Dokumennya dapat dilihat dan diunduh tanpa login dan tanpa jejak siapa yang membuka. Bila server DMS
-                sedang dibuka ke internet, misalnya lewat ngrok, tautan ini benar-benar terbuka untuk siapa saja.
-                Bagikan hanya ke pihak yang berhak.
-              </p>
-            )}
-            {isDrive && (
-              <>
-                <p className={CATATAN_KUNING_CLASS}>
-                  Semua pegawai yang punya akses arsip bisa melihat judul dan isi tautan ini di Google Drive.
-                </p>
-                <EmailPembuat onSiap={setEmailPembuatSiap} />
-                <EmailLuarTautan
-                  emails={emailLuar.map(email => ({ id: email, email }))}
-                  draf={drafEmail}
-                  onDraf={(draf) => { setDrafEmail(draf); setError('') }}
-                  disabled={pending}
-                  onTambah={email => setEmailLuar(current => [...current, email])}
-                  onHapus={({ email }) => setEmailLuar(current => current.filter(row => row !== email))}
-                />
-              </>
-            )}
+            <PilihanAkses pilihan={pilihan} disabled={pending} onUbah={() => setError('')} />
 
             {overLimit ? (
               <p className={CATATAN_KUNING_CLASS}>
@@ -401,71 +294,5 @@ function BagikanTautanDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** Pembuat yang belum mengisi email Google-nya mengisinya di sini, supaya ia sendiri bisa membuka tautannya. */
-function EmailPembuat({ onSiap }: { onSiap: (siap: boolean) => void }) {
-  const { arsip, gagal, muat } = useArsipPegawai()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const siap = arsip !== null && (arsip.email !== null || arsip.boleh_kosong)
-  useEffect(() => { onSiap(siap) }, [siap, onSiap])
-
-  if (siap) return null
-  if (!arsip) {
-    return gagal
-      ? (
-          <div role="alert" className={`${CATATAN_MERAH_CLASS} flex flex-wrap items-center justify-between gap-2`}>
-            <p>Email Google Anda belum bisa diperiksa.</p>
-            <Button type="button" variant="outline" className={DIALOG_SECONDARY_BUTTON_CLASS} onClick={() => { void muat() }}>Coba lagi</Button>
-          </div>
-        )
-      : <div className="h-16 animate-pulse rounded-xl bg-zinc-100" role="status" aria-label="Memeriksa email Google Anda" />
-  }
-  return (
-    <div className="space-y-3 rounded-xl border border-info-border bg-info-surface/50 px-4 py-3">
-      <p className="text-sm font-bold text-zinc-950">Isi email Google Anda dulu supaya Anda bisa membuka tautan ini.</p>
-      <FormulirEmailArsip awal={arsip.email_awal ?? ''} inputRef={inputRef} onTersimpan={muat} />
-    </div>
-  )
-}
-
-function AksesOption({
-  selected,
-  onSelect,
-  title,
-  description,
-  disabled = false,
-  hint,
-}: {
-  selected: boolean
-  onSelect: () => void
-  title: string
-  description: string
-  disabled?: boolean
-  /** Alasan kartu nonaktif (mis. Google Drive belum dikonfigurasi). */
-  hint?: string
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      aria-disabled={disabled}
-      disabled={disabled}
-      onClick={onSelect}
-      className={[
-        'w-full rounded-xl border px-3 py-2.5 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-brand-border/60',
-        disabled
-          ? 'cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-70'
-          : selected
-            ? 'border-brand-solid bg-brand-surface ring-2 ring-brand-border'
-            : 'border-zinc-200 bg-bg-surface hover:border-brand-border-strong hover:bg-brand-surface/60',
-      ].join(' ')}
-    >
-      <span className="block text-sm font-bold text-zinc-950">{title}</span>
-      <span className="mt-0.5 block text-xs font-medium text-zinc-600">{description}</span>
-      {hint && <span className="mt-1 block text-[11px] font-semibold text-zinc-500">{hint}</span>}
-    </button>
   )
 }

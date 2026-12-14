@@ -11,12 +11,14 @@ import { laporanTautan, type LaporanTautan } from '#/db/schema/app/laporan-tauta
 import { laporanTautanItem, type LaporanTautanItemStatus } from '#/db/schema/app/laporan-tautan-item'
 import { auditLog } from '#/db/schema/audit/audit-log'
 import { DriveApiError, isDriveNotFound } from '#/lib/google-drive/drive-errors'
+import { folderDokumenKurangIzin } from '#/lib/google-drive/email-akses'
 import { FolderSedangDibuat, cariFolder, pastikanFolderBersama, siapkanBaris } from '#/lib/google-drive/folder-arsip'
 import { enqueueDriveJob, lanjutkanDriveJob } from '#/lib/google-drive/jobs'
 import { KUNCI_FOLDER_KUMPULAN, kunciFolderTautan } from '#/lib/google-drive/kunci-folder'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { DRIVE_IRISAN_MS, bukaSambungan, type DriveExecutor, type KonteksDrive, type SambunganDrive } from '#/lib/google-drive/sambungan'
 import { buildDriveFolderName, type AlasanDilewati } from '#/lib/google-drive/shared'
+import { samakanItemBerkas } from '#/lib/google-drive/tautan-berkas'
 import { BATAS_NAMA } from '#/lib/susunan/nama-arsip'
 
 export const NAMA_FOLDER_KUMPULAN = 'Kumpulan Tautan'
@@ -75,6 +77,9 @@ export function buatHandlerSinkronTautan(sambungan: SambunganDrive = {}): DriveJ
       .set({ driveStatus: 'MENGUNGGAH' })
       .where(and(eq(laporanTautan.id, tautan.id), isNull(laporanTautan.revokedAt), inArray(laporanTautan.driveStatus, ['MENUNGGU', 'GAGAL'])))
 
+    // Isi berkas yang pemicunya terlewat ikut dimasukkan sekarang.
+    if (tautan.berkasId) await samakanItemBerkas(db, { tautanId: tautan.id, now: now() })
+
     const tunda = async (ms: number) => {
       await lanjutkanDriveJob(job.id, { now: now(), ms, executor: db })
       return { hasil: 'DITUNDA' } as const
@@ -99,6 +104,12 @@ export function buatHandlerSinkronTautan(sambungan: SambunganDrive = {}): DriveJ
         }
         // Dibaca sekali lagi setelah perubahan: dokumennya bisa saja berubah selagi dikerjakan.
         if (!adaPerubahan) break
+      }
+      // Dokumen yang baru masuk bisa saja sudah lama ada di arsip, jadi izin email luarnya diantrekan di sini.
+      if (tautan.berkasId) {
+        for (const targetId of await folderDokumenKurangIzin(db, tautan.id)) {
+          await enqueueDriveJob(db, { jenis: 'SINKRON_IZIN', akunId: konteks.akun.id, targetId, now: now() })
+        }
       }
       await catatSelesai(db, tautan.id, { url: folder.url!, siap: !menunggu, now: now() })
       return menunggu ? await tunda(TUNGGU_DOKUMEN_MS) : { hasil: 'SELESAI' }
@@ -140,7 +151,7 @@ async function pastikanFolderTautan(ctx: KonteksDrive, tautan: LaporanTautan, no
   })
   const baris = await siapkanBaris(db, {
     akunId: akun.id, kunci: kunciFolderTautan(tautan.id), indukId: kumpulan.id,
-    nama: buildDriveFolderName(tautan.judul, tautan.createdAt), maks: NAMA_TAUTAN_MAKS,
+    nama: buildDriveFolderName(tautan.judul, tautan.createdAt, tautan.sumber), maks: NAMA_TAUTAN_MAKS,
   })
   const folder = await pastikanFolderBersama(ctx, baris, now)
   if (folder.url) return folder

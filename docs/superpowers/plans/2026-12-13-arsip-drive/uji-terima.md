@@ -1,4 +1,4 @@
-# Uji Terima: Arsip Kantor di Google Drive (Spec A)
+# Uji Terima: Arsip Kantor di Google Drive dan Tautan Berkas (Spec A dan C)
 
 Bagian 1 menguji enam hal yang **belum terbukti**, karena selama pengembangan Google Drive-nya tiruan. Bagian 2 adalah urutan pemasangan
 di server kantor. Kerjakan bagian 1 lebih dulu.
@@ -79,18 +79,31 @@ Buka akun P dan L di jendela penyamaran yang terpisah supaya tidak tertukar deng
 
 **Benar bila:** dokumennya muncul di arsip tanpa membuka halaman lain, dan log server tidak memuat galat `[google-drive]`.
 
-### 1.8 Sesudahnya
+### 1.8 Tautan satu berkas (Spec C)
+
+1. Masuk sebagai Kepala Sub Bagian Umum → **Berkas Terbuka** → buka satu berkas → **Bagikan Tautan** → **Google Drive** → tambahkan email
+   akun L → **Buat Tautan**. Setelah siap, buka link foldernya di jendela akun L.
+   **Benar bila:** foldernya bernama `Berkas … - TA …` dan berisi dokumen berkas itu.
+2. Klasifikasikan satu dokumen lain ke berkas yang sama. Tunggu sekitar satu menit, lalu muat ulang folder di jendela akun L.
+   **Benar bila:** dokumen barunya muncul di folder yang sama dan bisa dibuka, tanpa link baru.
+3. Di dialog yang sama buat juga tautan **Tanpa login**, buka di jendela penyamaran, lalu tutup berkasnya dan muat ulang halamannya.
+   **Benar bila:** tombol **Unduh Semua (ZIP)** baru muncul setelah berkas ditutup.
+4. Usulkan lalu bersihkan file berkas itu (hanya di data contoh: filenya terhapus permanen).
+   **Benar bila:** folder tautannya hilang dari Drive, link tanpa login masih menampilkan daftar dokumen tanpa file, dan **Riwayat Tautan**
+   menyebut "Berakhir karena berkas dimusnahkan".
+
+### 1.9 Sesudahnya
 
 Putuskan akun K di DMS, hapus folder `DMS Kepser` di akun K, lalu hapus izin DMS di halaman keamanan akun Google tersebut.
 
 ## 2. Memasang di server kantor
 
-A2 sampai A8 dipasang **sekaligus**. Jangan melompati langkah 1 dan 2.
+A2 sampai A8, Laporan Kinerja gabungan (Spec B), dan tautan berkas (Spec C) dipasang **sekaligus**. Jangan melompati langkah 1 dan 2.
 
 1. **Di versi lama**, cabut semua tautan Google Drive, lalu tunggu statusnya **terhapus** dan daftar "Perlu dihapus manual di Drive" kosong.
    Versi baru tidak mengenal salinan lama, dan migrasi `0027` menolak berjalan selama masih ada yang aktif.
 2. Cadangkan basis data **dan** folder penyimpanan. Coba buka hasil cadangannya. Migrasi `0028` membuang tabel lama secara permanen.
-3. Hentikan aplikasi, pasang versi baru, jalankan migrasi (`0027` lalu `0028`), bangun ulang, dan nyalakan.
+3. Hentikan aplikasi, pasang versi baru, jalankan migrasi (`0027`, `0028`, lalu `0029`), bangun ulang, dan nyalakan.
 4. Periksa login, pengajuan, dan laporan seperti biasa sebelum menghubungkan Drive. Tanpa akun Drive, aplikasi bekerja seperti sebelumnya.
 5. Hubungkan akun kantor 1 TB **sekali saja**. Dokumen lama terisi bertahap; ribuan dokumen bisa memakan waktu berjam-jam.
 6. Minta setiap pegawai mengisi email Google di Profil, lalu menekan **Buka Arsip Kantor** dari Beranda.

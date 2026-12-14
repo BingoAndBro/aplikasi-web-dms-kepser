@@ -16,6 +16,7 @@ import {
 } from '#/lib/archive/berkas-klasifikasi-eligibility'
 import { dokumenTransaksi } from '#/db/schema/dokumen'
 import { tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { akhiriTautanDriveBerkas } from '#/lib/google-drive/tautan-berkas'
 import { calculateBerkasDueDate } from '#/lib/archive/retention'
 import {
   ARCHIVE_SOURCE_TYPE,
@@ -212,7 +213,7 @@ export type BerkasArsipRepository = OperationalKlasifikasiSelectionRepository & 
    * document in the berkas are queued for deletion atomically with the status
    * change.
    */
-  onBerkasDimusnahkan?(input: { berkasId: string; now: Date }): Promise<void>
+  onBerkasDimusnahkan?(input: { berkasId: string; actorUserId: string; now: Date }): Promise<void>
   /**
    * Optional: runs `operation` against a repository bound to one database
    * transaction. Repositories that are already transaction-scoped (route-owned
@@ -465,7 +466,7 @@ async function transitionBerkasArchiveStatusWithRepository(
     )
   }
   if (input.action === 'approve_destruction' && repository.onBerkasDimusnahkan) {
-    await repository.onBerkasDimusnahkan({ berkasId: input.berkasId, now: new Date() })
+    await repository.onBerkasDimusnahkan({ berkasId: input.berkasId, actorUserId: input.actorUserId, now: new Date() })
   }
   await repository.appendBerkasActivity({
     berkasId: input.berkasId,
@@ -577,7 +578,7 @@ export function buildCloseBerkasPlan(
 }
 
 type BerkasArsipDatabase = Awaited<ReturnType<typeof getDatabase>>
-type BerkasArsipQueryExecutor = Pick<BerkasArsipDatabase, 'select' | 'insert' | 'update'>
+type BerkasArsipQueryExecutor = Pick<BerkasArsipDatabase, 'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'>
 
 function createDrizzleBerkasArsipRepository(
   resolveDatabase: () => Promise<BerkasArsipQueryExecutor>,
@@ -805,8 +806,9 @@ function createDrizzleBerkasArsipRepository(
         })
     },
 
-    async onBerkasDimusnahkan({ berkasId, now }) {
+    async onBerkasDimusnahkan({ berkasId, actorUserId, now }) {
       const database = await resolveDatabase()
+      await akhiriTautanDriveBerkas(database, { berkasId, olehId: actorUserId, now })
       const items = await database
         .select({ dokumenId: berkasArsipItem.dokumenId, manualArsipId: berkasArsipItem.manualArsipId })
         .from(berkasArsipItem)

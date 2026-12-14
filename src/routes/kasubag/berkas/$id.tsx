@@ -12,12 +12,14 @@ import {
   FileText,
   FolderOpen,
   History,
+  Link2,
   Loader2,
   Pencil,
   PlusCircle,
   RotateCcw,
   Save,
   Trash2,
+  Unlink,
   Wallet,
   X,
 } from 'lucide-react'
@@ -32,6 +34,7 @@ import {
   ArchiveTableShell,
   ArchiveTabs,
 } from '#/components/archive/ArchivePagePrimitives'
+import { TautanBerkas } from '#/components/arsip/TautanBerkas'
 import { PageLayout } from '#/components/dashboard/PageLayout'
 import { ExportZipDialog } from '#/components/laporan/ExportZipDialog'
 import {
@@ -232,6 +235,12 @@ function BerkasArsipDetailPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  /** Memperbarui riwayat tanpa layar memuat, supaya dialog yang sedang terbuka tidak tertutup. */
+  async function muatUlangDiam() {
+    const json = await apiFetch<BerkasDetailResponse>(`/kasubag/berkas/${encodeURIComponent(id)}`).catch(() => null)
+    if (json?.berkas) setDetail(json.berkas)
   }
 
   async function submitLifecycleAction(options: { confirmation?: string; confirmed?: boolean } = {}) {
@@ -570,6 +579,7 @@ function BerkasArsipDetailPage() {
                       })
                       setCloseDialogOpen(true)
                     }}
+                    onTautanBerubah={() => { void muatUlangDiam() }}
                   />
                 </div>
               </>
@@ -745,6 +755,7 @@ function FolderActionPanel({
   onOpenMetadataEditDialog,
   pendingClose,
   onOpenCloseDialog,
+  onTautanBerubah,
 }: {
   detail: BerkasDetail
   pendingLifecycleAction: boolean
@@ -761,6 +772,7 @@ function FolderActionPanel({
   onOpenMetadataEditDialog: () => void
   pendingClose: boolean
   onOpenCloseDialog: () => void
+  onTautanBerubah: () => void
 }) {
   const lifecycleAction = resolveBerkasLifecycleAction(detail.status_berkas, detail.status_arsip)
   const secondaryAction = resolveSecondaryBerkasLifecycleAction(detail.status_berkas, detail.status_arsip)
@@ -902,6 +914,12 @@ function FolderActionPanel({
             <Download size={14} />
             Ekspor ZIP
           </Button>
+          <TautanBerkas
+            berkasId={detail.berkas_id}
+            terbuka={detail.status_berkas === 'OPEN'}
+            dimusnahkan={detail.status_arsip === 'DIMUSNAHKAN'}
+            onBerubah={onTautanBerubah}
+          />
           <Link to="/kasubag/berkas" className="block">
             <Button variant="outline" size="lg" className="h-10 w-full gap-1.5 rounded-xl border-brand-border bg-bg-surface text-xs font-bold">
               <ChevronLeft size={13} />
@@ -1826,7 +1844,10 @@ function buildAuthoritativeBerkasHistoryItems(events: BerkasActivityEvent[]): Be
     })
 
   const terminalIndex = sortedEvents.findIndex((event) => event.event_type === 'BERKAS_DIMUSNAHKAN')
-  const visibleEvents = terminalIndex >= 0 ? sortedEvents.slice(0, terminalIndex + 1) : sortedEvents
+  // Setelah pemusnahan hanya tautannya yang masih bisa berubah.
+  const visibleEvents = terminalIndex >= 0
+    ? sortedEvents.filter((event, index) => index <= terminalIndex || isTautanBerkasEvent(event.event_type))
+    : sortedEvents
 
   return visibleEvents.map((event, index) => historyItem({
     label: formatBerkasActivityEventLabel(event.event_type),
@@ -1838,6 +1859,8 @@ function buildAuthoritativeBerkasHistoryItems(events: BerkasActivityEvent[]): Be
     originalIndex: index,
   }))
 }
+
+const isTautanBerkasEvent = (eventType: string) => eventType === 'TAUTAN_BERKAS_DIBUAT' || eventType === 'TAUTAN_BERKAS_DICABUT'
 
 function buildAuthoritativeBerkasHistoryHelper(event: BerkasActivityEvent): string {
   const details = [
@@ -1887,6 +1910,10 @@ function iconForBerkasActivityEvent(eventType: string): ReactNode {
       return <AlertTriangle size={15} />
     case 'BERKAS_DIMUSNAHKAN':
       return <Trash2 size={15} />
+    case 'TAUTAN_BERKAS_DIBUAT':
+      return <Link2 size={15} />
+    case 'TAUTAN_BERKAS_DICABUT':
+      return <Unlink size={15} />
     default:
       return <History size={15} />
   }
@@ -1909,6 +1936,8 @@ function iconToneForBerkasActivityEvent(eventType: string): string {
       return 'bg-brand-surface text-brand-solid-active'
     case 'BERKAS_DIMUSNAHKAN':
       return 'bg-red-50 text-red-700'
+    case 'TAUTAN_BERKAS_DIBUAT':
+      return 'bg-info-surface text-info-text'
     default:
       return 'bg-zinc-50 text-zinc-700'
   }

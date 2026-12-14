@@ -8,7 +8,7 @@ import { isUuid } from '#/lib/laporan/tautan'
 import { tambahEmailTautanRequestSchema } from '#/lib/schemas/google-drive'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
-// POST /api/laporan/tautan/$id/email -- pembuat menambah satu email luar ke tautan Google Drive-nya.
+// POST /api/laporan/tautan/$id/email -- pengelola menambah satu email luar ke tautan Google Drive-nya.
 export const Route = createFileRoute('/api/laporan/tautan/$id/email/')({
   ssr: false,
   server: {
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/email/')({
         const body = await parseDriveBody(request, tambahEmailTautanRequestSchema)
         if (body instanceof Response) return body
         try {
-          await tambahEmailTautan({ tautanId: params.id, userId: session.user.id, email: body.email, now: new Date() })
+          await tambahEmailTautan({ tautanId: params.id, oleh: { userId: session.user.id, roles: session.roles }, email: body.email, now: new Date() })
         } catch (error) {
           return driveRouteError(error, 'tambah email tautan')
         }

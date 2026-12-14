@@ -1,5 +1,5 @@
 /**
- * Riwayat Tautan: tautan yang pernah dibuat pengguna dari halaman ini. Salin ulang, cabut, coba lagi,
+ * Riwayat Tautan: tautan yang pernah dibagikan dari satu halaman laporan atau satu berkas. Salin ulang, cabut, coba lagi,
  * dan untuk tautan Google Drive juga rincian per dokumen serta email luarnya.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -16,7 +16,7 @@ import { TautanUrlField, currentOrigin, errorMessage } from '#/components/lapora
 import { useAppToast } from '#/components/ui/AppToast'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
-import { useConfirm } from '#/hooks/useConfirm'
+import { useCabutTautan } from '#/hooks/useCabutTautan'
 import { apiFetch } from '#/lib/api-client'
 import { apiMutation } from '#/lib/api-mutation'
 import { TAUTAN_API } from '#/lib/constants/routes'
@@ -26,7 +26,6 @@ import {
   resolveTautanUrl,
   type LaporanTautanAkses,
   type LaporanTautanDriveStatus,
-  type LaporanTautanSumber,
   type TautanListItem,
   type TautanListResponse,
 } from '#/lib/laporan/tautan-shared'
@@ -93,19 +92,23 @@ export function DriveRiwayatStatus({ item }: { item: TautanListItem }) {
 export function RiwayatTautanDialog({
   open,
   onOpenChange,
-  sumber,
+  alamat,
+  keterangan,
+  onDicabut,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  sumber: LaporanTautanSumber
+  /** Alamat API daftar tautannya. */
+  alamat: string
+  keterangan: string
+  onDicabut?: () => void
 }) {
-  const confirm = useConfirm()
+  const { cabut, mencabutId } = useCabutTautan()
   const { showToast } = useAppToast()
   const [items, setItems] = useState<TautanListItem[]>([])
   const [publicBaseUrl, setPublicBaseUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [revokingId, setRevokingId] = useState<string | null>(null)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   /** Baris Google Drive yang rinciannya terbuka; satu dalam satu waktu. */
   const [rincianId, setRincianId] = useState<string | null>(null)
@@ -122,7 +125,7 @@ export function RiwayatTautanDialog({
       setError('')
     }
     try {
-      const data = await apiFetch<TautanListResponse>('/laporan/tautan', { query: { sumber } })
+      const data = await apiFetch<TautanListResponse>(alamat)
       if (!openRef.current || seq !== requestSeq.current) return
       setItems(data.tautan)
       setPublicBaseUrl(data.public_base_url)
@@ -135,7 +138,7 @@ export function RiwayatTautanDialog({
     } finally {
       if (!silent && openRef.current && seq === requestSeq.current) setLoading(false)
     }
-  }, [sumber])
+  }, [alamat])
 
   useEffect(() => {
     if (!open) {
@@ -158,35 +161,9 @@ export function RiwayatTautanDialog({
   }, [open, loading, adaBerproses, items, reload])
 
   async function handleRevoke(item: TautanListItem) {
-    const isDrive = item.akses === TAUTAN_AKSES.DRIVE
-    const confirmed = await confirm({
-      tone: 'destructive',
-      title: 'Cabut tautan ini?',
-      description: `Tautan "${item.judul}" tidak akan bisa dibuka lagi, termasuk dari aplikasi lain yang sudah menyimpannya.`
-        + (isDrive ? ' Folder tautan ini dihapus dari Google Drive dan email luarnya tidak bisa membuka lagi. Dokumen di arsip kantor tidak ikut dihapus.' : '')
-        + ' Tindakan ini tidak dapat dibatalkan.',
-      confirmLabel: 'Cabut Tautan',
-    })
-    if (!confirmed) return
-
-    setRevokingId(item.id)
-    try {
-      await apiMutation(`/laporan/tautan/${encodeURIComponent(item.id)}/revoke`)
-      setItems(current => current.map(row => (
-        row.id === item.id
-          ? { ...row, revoked_at: new Date().toISOString(), drive_url: null, drive_status: isDrive ? 'MENGHAPUS' : row.drive_status }
-          : row
-      )))
-      showToast({
-        title: 'Tautan dicabut',
-        description: isDrive ? 'Folder tautan sedang dihapus dari Google Drive. Arsip kantor tidak berubah.' : 'Tautan tidak bisa dibuka lagi.',
-        variant: 'success',
-      })
+    if (await cabut(item)) {
+      onDicabut?.()
       await reload()
-    } catch (err) {
-      showToast({ title: 'Gagal', description: errorMessage(err, 'Gagal mencabut tautan'), variant: 'error' })
-    } finally {
-      setRevokingId(null)
     }
   }
 
@@ -209,7 +186,7 @@ export function RiwayatTautanDialog({
       <DialogContent className="border-brand-border bg-bg-surface shadow-2xl shadow-zinc-950/10 sm:max-w-2xl sm:rounded-3xl">
         <DialogHeader>
           <DialogTitle>Riwayat Tautan</DialogTitle>
-          <DialogDescription>Tautan yang pernah Anda bagikan dari halaman ini.</DialogDescription>
+          <DialogDescription>{keterangan}</DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[60vh] space-y-3 overflow-y-auto px-5 pb-5">
@@ -225,7 +202,7 @@ export function RiwayatTautanDialog({
           )}
 
           {!loading && !error && items.length === 0 && (
-            <p className="py-8 text-center text-sm font-medium text-zinc-500">Belum ada tautan yang dibagikan dari halaman ini.</p>
+            <p className="py-8 text-center text-sm font-medium text-zinc-500">Belum ada tautan yang dibagikan dari sini.</p>
           )}
 
           {!loading && !error && items.map((item) => {
@@ -242,6 +219,9 @@ export function RiwayatTautanDialog({
                     <p className="mt-1 text-[11px] font-medium text-zinc-500">
                       {`Dibuat ${formatDateTime(item.created_at)} · ${item.jumlah_dokumen} dokumen${isDrive ? '' : ` · dibuka ${item.jumlah_akses}×`}`}
                     </p>
+                    {item.berakhir_karena_dimusnahkan && (
+                      <p className="mt-1 text-xs font-semibold text-zinc-700">Berakhir karena berkas dimusnahkan</p>
+                    )}
                     {isDrive && <div className="mt-1"><DriveRiwayatStatus item={item} /></div>}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
@@ -252,7 +232,7 @@ export function RiwayatTautanDialog({
                       ? `${BADGE_CLASS} border-zinc-200 bg-zinc-50 text-zinc-500`
                       : `${BADGE_CLASS} border-emerald-200 bg-emerald-50 text-emerald-700`}
                     >
-                      {revoked ? 'Dicabut' : 'Aktif'}
+                      {item.berakhir_karena_dimusnahkan ? 'Berakhir' : revoked ? 'Dicabut' : 'Aktif'}
                     </span>
                   </div>
                 </div>
@@ -301,10 +281,10 @@ export function RiwayatTautanDialog({
                         type="button"
                         variant="outline"
                         className={DANGER_ACTION_BUTTON_CLASS}
-                        disabled={revokingId === item.id}
+                        disabled={mencabutId === item.id}
                         onClick={() => { void handleRevoke(item) }}
                       >
-                        {revokingId === item.id ? <Loader2 size={14} className="animate-spin" /> : null}
+                        {mencabutId === item.id ? <Loader2 size={14} className="animate-spin" /> : null}
                         Cabut
                       </Button>
                     </div>

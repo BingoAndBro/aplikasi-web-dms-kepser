@@ -37,7 +37,7 @@ describe('Bagikan Tautan wiring', () => {
   })
 
   it('adds a per-lampiran "Tautan" button beside Preview/Unduh that opens the file directly in a new tab', () => {
-    const page = readSource('src/routes/tautan.$token.tsx')
+    const page = readSource('src/components/laporan/TautanDokumenCard.tsx')
     const viewer = readSource('src/components/dokumen/StreamedAttachmentViewer.tsx')
 
     expect(page).toContain('linkHref: lampiran.link_path')
@@ -48,7 +48,7 @@ describe('Bagikan Tautan wiring', () => {
   })
 
   it('makes the login-only access the default and public an explicit, warned choice', () => {
-    const dialog = readSource('src/components/laporan/BagikanTautan.tsx')
+    const dialog = readSource('src/components/laporan/PilihanAkses.tsx')
 
     expect(dialog).toContain('useState<LaporanTautanAkses>(TAUTAN_AKSES.LOGIN)')
     expect(dialog).toContain('setAkses(TAUTAN_AKSES.LOGIN)') // direset tiap dialog dibuka

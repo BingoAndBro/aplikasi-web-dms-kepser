@@ -24,6 +24,7 @@ import { TAUTAN_API } from '#/lib/constants/routes'
 import {
   LABEL_TAUTAN,
   TAUTAN_AKSES_LABEL,
+  TAUTAN_SUMBER_LABEL,
   type LabelTautan,
   type LaporanTautanAkses,
   type TautanAdminItem,
@@ -88,7 +89,7 @@ function TautanDibagikanPage() {
           icon={<Link2 />}
           eyebrow={<><span>Admin Sistem</span><span>/</span><span>Sistem</span></>}
           title="Tautan Dibagikan"
-          description="Semua tautan laporan yang masih aktif, dari semua pengguna. Tautan berlaku sampai dicabut."
+          description="Semua tautan laporan dan berkas yang masih aktif, dari semua pengguna. Tautan berlaku sampai dicabut."
         />
 
         {data && (
@@ -160,7 +161,7 @@ function TautanDibagikanPage() {
                   <TableRow key={item.id}>
                     <TableCell className="min-w-56 whitespace-normal">
                       <p className="break-words text-sm font-semibold text-on-surface">{item.judul}</p>
-                      <p className="text-xs text-on-surface-variant">{item.pembuat}</p>
+                      <p className="text-xs text-on-surface-variant">{TAUTAN_SUMBER_LABEL[item.sumber]} · {item.pembuat}</p>
                       {item.label.length > 0 && (
                         <p className="mt-1 flex flex-wrap gap-1">
                           {item.label.map(kode => <span key={kode} className={PENANDA_CLASS}>{LABEL_TAUTAN[kode]}</span>)}
@@ -203,7 +204,7 @@ function TautanDibagikanPage() {
         onConfirm={cabut}
         loading={bekerja}
       >
-        Tautan <strong className="text-text-strong">{dicabut?.judul}</strong> milik {dicabut?.pembuat} tidak akan bisa dibuka lagi,
+        Tautan <strong className="text-text-strong">{dicabut?.judul}</strong> yang dibuat {dicabut?.pembuat} tidak akan bisa dibuka lagi,
         termasuk dari aplikasi lain yang sudah menyimpannya. Tindakan ini tidak dapat dibatalkan.
       </AdminConfirmationDialog>
     </PageLayout>

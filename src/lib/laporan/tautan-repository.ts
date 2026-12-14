@@ -1,5 +1,5 @@
 // Server-only module. Do not import from client components.
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 
 import { db } from '#/db/client'
 import {
@@ -26,6 +26,8 @@ import { manualArsipEffectiveStatusArsip } from '#/lib/archive/manual-arsip-effe
 import { DOC_STATUS } from '#/lib/constants/document-status'
 import { parseLampiranUrls } from '#/lib/dokumen'
 import type { DokumenRow } from '#/lib/dokumen/types'
+import { catatTautanBerkas } from '#/lib/laporan/aktivitas-tautan-berkas'
+import { bolehKelolaTautan, type PengelolaTautan } from '#/lib/laporan/hak-tautan'
 
 /**
  * Akses basis data untuk Tautan Laporan (lihat src/lib/laporan/tautan.ts).
@@ -97,9 +99,11 @@ export async function insertTautan(values: {
   keterangan: string | null
   dokumenIds: string[]
   manualArsipIds: string[]
+  /** Hanya untuk sumber BERKAS; kedua daftar dokumennya kosong. */
+  berkasId?: string
   createdBy: string
-}): Promise<LaporanTautan> {
-  const [row] = await db.insert(laporanTautan).values(values).returning()
+}, executor: TautanRepositoryExecutor = db): Promise<LaporanTautan> {
+  const [row] = await executor.insert(laporanTautan).values(values).returning()
   return row
 }
 
@@ -158,6 +162,7 @@ export async function loadDriveRingkasanByTautanIds(
 const sumberRiwayat = (sumber: LaporanTautanSumber): LaporanTautanSumber[] =>
   sumber === 'LAPORAN_KINERJA' ? ['LAPORAN_KINERJA', 'LAPORAN_KEGIATAN'] : [sumber]
 
+/** Tautan berkas tidak ikut: pengelolanya jabatan, dan riwayatnya ada di rincian berkas. */
 export async function listTautanByCreator(
   userId: string,
   sumber: LaporanTautanSumber | undefined,
@@ -168,7 +173,7 @@ export async function listTautanByCreator(
     .from(laporanTautan)
     .where(and(
       eq(laporanTautan.createdBy, userId),
-      sumber ? inArray(laporanTautan.sumber, sumberRiwayat(sumber)) : undefined,
+      sumber ? inArray(laporanTautan.sumber, sumberRiwayat(sumber)) : ne(laporanTautan.sumber, 'BERKAS'),
     ))
     .orderBy(desc(laporanTautan.createdAt))
     .limit(100)
@@ -215,17 +220,17 @@ export async function findTautanById(id: string): Promise<LaporanTautan | null> 
 }
 
 /**
- * Hanya pembuat yang bisa mencabut; tautan yang sudah dicabut tidak diubah lagi. Untuk tautan
- * DRIVE, penghapusan foldernya diantrekan di transaksi yang sama.
+ * Hanya pengelolanya yang bisa mencabut (lihat bolehKelolaTautan); tautan yang sudah dicabut tidak
+ * diubah lagi. Untuk tautan DRIVE, penghapusan foldernya diantrekan di transaksi yang sama.
  */
-export async function revokeTautanByCreator(
+export async function revokeTautanByPengelola(
   id: string,
-  userId: string,
+  pengelola: PengelolaTautan,
   executor: TautanRepositoryExecutor = db,
   now = new Date(),
 ): Promise<HasilCabutTautan> {
   return executor.transaction(async (tx) => {
-    const { hasil } = await cabutTautan(tx, { id, olehId: userId, milik: eq(laporanTautan.createdBy, userId), now })
+    const { hasil } = await cabutTautan(tx, { id, olehId: pengelola.userId, boleh: tautan => bolehKelolaTautan(pengelola, tautan), now })
     return hasil
   })
 }
@@ -238,7 +243,7 @@ export async function revokeTautanByAdmin(
   now = new Date(),
 ): Promise<HasilCabutTautan> {
   return executor.transaction(async (tx) => {
-    const { hasil, tautan } = await cabutTautan(tx, { id, olehId: adminId, now })
+    const { hasil, tautan } = await cabutTautan(tx, { id, olehId: adminId, boleh: () => true, now })
     if (tautan) {
       await tx.insert(auditLog).values({
         entityType: 'LAPORAN_TAUTAN', entityId: id, aksi: 'TAUTAN_DICABUT_ADMIN', actorUserId: adminId,
@@ -249,23 +254,42 @@ export async function revokeTautanByAdmin(
   })
 }
 
+/** Tautan Drive berkas berakhir bersama pemusnahan berkasnya, di transaksi yang sama. */
+export async function akhiriTautanKarenaPemusnahan(
+  tx: TautanRepositoryExecutor,
+  { id, olehId, now }: { id: string; olehId: string; now: Date },
+): Promise<void> {
+  await cabutTautan(tx, { id, olehId, boleh: () => true, dimusnahkan: true, now })
+}
+
 export type HasilCabutTautan = 'revoked' | 'already_revoked' | 'not_found'
 
 async function cabutTautan(
   tx: TautanRepositoryExecutor,
-  { id, olehId, milik, now }: { id: string; olehId: string; milik?: SQL; now: Date },
+  { id, olehId, boleh, dimusnahkan = false, now }: {
+    id: string; olehId: string; boleh: (tautan: LaporanTautan) => boolean; dimusnahkan?: boolean; now: Date
+  },
 ): Promise<{ hasil: HasilCabutTautan; tautan?: LaporanTautan }> {
-  const [tautan] = await tx
-    .update(laporanTautan)
-    .set({ revokedAt: now, revokedBy: olehId })
-    .where(and(eq(laporanTautan.id, id), milik, isNull(laporanTautan.revokedAt)))
-    .returning()
-  if (tautan) {
-    if (tautan.driveAkunId) await cabutTautanDrive(tx, { tautanId: id, akunId: tautan.driveAkunId, now })
-    return { hasil: 'revoked', tautan }
+  const [tautan] = await tx.select().from(laporanTautan).where(eq(laporanTautan.id, id)).for('update')
+  if (!tautan || !boleh(tautan)) return { hasil: 'not_found' }
+  if (tautan.revokedAt) return { hasil: 'already_revoked' }
+
+  await tx.update(laporanTautan).set({ revokedAt: now, revokedBy: olehId }).where(eq(laporanTautan.id, id))
+  if (tautan.driveAkunId) await cabutTautanDrive(tx, { tautanId: id, akunId: tautan.driveAkunId, now })
+  if (tautan.berkasId) {
+    await catatTautanBerkas(tx, { berkasId: tautan.berkasId, tautanId: id, akses: tautan.akses, kejadian: 'TAUTAN_BERKAS_DICABUT', dimusnahkan, olehId, now })
   }
-  const [ada] = await tx.select({ id: laporanTautan.id }).from(laporanTautan).where(and(eq(laporanTautan.id, id), milik))
-  return { hasil: ada ? 'already_revoked' : 'not_found' }
+  return { hasil: 'revoked', tautan }
+}
+
+/** Semua tautan satu berkas, dari Kepala Sub Bagian Umum mana pun; terbaru dulu. */
+export async function listTautanByBerkas(berkasId: string, executor: TautanRepositoryExecutor = db): Promise<LaporanTautan[]> {
+  return executor
+    .select()
+    .from(laporanTautan)
+    .where(eq(laporanTautan.berkasId, berkasId))
+    .orderBy(desc(laporanTautan.createdAt))
+    .limit(100)
 }
 
 /** Semua tautan yang masih aktif, dari semua pengguna dan semua jenis. */
@@ -273,10 +297,14 @@ export async function listTautanAktif(executor: TautanRepositoryExecutor = db) {
   return executor
     .select({
       id: laporanTautan.id,
+      sumber: laporanTautan.sumber,
       judul: laporanTautan.judul,
       akses: laporanTautan.akses,
       createdAt: laporanTautan.createdAt,
-      jumlahDokumen: sql<number>`jsonb_array_length(${laporanTautan.dokumenIds}) + jsonb_array_length(${laporanTautan.manualArsipIds})`,
+      // Tautan berkas tidak menyimpan daftar dokumen: yang dihitung isi berkasnya saat ini.
+      jumlahDokumen: sql<number>`(CASE WHEN ${laporanTautan.berkasId} IS NULL
+        THEN jsonb_array_length(${laporanTautan.dokumenIds}) + jsonb_array_length(${laporanTautan.manualArsipIds})
+        ELSE (SELECT count(*) FROM arsip.berkas_arsip_item i WHERE i.berkas_id = ${laporanTautan.berkasId}) END)::int`,
       emailLuar: sql<string[]>`ARRAY(
         SELECT e.email FROM app.laporan_tautan_email e
          WHERE e.tautan_id = ${laporanTautan.id} AND e.dicabut_pada IS NULL ORDER BY e.email

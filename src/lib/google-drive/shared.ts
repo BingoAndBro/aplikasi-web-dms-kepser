@@ -1,7 +1,7 @@
 // Dipakai server dan klien -- jangan impor modul server di sini.
 import type { DriveGalatKategori } from '#/db/schema/app/drive-job'
 import type { GoogleDriveAkunStatus } from '#/db/schema/app/google-drive-akun'
-import type { LaporanTautanDriveStatus } from '#/db/schema/app/laporan-tautan'
+import type { LaporanTautanDriveStatus, LaporanTautanSumber } from '#/db/schema/app/laporan-tautan'
 
 export type { DriveGalatKategori, GoogleDriveAkunStatus }
 
@@ -161,10 +161,14 @@ const tanggalJakarta = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
-/** Nama folder tautan di Drive: `<judul> (<YYYY-MM-DD>)`, tanggal zona Asia/Jakarta. */
-export function buildDriveFolderName(judul: string, createdAt: Date): string {
+/**
+ * Nama folder tautan di Drive: `<judul> (<YYYY-MM-DD>)`, tanggal zona Asia/Jakarta. Tautan berkas tanpa
+ * tanggal, karena isinya terus mengikuti berkasnya.
+ */
+export function buildDriveFolderName(judul: string, createdAt: Date, sumber?: LaporanTautanSumber): string {
   const bersih = judul.replace(FOLDER_KARAKTER_TERLARANG, '-').replace(/\s+/g, ' ').trim()
   // Array.from memotong per code point supaya tidak membelah emoji/surrogate.
   const dipotong = Array.from(bersih).slice(0, FOLDER_JUDUL_MAX_LENGTH).join('').trim()
-  return `${dipotong || FOLDER_JUDUL_BAWAAN} (${tanggalJakarta.format(createdAt)})`
+  const nama = dipotong || FOLDER_JUDUL_BAWAAN
+  return sumber === 'BERKAS' ? nama : `${nama} (${tanggalJakarta.format(createdAt)})`
 }

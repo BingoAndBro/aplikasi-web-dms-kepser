@@ -19,7 +19,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/email/$emailId/cab
         if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
         if (!isUuid(params.id) || !isUuid(params.emailId)) return Response.json({ error: 'Tautan tidak ditemukan' }, { status: 404 })
         try {
-          await cabutEmailTautan({ tautanId: params.id, emailId: params.emailId, userId: session.user.id, now: new Date() })
+          await cabutEmailTautan({ tautanId: params.id, emailId: params.emailId, oleh: { userId: session.user.id, roles: session.roles }, now: new Date() })
         } catch (error) {
           return driveRouteError(error, 'cabut email tautan')
         }

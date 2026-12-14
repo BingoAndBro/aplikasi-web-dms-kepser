@@ -2,10 +2,12 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { buildTautanDetail, requireTautanViewer } from '#/lib/laporan/tautan'
 import { recordTautanAccess } from '#/lib/laporan/tautan-repository'
+import { isiTautanQuerySchema } from '#/lib/schemas/tautan'
 
 // Isi Tautan Laporan untuk halaman /tautan/$token. Tautan LOGIN wajib login
 // (role apa pun); tautan PUBLIK terbuka tanpa akun. Keduanya: isi snapshot
-// sudah diotorisasi terhadap pembuat tautan saat dibuat.
+// sudah diotorisasi terhadap pembuat tautan saat dibuat. Isi tautan berkas dibagi per
+// halaman (`?halaman=`) dan bisa dicari (`?cari=`) di server.
 export const Route = createFileRoute('/api/tautan/$token')({
   ssr: false,
   server: {
@@ -15,10 +17,14 @@ export const Route = createFileRoute('/api/tautan/$token')({
           const viewer = await requireTautanViewer(request, params.token)
           if (viewer instanceof Response) return viewer
 
-          const detail = await buildTautanDetail(viewer.tautan)
+          const query = isiTautanQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams))
+          if (!query.success) return Response.json({ error: 'Halaman atau pencarian tidak valid' }, { status: 400 })
+
+          const detail = await buildTautanDetail(viewer.tautan, query.data)
 
           try {
-            await recordTautanAccess(viewer.tautan.id)
+            // Pindah halaman dan mencari bukan pembukaan baru.
+            if (query.data.halaman === 1 && !query.data.cari) await recordTautanAccess(viewer.tautan.id)
           } catch {
             // Penghitung akses hanya informasi; jangan gagalkan pembukaan tautan.
             console.error('[tautan/$token] gagal mencatat akses')

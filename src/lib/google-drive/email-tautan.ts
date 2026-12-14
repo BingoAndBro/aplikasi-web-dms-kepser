@@ -16,6 +16,7 @@ import { kunciFolderTautan } from '#/lib/google-drive/kunci-folder'
 import type { DriveExecutor } from '#/lib/google-drive/sambungan'
 import { TAUTAN_EMAIL_LUAR_MAKS } from '#/lib/google-drive/shared'
 import { PRIORITAS_BERI_IZIN, PRIORITAS_CABUT_IZIN } from '#/lib/google-drive/tandai-perubahan'
+import { bolehKelolaTautan, type PengelolaTautan } from '#/lib/laporan/hak-tautan'
 
 export type TautanEmailErrorKode =
   | 'TIDAK_DITEMUKAN' | 'AKUN_DIGANTI' | 'EMAIL_PEGAWAI' | 'EMAIL_AKUN_KANTOR' | 'EMAIL_SUDAH_ADA' | 'EMAIL_PENUH'
@@ -71,16 +72,13 @@ export async function simpanEmailLuar(
 }
 
 /** Baris tautan dikunci, supaya dua perubahan email berbarengan dikerjakan bergantian. */
-async function kunciTautanMilik(tx: DriveExecutor, { tautanId, userId }: { tautanId: string; userId: string }) {
+async function kunciTautanMilik(tx: DriveExecutor, { tautanId, oleh }: { tautanId: string; oleh: PengelolaTautan }) {
   const [tautan] = await tx
-    .select({ akunId: laporanTautan.driveAkunId })
+    .select({ akunId: laporanTautan.driveAkunId, sumber: laporanTautan.sumber, createdBy: laporanTautan.createdBy })
     .from(laporanTautan)
-    .where(and(
-      eq(laporanTautan.id, tautanId), eq(laporanTautan.createdBy, userId),
-      eq(laporanTautan.akses, 'DRIVE'), isNull(laporanTautan.revokedAt),
-    ))
+    .where(and(eq(laporanTautan.id, tautanId), eq(laporanTautan.akses, 'DRIVE'), isNull(laporanTautan.revokedAt)))
     .for('update')
-  if (!tautan?.akunId) throw new TautanEmailError('TIDAK_DITEMUKAN')
+  if (!tautan?.akunId || !bolehKelolaTautan(oleh, tautan)) throw new TautanEmailError('TIDAK_DITEMUKAN')
   const [akun] = await tx
     .select({ id: googleDriveAkun.id, email: googleDriveAkun.email, status: googleDriveAkun.status })
     .from(googleDriveAkun)
@@ -111,33 +109,33 @@ export async function antrekanCabutIzinDokumen(
 }
 
 export async function tambahEmailTautan(
-  { tautanId, userId, email, now }: { tautanId: string; userId: string; email: string; now: Date },
+  { tautanId, oleh, email, now }: { tautanId: string; oleh: PengelolaTautan; email: string; now: Date },
   executor?: DriveExecutor,
 ): Promise<void> {
   await (await ambilDb(executor)).transaction(async (tx) => {
-    const akun = await kunciTautanMilik(tx, { tautanId, userId })
+    const akun = await kunciTautanMilik(tx, { tautanId, oleh })
     // Akun lama tidak menerima izin baru.
     if (akun.status !== 'AKTIF') throw new TautanEmailError('AKUN_DIGANTI')
-    await simpanEmailLuar(tx, { tautanId, emails: [email], userId, now, emailAkun: akun.email })
+    await simpanEmailLuar(tx, { tautanId, emails: [email], userId: oleh.userId, now, emailAkun: akun.email })
     await antrekanIzinTautan(tx, { tautanId, akunId: akun.id, prioritas: PRIORITAS_BERI_IZIN, now })
   })
 }
 
 export async function cabutEmailTautan(
-  { tautanId, emailId, userId, now }: { tautanId: string; emailId: string; userId: string; now: Date },
+  { tautanId, emailId, oleh, now }: { tautanId: string; emailId: string; oleh: PengelolaTautan; now: Date },
   executor?: DriveExecutor,
 ): Promise<void> {
   await (await ambilDb(executor)).transaction(async (tx) => {
-    const akun = await kunciTautanMilik(tx, { tautanId, userId })
+    const akun = await kunciTautanMilik(tx, { tautanId, oleh })
     const [dicabut] = await tx
       .update(laporanTautanEmail)
-      .set({ dicabutOleh: userId, dicabutPada: now })
+      .set({ dicabutOleh: oleh.userId, dicabutPada: now })
       .where(and(eq(laporanTautanEmail.id, emailId), eq(laporanTautanEmail.tautanId, tautanId), isNull(laporanTautanEmail.dicabutPada)))
       .returning({ email: laporanTautanEmail.email })
     if (!dicabut) throw new TautanEmailError('TIDAK_DITEMUKAN')
     await tx.insert(auditLog).values({
       entityType: 'LAPORAN_TAUTAN', entityId: tautanId, aksi: 'TAUTAN_EMAIL_DICABUT',
-      actorUserId: userId, metadataSnapshot: { email: dicabut.email }, createdAt: now,
+      actorUserId: oleh.userId, metadataSnapshot: { email: dicabut.email }, createdAt: now,
     })
     if (akun.status === 'DIPUTUS') return
     await antrekanIzinTautan(tx, { tautanId, akunId: akun.id, prioritas: PRIORITAS_CABUT_IZIN, now })

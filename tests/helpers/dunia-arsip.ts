@@ -8,10 +8,11 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { and, asc, eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 
 import * as client from '#/db/client'
 import * as app from '#/db/schema/app'
+import * as arsipSchema from '#/db/schema/arsip'
 import * as auth from '#/db/schema/auth'
 import * as dokumenSchema from '#/db/schema/dokumen'
 import * as master from '#/db/schema/master'
@@ -27,7 +28,7 @@ import { buatHandlerSinkronTautan } from '#/lib/google-drive/sinkron-tautan'
 import { antrekanIzinAkar, tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
 import { buatTautanDrive } from '#/lib/google-drive/tautan-arsip'
 import { tandaiTautanGagal } from '#/lib/google-drive/tautan-drive-repository'
-import { revokeTautanByCreator } from '#/lib/laporan/tautan-repository'
+import { revokeTautanByPengelola } from '#/lib/laporan/tautan-repository'
 import { FakeDrive } from '../unit/google-drive/helpers/fake-drive'
 
 type Tx = Parameters<Parameters<(typeof client)['db']['transaction']>[0]>[0]
@@ -37,6 +38,8 @@ const MENIT = 60_000
 
 /** Pengguna pertama di basis data sementara. */
 export let userId: string
+/** Pengguna itu sebagai pengelola tautannya sendiri. */
+export const pegawaiIni = () => ({ userId, roles: ['PEGAWAI'] })
 let akarStorage: string
 let akarLama: string | undefined
 
@@ -95,14 +98,16 @@ export class Dunia {
     return akun.id
   }
 
+  async tulisFile(url: string, isi: string) {
+    const tujuan = path.join(akarStorage, ...url.split('/'))
+    await mkdir(path.dirname(tujuan), { recursive: true })
+    await writeFile(tujuan, isi)
+  }
+
   async lampiran(nama: string, isi: string | null = `isi ${nama}`): Promise<Lampiran> {
     const url = `${userId}/${randomUUID()}/${randomUUID()}.pdf`
-    if (isi !== null) {
-      const tujuan = path.join(akarStorage, ...url.split('/'))
-      await mkdir(path.dirname(tujuan), { recursive: true })
-      await writeFile(tujuan, isi)
-    }
-    return { nama, url, kelengkapan_id: 'lainnya', uploaded_at: MULAI.toISOString() }
+    if (isi !== null) await this.tulisFile(url, isi)
+    return { nama, url, kelengkapan_id: `user-custom-${randomUUID()}`, uploaded_at: MULAI.toISOString() }
   }
 
   async dokumen(lampiranUrls: Lampiran[], nilai: NilaiDokumen = {}) {
@@ -143,10 +148,58 @@ export class Dunia {
     return this.drive.permissionsOf(folder.driveId!).filter(izin => izin.role !== 'owner').map(izin => izin.email ?? izin.type).sort()
   }
 
+  private idKomponen: string | null = null
+
   async komponen() {
+    if (this.idKomponen) return this.idKomponen
     const [row] = await this.tx.insert(master.masterKomponen)
       .values({ kegiatanId: this.kegiatanId, nama: 'Komponen' }).returning({ id: master.masterKomponen.id })
+    return this.idKomponen = row.id
+  }
+
+  private idKlasifikasi: string | null = null
+
+  /** Cara pembayaran berkas dan dokumen Kasubag di dunia ini. */
+  async klasifikasi() {
+    if (this.idKlasifikasi) return this.idKlasifikasi
+    const [row] = await this.tx.insert(arsipSchema.masterKlasifikasiArsip)
+      .values({ kode: randomUUID(), nama: `LS ${randomUUID()}` }).returning({ id: arsipSchema.masterKlasifikasiArsip.id })
+    return this.idKlasifikasi = row.id
+  }
+
+  /** Berkas LS yang masih terbuka. */
+  async berkas(tahunAnggaran = 2026) {
+    const [row] = await this.tx.insert(arsipSchema.berkasArsip).values({
+      klasifikasiId: await this.klasifikasi(), klasifikasiNamaSnapshot: 'LS', tahunAnggaran, createdBy: userId,
+    }).returning({ id: arsipSchema.berkasArsip.id })
     return row.id
+  }
+
+  async ubahBerkas(id: string, status: 'AKTIF' | 'USUL_MUSNAH' | 'DIMUSNAHKAN') {
+    await this.tx.update(arsipSchema.berkasArsip).set({
+      statusBerkas: 'CLOSED', statusArsip: status, nomorSpm: '00123', closedBy: userId, closedAt: this.sekarang,
+    }).where(eq(arsipSchema.berkasArsip.id, id))
+  }
+
+  /** Dokumen Kasubag dengan satu lampiran. */
+  async manual(nama: string) {
+    const file = await this.lampiran(nama)
+    const [row] = await this.tx.insert(arsipSchema.manualArsip).values({
+      nama, tanggal: '2026-02-11', keterangan: '-', fungsiId: this.fungsiId, kegiatanId: this.kegiatanId,
+      komponenId: await this.komponen(), klasifikasiId: await this.klasifikasi(), createdBy: userId,
+    }).returning({ id: arsipSchema.manualArsip.id })
+    const [attachment] = await this.tx.insert(arsipSchema.manualArsipAttachment).values({
+      manualArsipId: row.id, logicalPath: file.url, originalFilename: 'scan.pdf', judulLampiran: nama,
+      contentType: 'application/pdf', sizeBytes: 10, createdBy: userId,
+    }).returning({ id: arsipSchema.manualArsipAttachment.id })
+    return { id: row.id, attachmentId: attachment.id }
+  }
+
+  /** Langsung ke tabelnya, tanpa lewat layanan: tidak memicu apa pun. */
+  async isiBerkas(berkasId: string, ...isi: ({ dokumenId: string } | { manualArsipId: string })[]) {
+    await this.tx.insert(arsipSchema.berkasArsipItem).values(isi.map(item => ({
+      berkasId, sourceType: 'dokumenId' in item ? 'WORKFLOW' as const : 'MANUAL' as const, addedBy: userId, ...item,
+    })))
   }
 
   async ubah(id: string, nilai: NilaiDokumen) {
@@ -201,11 +254,11 @@ export class Dunia {
   }
 
   tambahEmail(tautanId: string, email: string) {
-    return tambahEmailTautan({ tautanId, userId, email, now: this.sekarang }, this.tx)
+    return tambahEmailTautan({ tautanId, oleh: pegawaiIni(), email, now: this.sekarang }, this.tx)
   }
 
   cabutTautan(tautanId: string) {
-    return revokeTautanByCreator(tautanId, userId, this.tx, this.sekarang)
+    return revokeTautanByPengelola(tautanId, pegawaiIni(), this.tx, this.sekarang)
   }
 
   async tautan(id: string) {
@@ -277,12 +330,15 @@ export class Dunia {
 }
 
 export async function uji(run: (d: Dunia) => Promise<void>, { tanpaAkun = false } = {}) {
-  await expect(client.db.transaction(async (tx) => {
+  await client.db.transaction(async (tx) => {
     await tx.delete(app.driveJob)
     await tx.update(app.googleDriveAkun).set({ status: 'NONAKTIF' }).where(eq(app.googleDriveAkun.status, 'AKTIF'))
     const dunia = new Dunia(tx)
     await dunia.siapkan(tanpaAkun)
     await run(dunia)
     throw new Rollback()
-  })).rejects.toBeInstanceOf(Rollback)
+  }).catch((error: unknown) => {
+    // Galat lain dilempar apa adanya supaya tes yang gagal menunjuk baris yang benar.
+    if (!(error instanceof Rollback)) throw error
+  })
 }

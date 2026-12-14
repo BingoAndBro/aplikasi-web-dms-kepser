@@ -98,7 +98,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'umum-email-luar',
     category: 'UMUM',
     question: 'Bagaimana memberi akses dokumen kepada orang di luar pegawai?',
-    answer: 'Di halaman laporan, pilih "Bagikan Tautan", lalu "Google Drive", dan tambahkan email Google orang tersebut (paling banyak 10 per tautan). Ia hanya bisa membuka dokumen di tautan itu. Cabut emailnya atau tautannya di "Riwayat Tautan" setelah tidak diperlukan. File yang sudah diunduhnya tidak bisa ditarik kembali.',
+    answer: 'Di halaman laporan (atau rincian berkas, bagi Kepala Sub Bagian Umum), pilih "Bagikan Tautan", lalu "Google Drive", dan tambahkan email Google orang tersebut (paling banyak 10 per tautan). Ia hanya bisa membuka dokumen di tautan itu. Cabut emailnya atau tautannya di "Riwayat Tautan" setelah tidak diperlukan. File yang sudah diunduhnya tidak bisa ditarik kembali.',
   },
   {
     id: 'pegawai-ajukan',
@@ -195,6 +195,12 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'KEPALA_SUB_BAGIAN_UMUM',
     question: 'Apa beda Berkas Terbuka dan Berkas Tertutup?',
     answer: 'Berkas Terbuka adalah berkas yang masih dapat ditambahkan dokumen baru. Berkas Tertutup adalah berkas yang sudah ditutup dan tidak menerima dokumen tambahan lagi.',
+  },
+  {
+    id: 'kasubag-tautan-berkas',
+    category: 'KEPALA_SUB_BAGIAN_UMUM',
+    question: 'Bagaimana membagikan satu berkas dengan satu tautan?',
+    answer: 'Buka rincian berkasnya, lalu pilih "Bagikan Tautan". Isi tautan selalu sama dengan isi berkas, jadi dokumen yang ditambahkan nanti otomatis ikut terlihat tanpa perlu tautan baru. "Unduh Semua" tersedia setelah berkas ditutup. Semua tautan berkas ada di "Riwayat Tautan" pada halaman yang sama dan bisa dicabut oleh Kepala Sub Bagian Umum yang sedang menjabat. Setelah file berkas dimusnahkan, tautan Google Drive-nya berakhir sendiri.',
   },
   {
     id: 'kasubag-pembersihan',

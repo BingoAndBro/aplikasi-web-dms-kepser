@@ -18,6 +18,8 @@ import {
   type BerkasArsipRepository,
 } from '#/lib/archive/berkas-arsip-service'
 import { statusForBerkasServiceError } from '#/lib/archive/berkas-arsip-api'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { dokumenMasukBerkas } from '#/lib/google-drive/tautan-berkas'
 import { BERKAS_STATUS } from '#/lib/constants/archive-status'
 import { DOC_STATUS } from '#/lib/constants/document-status'
 import { ROLES } from '#/lib/constants/roles'
@@ -130,6 +132,7 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id/archive')({
               dokumenId: params.id,
               actorUserId: session.user.id,
             }, { repository: berkasRepository })
+            await dokumenMasukBerkas(tx, { berkasId: openBerkas.id, now: new Date() })
           })
         } catch (err) {
           if (err instanceof DokumenTransitionConflictError) return dokumenTransitionConflictResponse()
@@ -144,6 +147,7 @@ export const Route = createFileRoute('/api/kasubag/dokumen/$id/archive')({
           return Response.json({ error: 'Gagal mengklasifikasikan dokumen' }, { status: 500 })
         }
 
+        triggerDriveRunner()
         return Response.json({ success: true, message: 'Dokumen berhasil diklasifikasikan' })
       },
     },

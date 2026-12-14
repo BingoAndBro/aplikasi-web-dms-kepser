@@ -9,6 +9,8 @@ export const BERKAS_ACTIVITY_EVENT_TYPES = [
   'BERKAS_DIPINDAHKAN_KE_INAKTIF',
   'BERKAS_DIPINDAHKAN_KE_USUL_MUSNAH',
   'BERKAS_DIMUSNAHKAN',
+  'TAUTAN_BERKAS_DIBUAT',
+  'TAUTAN_BERKAS_DICABUT',
 ] as const
 
 export type BerkasActivityEventType = typeof BERKAS_ACTIVITY_EVENT_TYPES[number]
@@ -23,6 +25,8 @@ export const BERKAS_ACTIVITY_EVENT_LABELS: Record<BerkasActivityEventType, strin
   BERKAS_DIPINDAHKAN_KE_INAKTIF: 'Berkas dipindahkan ke Inaktif (usang)',
   BERKAS_DIPINDAHKAN_KE_USUL_MUSNAH: 'Berkas diusulkan untuk pembersihan',
   BERKAS_DIMUSNAHKAN: 'File berkas dibersihkan',
+  TAUTAN_BERKAS_DIBUAT: 'Tautan berkas dibagikan',
+  TAUTAN_BERKAS_DICABUT: 'Tautan berkas dicabut',
 }
 
 export function isBerkasActivityEventType(value: unknown): value is BerkasActivityEventType {

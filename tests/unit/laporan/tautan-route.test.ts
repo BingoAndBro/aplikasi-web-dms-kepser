@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   requireTautanViewer: vi.fn(),
   buildTautanDetail: vi.fn(),
   recordTautanAccess: vi.fn(),
-  revokeTautanByCreator: vi.fn(),
+  revokeTautanByPengelola: vi.fn(),
   listTautanByCreator: vi.fn(),
   loadDriveRingkasanByTautanIds: vi.fn(),
   toTautanListItemArgs: [] as unknown[][],
@@ -47,7 +47,7 @@ vi.mock('#/lib/laporan/tautan', () => ({
 
 vi.mock('#/lib/laporan/tautan-repository', () => ({
   recordTautanAccess: mocks.recordTautanAccess,
-  revokeTautanByCreator: mocks.revokeTautanByCreator,
+  revokeTautanByPengelola: mocks.revokeTautanByPengelola,
   listTautanByCreator: mocks.listTautanByCreator,
   loadDriveRingkasanByTautanIds: mocks.loadDriveRingkasanByTautanIds,
 }))
@@ -320,19 +320,19 @@ describe('POST /api/laporan/tautan/$id/revoke', () => {
   const post = handler(RevokeRoute, 'POST')
 
   it('only revokes the caller\'s own tautan', async () => {
-    mocks.revokeTautanByCreator.mockResolvedValue('not_found')
+    mocks.revokeTautanByPengelola.mockResolvedValue('not_found')
 
     const response = await post({
       request: postRequest(`http://localhost/api/laporan/tautan/${TAUTAN_ID}/revoke`, {}),
       params: { id: TAUTAN_ID },
     })
 
-    expect(mocks.revokeTautanByCreator).toHaveBeenCalledWith(TAUTAN_ID, USER_ID)
+    expect(mocks.revokeTautanByPengelola).toHaveBeenCalledWith(TAUTAN_ID, { userId: USER_ID, roles: ['PEGAWAI'] })
     expect(response.status).toBe(404)
   })
 
   it('succeeds for a revoked or already-revoked tautan', async () => {
-    mocks.revokeTautanByCreator.mockResolvedValue('already_revoked')
+    mocks.revokeTautanByPengelola.mockResolvedValue('already_revoked')
 
     const response = await post({
       request: postRequest(`http://localhost/api/laporan/tautan/${TAUTAN_ID}/revoke`, {}),

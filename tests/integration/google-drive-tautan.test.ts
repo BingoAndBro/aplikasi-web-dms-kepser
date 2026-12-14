@@ -213,7 +213,7 @@ describe('cobaLagiTautanDrive', () => {
       const tautan = await tautanDrive(tx, 'GAGAL')
       const jobId = await jobGagal(tx, tautan)
 
-      expect(await driveRepo.cobaLagiTautanDrive({ tautanId: tautan.tautanId, userId, now: LATER }, tx)).toBe('DIJADWALKAN')
+      expect(await driveRepo.cobaLagiTautanDrive({ tautanId: tautan.tautanId, oleh: { userId, roles: [] }, now: LATER }, tx)).toBe('DIJADWALKAN')
 
       expect((await loadTautan(tx, tautan.tautanId)).driveStatus).toBe('MENUNGGU')
       const all = await jobsOf(tx, tautan.tautanId)
@@ -230,7 +230,7 @@ describe('cobaLagiTautanDrive', () => {
       const tautan = await tautanDrive(tx, 'SIAP')
       const { tautanId } = tautan
       await jobGagal(tx, tautan)
-      const coba = (id: string, oleh: string) => driveRepo.cobaLagiTautanDrive({ tautanId: id, userId: oleh, now: LATER }, tx)
+      const coba = (id: string, oleh: string) => driveRepo.cobaLagiTautanDrive({ tautanId: id, oleh: { userId: oleh, roles: [] }, now: LATER }, tx)
 
       expect(await coba(tautanId, userId)).toBe('BUKAN_GAGAL')
       expect((await jobsOf(tx, tautanId))[0].status).toBe('GAGAL')
@@ -256,7 +256,7 @@ describe('cobaLagiTautanDrive', () => {
       const jobId = await jobGagal(tx, tautan)
       const kembar = await jobs.enqueueDriveJob(tx, { jenis: 'SINKRON_TAUTAN', akunId, targetId: tautanId, now: NOW })
 
-      expect(await driveRepo.cobaLagiTautanDrive({ tautanId, userId, now: LATER }, tx)).toBe('DIJADWALKAN')
+      expect(await driveRepo.cobaLagiTautanDrive({ tautanId, oleh: { userId, roles: [] }, now: LATER }, tx)).toBe('DIJADWALKAN')
       const byId = new Map((await jobsOf(tx, tautanId)).map((j) => [j.id, j.status]))
       expect(byId.get(jobId)).toBe('GAGAL')
       expect(byId.get(kembar)).toBe('MENUNGGU')
@@ -264,7 +264,7 @@ describe('cobaLagiTautanDrive', () => {
       // Tanpa job sama sekali: job baru dibuat.
       await tx.delete(app.driveJob).where(eq(app.driveJob.targetId, tautanId))
       await tx.update(app.laporanTautan).set({ driveStatus: 'GAGAL' }).where(eq(app.laporanTautan.id, tautanId))
-      expect(await driveRepo.cobaLagiTautanDrive({ tautanId, userId, now: LATER }, tx)).toBe('DIJADWALKAN')
+      expect(await driveRepo.cobaLagiTautanDrive({ tautanId, oleh: { userId, roles: [] }, now: LATER }, tx)).toBe('DIJADWALKAN')
       const baru = await tx.select().from(app.driveJob)
         .where(and(eq(app.driveJob.targetId, tautanId), eq(app.driveJob.jenis, 'SINKRON_TAUTAN')))
       expect(baru.map((j) => [j.status, j.akunId, j.jadwalBerikut])).toEqual([['MENUNGGU', akunId, LATER]])

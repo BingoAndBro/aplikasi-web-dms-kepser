@@ -1,6 +1,6 @@
 // Server-only module. Do not import from client components.
 //
-// Rincian satu tautan Google Drive untuk pembuatnya: link folder, link per dokumen, dan email luar.
+// Rincian satu tautan Google Drive untuk pengelolanya: link folder, link per dokumen, dan email luar.
 // Field disalin satu per satu; token, ID akun, dan ID shortcut tidak pernah ikut.
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import { driveArsipDokumen } from '#/db/schema/app/drive-arsip-dokumen'
@@ -14,6 +14,7 @@ import { namaFolderArsip } from '#/lib/google-drive/keadaan-arsip'
 import { kunciFolderTautan } from '#/lib/google-drive/kunci-folder'
 import type { DriveExecutor } from '#/lib/google-drive/sambungan'
 import { ALASAN_DILEWATI_LABEL, type AlasanDilewati, type TautanDriveRincianResponse } from '#/lib/google-drive/shared'
+import { bolehKelolaTautan, type PengelolaTautan } from '#/lib/laporan/hak-tautan'
 
 export const DOKUMEN_PER_HALAMAN = 100
 
@@ -21,16 +22,18 @@ const keIso = (nilai: Date | null | undefined) => nilai?.toISOString() ?? null
 const keAlasan = (nilai: string | null): AlasanDilewati | null =>
   nilai !== null && Object.hasOwn(ALASAN_DILEWATI_LABEL, nilai) ? nilai as AlasanDilewati : null
 
-/** null bila tautannya tidak ada, sudah dicabut, bukan DRIVE, atau milik orang lain. */
-export async function muatRincianTautan({ tautanId, userId, halaman, executor }: {
+/** null bila tautannya tidak ada, sudah dicabut, bukan DRIVE, atau bukan kelolaan pemintanya. */
+export async function muatRincianTautan({ tautanId, oleh, halaman, executor }: {
   tautanId: string
-  userId: string
+  oleh: PengelolaTautan
   halaman: number
   executor?: DriveExecutor
 }): Promise<TautanDriveRincianResponse | null> {
   const db = executor ?? (await import('#/db/client')).db
   const [tautan] = await db
     .select({
+      sumber: laporanTautan.sumber,
+      createdBy: laporanTautan.createdBy,
       judul: laporanTautan.judul,
       status: laporanTautan.driveStatus,
       url: laporanTautan.driveFolderUrl,
@@ -47,11 +50,8 @@ export async function muatRincianTautan({ tautanId, userId, halaman, executor }:
     .from(laporanTautan)
     .innerJoin(googleDriveAkun, eq(googleDriveAkun.id, laporanTautan.driveAkunId))
     .leftJoin(driveFolder, and(eq(driveFolder.akunId, laporanTautan.driveAkunId), eq(driveFolder.kunci, kunciFolderTautan(tautanId))))
-    .where(and(
-      eq(laporanTautan.id, tautanId), eq(laporanTautan.createdBy, userId),
-      eq(laporanTautan.akses, 'DRIVE'), isNull(laporanTautan.revokedAt),
-    ))
-  if (!tautan?.status) return null
+    .where(and(eq(laporanTautan.id, tautanId), eq(laporanTautan.akses, 'DRIVE'), isNull(laporanTautan.revokedAt)))
+  if (!tautan?.status || !bolehKelolaTautan(oleh, tautan)) return null
 
   const [jumlah] = await db
     .select({

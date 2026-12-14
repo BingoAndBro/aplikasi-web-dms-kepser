@@ -187,6 +187,7 @@ import { Route as ApiLaporanTautanIdRevokeRouteImport } from './routes/api/lapor
 import { Route as ApiLaporanTautanIdCobaLagiRouteImport } from './routes/api/laporan/tautan.$id.coba-lagi'
 import { Route as ApiKasubagDokumenIdKembalikanKetuaTimRouteImport } from './routes/api/kasubag/dokumen.$id.kembalikan-ketua-tim'
 import { Route as ApiKasubagDokumenIdArchiveRouteImport } from './routes/api/kasubag/dokumen.$id.archive'
+import { Route as ApiKasubagBerkasIdTautanRouteImport } from './routes/api/kasubag/berkas/$id/tautan'
 import { Route as ApiKasubagBerkasIdLifecycleRouteImport } from './routes/api/kasubag/berkas/$id/lifecycle'
 import { Route as ApiKasubagBerkasIdItemsRouteImport } from './routes/api/kasubag/berkas/$id/items'
 import { Route as ApiKasubagBerkasIdExportZipRouteImport } from './routes/api/kasubag/berkas/$id/export-zip'
@@ -1136,6 +1137,12 @@ const ApiKasubagDokumenIdArchiveRoute =
     path: '/archive',
     getParentRoute: () => ApiKasubagDokumenIdRoute,
   } as any)
+const ApiKasubagBerkasIdTautanRoute =
+  ApiKasubagBerkasIdTautanRouteImport.update({
+    id: '/tautan',
+    path: '/tautan',
+    getParentRoute: () => ApiKasubagBerkasIdRoute,
+  } as any)
 const ApiKasubagBerkasIdLifecycleRoute =
   ApiKasubagBerkasIdLifecycleRouteImport.update({
     id: '/lifecycle',
@@ -1456,6 +1463,7 @@ export interface FileRoutesByFullPath {
   '/api/kasubag/berkas/$id/export-zip': typeof ApiKasubagBerkasIdExportZipRoute
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
+  '/api/kasubag/berkas/$id/tautan': typeof ApiKasubagBerkasIdTautanRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
   '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
@@ -1652,6 +1660,7 @@ export interface FileRoutesByTo {
   '/api/kasubag/berkas/$id/export-zip': typeof ApiKasubagBerkasIdExportZipRoute
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
+  '/api/kasubag/berkas/$id/tautan': typeof ApiKasubagBerkasIdTautanRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
   '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
@@ -1857,6 +1866,7 @@ export interface FileRoutesById {
   '/api/kasubag/berkas/$id/export-zip': typeof ApiKasubagBerkasIdExportZipRoute
   '/api/kasubag/berkas/$id/items': typeof ApiKasubagBerkasIdItemsRouteWithChildren
   '/api/kasubag/berkas/$id/lifecycle': typeof ApiKasubagBerkasIdLifecycleRoute
+  '/api/kasubag/berkas/$id/tautan': typeof ApiKasubagBerkasIdTautanRoute
   '/api/kasubag/dokumen/$id/archive': typeof ApiKasubagDokumenIdArchiveRoute
   '/api/kasubag/dokumen/$id/kembalikan-ketua-tim': typeof ApiKasubagDokumenIdKembalikanKetuaTimRoute
   '/api/laporan/tautan/$id/coba-lagi': typeof ApiLaporanTautanIdCobaLagiRoute
@@ -2063,6 +2073,7 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/export-zip'
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
+    | '/api/kasubag/berkas/$id/tautan'
     | '/api/kasubag/dokumen/$id/archive'
     | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
@@ -2259,6 +2270,7 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/export-zip'
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
+    | '/api/kasubag/berkas/$id/tautan'
     | '/api/kasubag/dokumen/$id/archive'
     | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
@@ -2463,6 +2475,7 @@ export interface FileRouteTypes {
     | '/api/kasubag/berkas/$id/export-zip'
     | '/api/kasubag/berkas/$id/items'
     | '/api/kasubag/berkas/$id/lifecycle'
+    | '/api/kasubag/berkas/$id/tautan'
     | '/api/kasubag/dokumen/$id/archive'
     | '/api/kasubag/dokumen/$id/kembalikan-ketua-tim'
     | '/api/laporan/tautan/$id/coba-lagi'
@@ -3832,6 +3845,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKasubagDokumenIdArchiveRouteImport
       parentRoute: typeof ApiKasubagDokumenIdRoute
     }
+    '/api/kasubag/berkas/$id/tautan': {
+      id: '/api/kasubag/berkas/$id/tautan'
+      path: '/tautan'
+      fullPath: '/api/kasubag/berkas/$id/tautan'
+      preLoaderRoute: typeof ApiKasubagBerkasIdTautanRouteImport
+      parentRoute: typeof ApiKasubagBerkasIdRoute
+    }
     '/api/kasubag/berkas/$id/lifecycle': {
       id: '/api/kasubag/berkas/$id/lifecycle'
       path: '/lifecycle'
@@ -4457,6 +4477,7 @@ interface ApiKasubagBerkasIdRouteChildren {
   ApiKasubagBerkasIdExportZipRoute: typeof ApiKasubagBerkasIdExportZipRoute
   ApiKasubagBerkasIdItemsRoute: typeof ApiKasubagBerkasIdItemsRouteWithChildren
   ApiKasubagBerkasIdLifecycleRoute: typeof ApiKasubagBerkasIdLifecycleRoute
+  ApiKasubagBerkasIdTautanRoute: typeof ApiKasubagBerkasIdTautanRoute
 }
 
 const ApiKasubagBerkasIdRouteChildren: ApiKasubagBerkasIdRouteChildren = {
@@ -4464,6 +4485,7 @@ const ApiKasubagBerkasIdRouteChildren: ApiKasubagBerkasIdRouteChildren = {
   ApiKasubagBerkasIdExportZipRoute: ApiKasubagBerkasIdExportZipRoute,
   ApiKasubagBerkasIdItemsRoute: ApiKasubagBerkasIdItemsRouteWithChildren,
   ApiKasubagBerkasIdLifecycleRoute: ApiKasubagBerkasIdLifecycleRoute,
+  ApiKasubagBerkasIdTautanRoute: ApiKasubagBerkasIdTautanRoute,
 }
 
 const ApiKasubagBerkasIdRouteWithChildren =

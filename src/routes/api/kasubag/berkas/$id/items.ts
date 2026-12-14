@@ -1,7 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { db } from '#/db/client'
 import {
   addManualDocumentToOpenBerkas,
   addWorkflowDocumentToOpenBerkas,
+  createBerkasArsipRepositoryForExecutor,
 } from '#/lib/archive/berkas-arsip-service'
 import {
   berkasArsipErrorResponse,
@@ -9,6 +11,8 @@ import {
   requireBerkasArsipApiSession,
   safeBerkasItemDto,
 } from '#/lib/archive/berkas-arsip-api'
+import { triggerDriveRunner } from '#/lib/google-drive/runner'
+import { dokumenMasukBerkas } from '#/lib/google-drive/tautan-berkas'
 import { addBerkasItemRequestSchema } from '#/lib/schemas/berkas-arsip'
 import { requireSameOrigin } from '#/lib/security/same-origin'
 
@@ -34,17 +38,18 @@ export const Route = createFileRoute('/api/kasubag/berkas/$id/items')({
         }
 
         try {
-          const item = parsed.data.source_type === 'WORKFLOW'
-            ? await addWorkflowDocumentToOpenBerkas({
-              berkasId,
-              dokumenId: parsed.data.dokumen_id,
-              actorUserId: sessionOrResponse.user.id,
-            })
-            : await addManualDocumentToOpenBerkas({
-              berkasId,
-              manualArsipId: parsed.data.manual_arsip_id,
-              actorUserId: sessionOrResponse.user.id,
-            })
+          const isi = parsed.data
+          const actorUserId = sessionOrResponse.user.id
+          // Item, riwayat berkas, dan isi tautan Drive-nya tersimpan bersama atau tidak sama sekali.
+          const item = await db.transaction(async (tx) => {
+            const deps = { repository: createBerkasArsipRepositoryForExecutor(tx) }
+            const masuk = isi.source_type === 'WORKFLOW'
+              ? await addWorkflowDocumentToOpenBerkas({ berkasId, dokumenId: isi.dokumen_id, actorUserId }, deps)
+              : await addManualDocumentToOpenBerkas({ berkasId, manualArsipId: isi.manual_arsip_id, actorUserId }, deps)
+            await dokumenMasukBerkas(tx, { berkasId, now: new Date() })
+            return masuk
+          })
+          triggerDriveRunner()
 
           return Response.json({ item: safeBerkasItemDto(item) }, { status: 201 })
         } catch (error) {

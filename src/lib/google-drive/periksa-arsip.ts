@@ -29,6 +29,7 @@ import { remAktif } from '#/lib/google-drive/rem-pengaman'
 import type { DriveJobHandler } from '#/lib/google-drive/runner'
 import { bukaSambungan, type DriveExecutor, type SambunganDrive } from '#/lib/google-drive/sambungan'
 import { PRIORITAS_CABUT_IZIN, antrekanIzinAkar, tandaiDokumenBerubah } from '#/lib/google-drive/tandai-perubahan'
+import { ISI_BERKAS_BELUM_MASUK } from '#/lib/google-drive/tautan-berkas'
 
 /** Dokumen lama dan perbaikan menunggu dokumen yang baru selesai (prioritas 10). */
 const PRIORITAS_PENGISIAN = 40
@@ -450,10 +451,11 @@ async function kembalikanShortcut(
 
 /**
  * Tautan tanpa job yang belum beres: gagal, terputus di tengah, perlu dibuat ulang, atau foldernya
- * belum terhapus (juga di akun NONAKTIF). Tautan versi lama tidak punya item dan tidak disentuh.
+ * belum terhapus (juga di akun NONAKTIF), serta tautan berkas yang isinya tertinggal. Tautan versi lama
+ * tidak punya item dan tidak disentuh.
  */
 async function antrekanTautanTertinggal(db: DriveExecutor, akunId: string, now: Date): Promise<void> {
-  const tanpaJob = sql`EXISTS (SELECT 1 FROM app.laporan_tautan_item i WHERE i.tautan_id = t.id)
+  const tanpaJob = sql`(t.berkas_id IS NOT NULL OR EXISTS (SELECT 1 FROM app.laporan_tautan_item i WHERE i.tautan_id = t.id))
     AND NOT EXISTS (
       SELECT 1 FROM app.drive_job j
        WHERE j.target_id = t.id AND j.jenis IN ('SINKRON_TAUTAN', 'HAPUS_TAUTAN') AND j.status IN ('MENUNGGU', 'PROSES')
@@ -465,6 +467,7 @@ async function antrekanTautanTertinggal(db: DriveExecutor, akunId: string, now: 
         LEFT JOIN app.drive_folder f ON f.akun_id = t.drive_akun_id AND f.kunci = 'TAUTAN:' || t.id
        WHERE t.akses = 'DRIVE' AND t.revoked_at IS NULL AND t.drive_akun_id = ${akunId} AND ${tanpaJob}
          AND (t.drive_status <> 'SIAP' OR f.drive_id IS NULL OR f.url IS DISTINCT FROM t.drive_folder_url
+           OR EXISTS (SELECT 1 FROM ${ISI_BERKAS_BELUM_MASUK})
            OR EXISTS (
              SELECT 1 FROM app.laporan_tautan_item i
                JOIN app.drive_arsip_dokumen a ON a.id = i.arsip_dokumen_id

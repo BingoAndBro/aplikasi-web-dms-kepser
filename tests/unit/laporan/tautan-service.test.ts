@@ -136,6 +136,7 @@ function tautanRow(overrides: Record<string, unknown> = {}) {
     keterangan: null,
     dokumenIds: [DOC_A],
     manualArsipIds: [MANUAL_A],
+    berkasId: null,
     createdBy: USER_ID,
     createdAt: new Date('2026-10-11T02:00:00.000Z'),
     revokedAt: null,

@@ -9,8 +9,8 @@ import { rincianTautanQuerySchema } from '#/lib/schemas/tautan'
 
 const tidakDitemukan = () => Response.json({ error: 'Tautan tidak ditemukan' }, { status: 404, headers: NO_STORE })
 
-// GET /api/laporan/tautan/$id?halaman= -- rincian tautan Google Drive untuk pembuatnya. Tautan
-// orang lain, yang sudah dicabut, atau bukan DRIVE dijawab sama dengan yang tidak ada (404).
+// GET /api/laporan/tautan/$id?halaman= -- rincian tautan Google Drive untuk pengelolanya
+// (hak-tautan.ts). Tautan orang lain, yang sudah dicabut, atau bukan DRIVE dijawab sama dengan yang tidak ada (404).
 export const Route = createFileRoute('/api/laporan/tautan/$id/')({
   ssr: false,
   server: {
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/')({
         const query = rincianTautanQuerySchema.safeParse({ halaman: new URL(request.url).searchParams.get('halaman') ?? undefined })
         if (!query.success) return Response.json({ error: 'Halaman tidak valid' }, { status: 400 })
         try {
-          const rincian = await muatRincianTautan({ tautanId: params.id, userId: session.user.id, halaman: query.data.halaman })
+          const rincian = await muatRincianTautan({ tautanId: params.id, oleh: { userId: session.user.id, roles: session.roles }, halaman: query.data.halaman })
           if (!rincian) return tidakDitemukan()
           // Dialognya memuat ulang selama tautan disiapkan; sekalian menyusul job yang jadwalnya terlewat.
           triggerDriveRunner()

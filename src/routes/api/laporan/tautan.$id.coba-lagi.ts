@@ -27,7 +27,7 @@ export const Route = createFileRoute('/api/laporan/tautan/$id/coba-lagi')({
         }
 
         try {
-          const hasil = await cobaLagiTautanDrive({ tautanId: params.id, userId: session.user.id, now: new Date() })
+          const hasil = await cobaLagiTautanDrive({ tautanId: params.id, oleh: { userId: session.user.id, roles: session.roles }, now: new Date() })
           if (hasil === 'TIDAK_DITEMUKAN') {
             return Response.json({ error: 'Tautan tidak ditemukan' }, { status: 404 })
           }

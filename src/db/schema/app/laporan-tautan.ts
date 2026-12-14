@@ -1,12 +1,14 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { check, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { berkasArsip } from '../arsip/berkas-arsip'
 import { users } from '../auth/users'
 import { googleDriveAkun } from './google-drive-akun'
 
 const appSchema = pgSchema('app')
 
 // LAPORAN_KEGIATAN hanya dipakai tautan lama, sebelum halamannya digabung ke Laporan Kinerja.
-export const LAPORAN_TAUTAN_SUMBER_VALUES = ['LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA'] as const
+// BERKAS: satu berkas arsip; isinya mengikuti berkas dan pengelolanya Kepala Sub Bagian Umum.
+export const LAPORAN_TAUTAN_SUMBER_VALUES = ['LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA', 'BERKAS'] as const
 export type LaporanTautanSumber = typeof LAPORAN_TAUTAN_SUMBER_VALUES[number]
 
 // LOGIN: pembuka wajib login (role apa pun). PUBLIK: siapa pun yang memegang
@@ -30,7 +32,8 @@ export type LaporanTautanDriveStatus = typeof LAPORAN_TAUTAN_DRIVE_STATUS_VALUES
 
 // Tautan laporan yang dibagikan ke aplikasi lain (lihat src/lib/laporan/tautan.ts).
 // Isinya snapshot: daftar dokumen dikunci saat tautan dibuat dan sudah
-// diotorisasi terhadap pembuatnya. Pembuka cukup login (role apa pun) untuk
+// diotorisasi terhadap pembuatnya. Pengecualian: sumber BERKAS, yang isinya
+// dibaca dari arsip.berkas_arsip_item saat dibuka (lihat isi-tautan.ts). Pembuka cukup login (role apa pun) untuk
 // tautan LOGIN, dan tidak perlu akun sama sekali untuk tautan PUBLIK. Tautan
 // DRIVE dibuka lewat link folder Google Drive (drive_folder_url).
 // Token disimpan apa adanya (bukan hash seperti auth.sessions) supaya pembuat
@@ -47,6 +50,9 @@ export const laporanTautan = appSchema.table(
     keterangan: text('keterangan'),
     dokumenIds: jsonb('dokumen_ids').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     manualArsipIds: jsonb('manual_arsip_ids').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Hanya untuk sumber BERKAS; dokumen_ids dan manual_arsip_ids-nya selalu kosong. */
+    berkasId: uuid('berkas_id')
+      .references(() => berkasArsip.id, { onDelete: 'restrict', onUpdate: 'no action' }),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'no action', onUpdate: 'no action' }),
@@ -68,8 +74,12 @@ export const laporanTautan = appSchema.table(
     index('idx_laporan_tautan_created_by_created_at').on(table.createdBy, table.createdAt),
     check(
       'laporan_tautan_sumber_check',
-      sql`${table.sumber} in ('LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA')`,
+      sql`${table.sumber} in ('LAPORAN_SAYA', 'LAPORAN_KEGIATAN', 'LAPORAN_KINERJA', 'BERKAS')`,
     ),
+    check('laporan_tautan_berkas_check', sql`(${table.sumber} = 'BERKAS') = (${table.berkasId} IS NOT NULL)`),
+    uniqueIndex('laporan_tautan_berkas_akses_aktif_unique')
+      .on(table.berkasId, table.akses)
+      .where(sql`${table.revokedAt} is null`),
     check('laporan_tautan_akses_check', sql`${table.akses} in ('LOGIN', 'PUBLIK', 'DRIVE')`),
     check(
       'laporan_tautan_drive_check',

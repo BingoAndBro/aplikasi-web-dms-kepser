@@ -11,18 +11,21 @@ export type { LaporanTautanAkses, LaporanTautanDriveStatus, LaporanTautanSumber 
  * Tautan Laporan: "ekspor sebagai link". Klien mengunggah tautan (bukan file)
  * ke aplikasi lain, jadi isi laporan dibagikan sebagai satu tautan permanen
  * yang dibuka setelah login (role apa pun). Daftar dokumennya snapshot saat
- * tautan dibuat; tautan berlaku sampai dicabut pembuatnya.
+ * tautan dibuat, kecuali tautan BERKAS yang mengikuti isi berkasnya; tautan
+ * berlaku sampai dicabut pengelolanya.
  */
 export const TAUTAN_SUMBER = {
   LAPORAN_SAYA: 'LAPORAN_SAYA',
   LAPORAN_KEGIATAN: 'LAPORAN_KEGIATAN',
   LAPORAN_KINERJA: 'LAPORAN_KINERJA',
+  BERKAS: 'BERKAS',
 } as const satisfies Record<LaporanTautanSumber, LaporanTautanSumber>
 
 export const TAUTAN_SUMBER_LABEL: Record<LaporanTautanSumber, string> = {
   LAPORAN_SAYA: 'Laporan Saya',
   LAPORAN_KEGIATAN: 'Laporan Kegiatan',
   LAPORAN_KINERJA: 'Laporan Kinerja',
+  BERKAS: 'Berkas',
 }
 
 export const TAUTAN_AKSES = {
@@ -57,6 +60,7 @@ export function labelTautan({ umur, pembuatAktif }: { umur: number; pembuatAktif
 /** Satu tautan aktif untuk ADMIN. Sengaja tanpa token, link, dan daftar dokumen. */
 export type TautanAdminItem = {
   id: string
+  sumber: LaporanTautanSumber
   judul: string
   pembuat: string
   akses: LaporanTautanAkses
@@ -239,12 +243,23 @@ export type TautanListItem = {
   drive_galat: string | null
   /** Dijeda karena akun Drive perlu dihubungkan ulang. */
   drive_tertunda_akun: boolean
+  /** Tautan berkas yang berakhir bersama pemusnahan berkasnya. */
+  berakhir_karena_dimusnahkan?: boolean
 }
 
 export type TautanListResponse = {
   tautan: TautanListItem[]
   public_base_url: string | null
 }
+
+/** GET /api/kasubag/berkas/$id/tautan: semua tautan satu berkas, yang aktif maupun yang sudah berakhir. */
+export type TautanBerkasResponse = TautanListResponse & {
+  judul: string
+  dimusnahkan: boolean
+}
+
+/** 201 dan 409 dari POST-nya: tautan yang baru dibuat, atau yang sudah aktif untuk jenis akses itu. */
+export type TautanBerkasDibuatResponse = { tautan: TautanListItem; public_base_url: string | null }
 
 export type TautanLampiranItem = {
   /** Indeks lampiran (dokumen alur) atau id lampiran (dokumen manual). */
@@ -278,5 +293,22 @@ export type TautanDetailResponse = {
   created_at: string
   /** Dokumen snapshot yang sudah tidak ada lagi (mis. dihapus permanen pemiliknya). */
   jumlah_tidak_tersedia: number
+  /** Seluruh isi tautan laporan, atau satu halaman isi berkas. */
   dokumen: TautanDokumenItem[]
+  /** Hanya untuk tautan berkas. */
+  berkas: TautanDetailBerkas | null
+}
+
+export type TautanDetailBerkas = {
+  cara_pembayaran: string
+  tahun_anggaran: number
+  status_berkas: 'OPEN' | 'CLOSED'
+  nomor_spm: string | null
+  /** Filenya sudah dihapus; daftar dokumennya tetap tampil. */
+  dimusnahkan: boolean
+  jumlah_dokumen: number
+  /** Yang cocok dengan pencarian; sama dengan jumlah_dokumen bila tidak mencari. */
+  jumlah_cocok: number
+  halaman: number
+  jumlah_halaman: number
 }

@@ -56,6 +56,8 @@ describe('berkas arsip schema foundation', () => {
       'BERKAS_DIPINDAHKAN_KE_INAKTIF',
       'BERKAS_DIPINDAHKAN_KE_USUL_MUSNAH',
       'BERKAS_DIMUSNAHKAN',
+      'TAUTAN_BERKAS_DIBUAT',
+      'TAUTAN_BERKAS_DICABUT',
     ])
     expect(BERKAS_ACTIVITY_EVENT_LABELS.DOKUMEN_PERSETUJUAN_DIKLASIFIKASIKAN)
       .toBe('Dokumen Persetujuan diklasifikasikan')

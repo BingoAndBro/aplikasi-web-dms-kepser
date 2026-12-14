@@ -171,7 +171,7 @@ describe('POST /api/laporan/tautan/$id/coba-lagi', () => {
       const response = await call()
 
       expect(response.status).toBe(404)
-      expect(mocks.cobaLagiTautanDrive).toHaveBeenCalledWith({ tautanId: TAUTAN_ID, userId: USER_ID, now: expect.any(Date) })
+      expect(mocks.cobaLagiTautanDrive).toHaveBeenCalledWith({ tautanId: TAUTAN_ID, oleh: { userId: USER_ID, roles: expect.any(Array) }, now: expect.any(Date) })
       expect(mocks.triggerDriveRunner).not.toHaveBeenCalled()
     },
   )

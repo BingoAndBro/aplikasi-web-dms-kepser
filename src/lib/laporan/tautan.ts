@@ -7,8 +7,8 @@ import {
   hasLocalRole,
   type LocalServerSession,
 } from '#/lib/auth/local-server-auth'
-import { ARCHIVE_STATUS } from '#/lib/constants/archive-status'
-import { ROLES } from '#/lib/constants/roles'
+import { ARCHIVE_STATUS, BERKAS_ARCHIVE_STATUS, BERKAS_STATUS } from '#/lib/constants/archive-status'
+import { ROLE_DISPLAY, ROLES } from '#/lib/constants/roles'
 import { buildLaporanZipEntries, buildManualArsipZipEntries } from '#/lib/export/laporan-zip-entries'
 import {
   ambilTiketZip,
@@ -29,6 +29,13 @@ import { AkunDriveBergantiError, buatTautanDrive } from '#/lib/google-drive/taut
 import { bisaBukaLaporanKinerja } from '#/lib/laporan/hak-laporan-kinerja'
 import { loadDestroyedArchiveIds } from '#/lib/laporan/manual-realisasi'
 import { ROUTES } from '#/lib/constants/routes'
+import {
+  dokumenTermasukTautan,
+  halamanIsiBerkas,
+  isiTautan,
+  muatBerkasTautan,
+  type IsiTautan,
+} from '#/lib/laporan/isi-tautan'
 import {
   buildTautanLampiranLinkPath,
   renderTautanErrorPage,
@@ -77,7 +84,9 @@ import { createLogicalPathFileResponse } from '#/lib/storage/internal-file-acces
  *   oleh pegawai yang punya akses arsip dan email luar yang ditambahkan pembuat.
  *   Tautan DRIVE TIDAK PERNAH bisa dibuka lewat jalur DMS (/tautan, /api/tautan,
  *   /lampiran): semuanya menjawab 404 yang sama dengan tautan yang tidak ada.
- * - Tautan berlaku sampai dicabut pembuatnya.
+ * - Sumber BERKAS: dibuat Kepala Sub Bagian Umum dari rincian berkas
+ *   (tautan-berkas.ts). Isinya bukan snapshot melainkan isi berkas saat dibuka.
+ * - Tautan berlaku sampai dicabut pengelolanya (lihat hak-tautan.ts).
  */
 
 const PUBLIC_BASE_URL_ENV = 'DMS_PUBLIC_BASE_URL'
@@ -132,7 +141,7 @@ export const KODE_EMAIL_BELUM_DIKONFIRMASI = 'EMAIL_BELUM_DIKONFIRMASI'
 const driveTidakTersedia = (kode: DriveAlasan): Failure =>
   ({ ok: false, status: 409, error: DRIVE_ALASAN_TIDAK_TERSEDIA[kode], kode })
 
-async function periksaSyaratDrive(session: LocalServerSession): Promise<Failure | null> {
+export async function periksaSyaratDrive(session: LocalServerSession): Promise<Failure | null> {
   const { alasan } = await getDriveAvailability()
   if (alasan) return driveTidakTersedia(alasan)
   // Kepala Sub Bagian Umum memegang akun kantor, jadi emailnya opsional.
@@ -193,10 +202,17 @@ export async function createTautanForSession(
   try {
     return { ok: true, tautan: await buatTautanDrive({ ...isi, emailLuar: input.email_luar, now: new Date() }), jumlahDiabaikan }
   } catch (error) {
-    if (error instanceof TautanEmailError) return { ok: false, status: 409, error: error.message, kode: error.kode }
-    if (error instanceof AkunDriveBergantiError) return driveTidakTersedia('BELUM_ADA_AKUN')
+    const gagal = gagalBuatTautanDrive(error)
+    if (gagal) return gagal
     throw error
   }
+}
+
+/** Galat pembuatan tautan Drive yang bisa diperbaiki pembuatnya; null untuk galat lain. */
+export function gagalBuatTautanDrive(error: unknown): Failure | null {
+  if (error instanceof TautanEmailError) return { ok: false, status: 409, error: error.message, kode: error.kode }
+  if (error instanceof AkunDriveBergantiError) return driveTidakTersedia('BELUM_ADA_AKUN')
+  return null
 }
 
 /** Aturan cakupan per halaman asal, sama dengan ekspor ZIP halaman tersebut. */
@@ -235,6 +251,8 @@ const DRIVE_STATUS_BERPROSES: ReadonlySet<string> = new Set(['MENUNGGU', 'MENGUN
 export function toTautanListItem(
   tautan: LaporanTautan,
   ringkasanDrive?: repository.TautanDriveRingkasan,
+  /** Wajib untuk tautan berkas, yang tidak menyimpan daftar dokumennya sendiri. */
+  jumlahDokumen = tautan.dokumenIds.length + tautan.manualArsipIds.length,
 ): TautanListItem {
   const isDrive = tautan.akses === TAUTAN_AKSES.DRIVE
   const driveStatus = isDrive ? tautan.driveStatus : null
@@ -247,7 +265,7 @@ export function toTautanListItem(
     judul: tautan.judul,
     keterangan: tautan.keterangan,
     path: isDrive ? null : buildTautanPath(tautan.token),
-    jumlah_dokumen: tautan.dokumenIds.length + tautan.manualArsipIds.length,
+    jumlah_dokumen: jumlahDokumen,
     jumlah_akses: tautan.jumlahAkses,
     created_at: tautan.createdAt.toISOString(),
     last_accessed_at: tautan.lastAccessedAt ? tautan.lastAccessedAt.toISOString() : null,
@@ -317,6 +335,8 @@ export async function requireTautanViewer(
 }
 
 function creatorName(tautan: repository.TautanWithCreator): string {
+  // Tautan berkas milik jabatan, bukan orang yang membuatnya.
+  if (tautan.berkasId) return ROLE_DISPLAY.KEPALA_SUB_BAGIAN_UMUM
   return tautan.creatorDisplayName ?? tautan.creatorNamaLengkap ?? tautan.creatorUsername ?? 'Tidak diketahui'
 }
 
@@ -324,10 +344,62 @@ function isPdfPath(value: string): boolean {
   return value.toLowerCase().split('?')[0].endsWith('.pdf')
 }
 
-export async function buildTautanDetail(tautan: repository.TautanWithCreator): Promise<TautanDetailResponse> {
+export async function buildTautanDetail(
+  tautan: repository.TautanWithCreator,
+  { halaman, cari }: { halaman?: number; cari?: string } = {},
+): Promise<TautanDetailResponse> {
+  const umum = {
+    judul: tautan.judul,
+    sumber: tautan.sumber,
+    akses: tautan.akses,
+    keterangan: tautan.keterangan,
+    dibuat_oleh: creatorName(tautan),
+    created_at: tautan.createdAt.toISOString(),
+  }
+
+  if (tautan.berkasId) {
+    const berkas = await muatBerkasTautan(tautan.berkasId)
+    const isi = await halamanIsiBerkas({ berkasId: tautan.berkasId, halaman, cari })
+    const dokumen = new Map((await muatDokumenTautan(tautan, {
+      dokumenIds: isi.dokumen.filter(item => item.sumber === 'WORKFLOW').map(item => item.id),
+      manualArsipIds: isi.dokumen.filter(item => item.sumber === 'MANUAL').map(item => item.id),
+    })).map(item => [item.id, item]))
+    return {
+      ...umum,
+      jumlah_tidak_tersedia: 0,
+      dokumen: isi.dokumen.flatMap(({ id }) => dokumen.get(id) ?? []),
+      berkas: {
+        cara_pembayaran: berkas.caraPembayaran,
+        tahun_anggaran: berkas.tahunAnggaran,
+        status_berkas: berkas.statusBerkas,
+        nomor_spm: berkas.nomorSpm,
+        dimusnahkan: berkas.statusArsip === BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN,
+        jumlah_dokumen: isi.jumlahDokumen,
+        jumlah_cocok: isi.jumlahCocok,
+        halaman: isi.halaman,
+        jumlah_halaman: isi.jumlahHalaman,
+      },
+    }
+  }
+
+  const dokumen = (await muatDokumenTautan(tautan, tautan)).sort((a, b) => (
+    b.tanggal.localeCompare(a.tanggal) || a.judul.localeCompare(b.judul, 'id-ID')
+  ))
+  return {
+    ...umum,
+    jumlah_tidak_tersedia: tautan.dokumenIds.length + tautan.manualArsipIds.length - dokumen.length,
+    dokumen,
+    berkas: null,
+  }
+}
+
+async function muatDokumenTautan(
+  tautan: repository.TautanWithCreator,
+  { dokumenIds, manualArsipIds }: IsiTautan,
+): Promise<TautanDokumenItem[]> {
   const [dokumenRows, manualRows, destroyed] = await Promise.all([
-    repository.loadTautanDokumenRows(tautan.dokumenIds),
-    repository.loadTautanManualRows(tautan.manualArsipIds),
+    repository.loadTautanDokumenRows(dokumenIds),
+    repository.loadTautanManualRows(manualArsipIds),
     loadDestroyedArchiveIds(),
   ])
   const attachments = await repository.loadTautanManualAttachments(manualRows.map(row => row.id))
@@ -377,20 +449,7 @@ export async function buildTautanDetail(tautan: repository.TautanWithCreator): P
       })),
   }))
 
-  const dokumen = [...workflowItems, ...manualItems].sort((a, b) => (
-    b.tanggal.localeCompare(a.tanggal) || a.judul.localeCompare(b.judul, 'id-ID')
-  ))
-
-  return {
-    judul: tautan.judul,
-    sumber: tautan.sumber,
-    akses: tautan.akses,
-    keterangan: tautan.keterangan,
-    dibuat_oleh: creatorName(tautan),
-    created_at: tautan.createdAt.toISOString(),
-    jumlah_tidak_tersedia: tautan.dokumenIds.length + tautan.manualArsipIds.length - dokumen.length,
-    dokumen,
-  }
+  return [...workflowItems, ...manualItems]
 }
 
 // ---- File di dalam tautan ----
@@ -406,7 +465,7 @@ export async function createTautanDokumenFileResponse({
   lampiranIndex: number
   purpose: TautanFilePurpose
 }): Promise<Response> {
-  if (!tautan.dokumenIds.includes(dokumenId)) {
+  if (await dokumenTermasukTautan(tautan, dokumenId) !== 'WORKFLOW') {
     return Response.json({ error: 'Dokumen tidak termasuk dalam tautan ini' }, { status: 404 })
   }
 
@@ -438,7 +497,7 @@ export async function createTautanManualFileResponse({
   attachmentId: string
   purpose: TautanFilePurpose
 }): Promise<Response> {
-  if (!tautan.manualArsipIds.includes(manualArsipId)) {
+  if (await dokumenTermasukTautan(tautan, manualArsipId) !== 'MANUAL') {
     return Response.json({ error: 'Dokumen tidak termasuk dalam tautan ini' }, { status: 404 })
   }
 
@@ -513,7 +572,7 @@ export async function handleTautanManualFileRequest({
  *
  * Urutan: bentuk param -> batch ada -> tanda tangan sah -> belum dicabut ->
  * (akses LOGIN: wajib sesi, bila tidak diarahkan ke login lalu kembali) ->
- * dokumen termasuk snapshot -> berkas masih ada. Semua galat berupa halaman
+ * dokumen termasuk tautan -> berkas masih ada. Semua galat berupa halaman
  * HTML kecil karena dibuka langsung di tab browser.
  */
 export async function handleTautanLampiranRequest({
@@ -570,7 +629,8 @@ export async function handleTautanLampiranRequest({
     }
 
     let response: Response
-    if (tautan.dokumenIds.includes(dokumenId)) {
+    const asal = await dokumenTermasukTautan(tautan, dokumenId)
+    if (asal === 'WORKFLOW') {
       const lampiranIndex = parseTautanLampiranIndex(ref)
       if (lampiranIndex === null) return notFound()
 
@@ -580,7 +640,7 @@ export async function handleTautanLampiranRequest({
         lampiranIndex,
         purpose: 'preview',
       })
-    } else if (tautan.manualArsipIds.includes(dokumenId)) {
+    } else if (asal === 'MANUAL') {
       if (!isUuid(ref)) return notFound()
 
       response = await createTautanManualFileResponse({
@@ -652,20 +712,33 @@ export function resetAnonymousZipThrottleForTest() {
 
 type TautanViewer = { session: LocalServerSession | null; tautan: repository.TautanWithCreator }
 
-/** `pilihan` (satu bagian ZIP) hanya menyaring snapshot: ID di luar tautan ini diabaikan. */
+/** Isi berkas masih bertambah selama terbuka, jadi "Unduh semua" baru ada setelah ditutup. */
+async function tolakZipBerkas({ berkasId }: LaporanTautan): Promise<Response | null> {
+  if (!berkasId) return null
+  const berkas = await muatBerkasTautan(berkasId)
+  if (berkas.statusArsip === BERKAS_ARCHIVE_STATUS.DIMUSNAHKAN) {
+    return Response.json({ error: 'File berkas ini sudah dimusnahkan' }, { status: 410 })
+  }
+  if (berkas.statusBerkas !== BERKAS_STATUS.CLOSED) {
+    return Response.json({ error: 'Unduh semua baru tersedia setelah berkas ditutup' }, { status: 409 })
+  }
+  return null
+}
+
+/** `pilihan` (satu bagian ZIP) hanya menyaring isi tautan: ID di luar tautan ini diabaikan. */
 async function muatSumberZipTautan({ session, tautan }: TautanViewer, pilihan?: BagianZipRequest): Promise<SumberZip> {
+  const { dokumenIds, manualArsipIds } = await isiTautan(tautan)
   const [dokumenRows, manualRows] = await Promise.all([
-    repository.loadTautanDokumenRows(pilihan ? keepInOrder(tautan.dokumenIds, pilihan.dokumen_ids) : tautan.dokumenIds),
-    repository.loadTautanManualRows(
-      pilihan ? keepInOrder(tautan.manualArsipIds, pilihan.manual_arsip_ids) : tautan.manualArsipIds,
-    ),
+    repository.loadTautanDokumenRows(pilihan ? keepInOrder(dokumenIds, pilihan.dokumen_ids) : dokumenIds),
+    repository.loadTautanManualRows(pilihan ? keepInOrder(manualArsipIds, pilihan.manual_arsip_ids) : manualArsipIds),
   ])
 
   return {
     daftar: [...await buildLaporanZipEntries(dokumenRows), ...await buildManualArsipZipEntries(manualRows)],
-    awalan: `Tautan ${tautan.judul}`,
-    // Judul tautan biasanya sudah menyebut periodenya.
+    // Judul tautan biasanya sudah menyebut periodenya. ZIP berkas disusun sama dengan ekspor berkasnya.
+    awalan: tautan.berkasId ? tautan.judul : `Tautan ${tautan.judul}`,
     akhiran: '',
+    denganPeriode: !tautan.berkasId,
     requesterLabel: session ? (session.user.displayName ?? session.user.username) : 'Pengunjung tautan publik',
     requesterRole: session ? session.activeRole : 'PUBLIK',
     sourceDescription: `Tautan ${TAUTAN_SUMBER_LABEL[tautan.sumber]} "${tautan.judul}" (dibagikan oleh ${creatorName(tautan)})`,
@@ -685,6 +758,8 @@ export async function handleTautanZipPost(request: Request, token: string | unde
   try {
     const viewer = await requireTautanViewer(request, token)
     if (viewer instanceof Response) return viewer
+    const ditolak = await tolakZipBerkas(viewer.tautan)
+    if (ditolak) return ditolak
 
     const mode = bacaModeZip(request)
     if (mode === 'rencana') return await responsRencanaZip(await muatSumberZipTautan(viewer))
@@ -721,6 +796,8 @@ export async function handleTautanZipDownload(request: Request, token: string | 
   try {
     const viewer = await requireTautanViewer(request, token)
     if (viewer instanceof Response) return viewer
+    const ditolak = await tolakZipBerkas(viewer.tautan)
+    if (ditolak) return ditolak
 
     const parsed = bagianZipRequestSchema.safeParse(ambilTiketZip(request, identitasTiketTautan(viewer)))
     if (!parsed.success) return responsTiketKedaluwarsa()

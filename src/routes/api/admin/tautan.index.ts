@@ -21,6 +21,7 @@ export const Route = createFileRoute('/api/admin/tautan/')({
             const umur = umurHari(row.createdAt, now)
             return {
               id: row.id,
+              sumber: row.sumber,
               judul: row.judul,
               pembuat: row.pembuat,
               akses: row.akses,
