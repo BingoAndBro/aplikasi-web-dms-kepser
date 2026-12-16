@@ -1,0 +1,25 @@
+name: dms-kepser
+services:
+  postgres:
+    image: postgres:16
+    container_name: kepser-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kepser
+      POSTGRES_USER: kepser
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Jakarta
+      PGTZ: Asia/Jakarta
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - kepser_postgres_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kepser -d kepser"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  kepser_postgres_data:
+    name: kepser_postgres_data

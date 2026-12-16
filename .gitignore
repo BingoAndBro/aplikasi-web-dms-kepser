@@ -33,3 +33,10 @@ graphify-out/
 ngrok/*.yml
 playwright-report/
 test-results/
+
+# Buku panduan: hanya skripnya yang di-commit; Word, PDF, dan gambar disimpan di luar repo
+docs/buku-panduan/*.docx
+docs/buku-panduan/*.pdf
+docs/buku-panduan/~$*
+docs/buku-panduan/gambar/
+__pycache__/
