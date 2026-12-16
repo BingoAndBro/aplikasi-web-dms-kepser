@@ -245,22 +245,29 @@ powercfg /change hibernate-timeout-ac 0
 
 ## 9. Nyalakan otomatis
 
+Di langkah 7 aplikasi sudah bisa berjalan, tetapi ikut mati saat jendela PowerShell-nya ditutup atau server restart. Langkah ini menaruh
+pintasan di folder **Startup** Windows, supaya DMS menyala sendiri setiap kali akun ini login.
+
 ```powershell
 [IO.File]::WriteAllText("D:\dms-kepser\start-dms.cmd", @'
 @echo off
+title DMS Kepser - JANGAN DITUTUP
 cd /d D:\dms-kepser
 if not exist logs mkdir logs
+echo DMS Kepser sedang berjalan. Jangan tutup jendela ini.
 node --env-file=.env .output\server\index.mjs >> logs\dms.log 2>&1
 '@)
 
-$aksi   = New-ScheduledTaskAction -Execute "D:\dms-kepser\start-dms.cmd"
-$pemicu = New-ScheduledTaskTrigger -AtStartup
-$pemicu.Delay = "PT30S"
-$siapa  = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
-$atur   = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName "DMS Kepser" -Action $aksi -Trigger $pemicu -Principal $siapa -Settings $atur
-Start-ScheduledTask -TaskName "DMS Kepser"
+$pintasan = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\DMS Kepser.lnk")
+$pintasan.TargetPath = "D:\dms-kepser\start-dms.cmd"
+$pintasan.WorkingDirectory = "D:\dms-kepser"
+$pintasan.WindowStyle = 7
+$pintasan.Save()
+Start-Process "D:\dms-kepser\start-dms.cmd" -WindowStyle Minimized
 ```
+
+**Harus muncul:** jendela kecil **DMS Kepser - JANGAN DITUTUP** di taskbar. Selama jendela itu ada, DMS menyala. Menutupnya atau *Sign out* dari
+Windows mematikan DMS. Mengunci layar (`Win+L`) aman.
 
 Tunggu 15 detik, lalu periksa:
 
@@ -273,32 +280,22 @@ try { Invoke-WebRequest http://localhost:3000/api/auth/login -Method Post -Conte
 - `Kode: 0` berarti aplikasi belum menyala.
 - `Kode: 500` berarti basis datanya bermasalah.
 
-Untuk mematikan dan menyalakan aplikasi sesudah ini, misalnya setelah mengubah `.env`:
-
-```powershell
-Stop-ScheduledTask -TaskName "DMS Kepser"
-Start-Sleep -Seconds 3
-Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalPort, OwningProcess
-```
-
-Keluarannya harus kosong. Bila masih ada baris, hentikan dengan `Stop-Process -Id <angka OwningProcess>`. Lalu nyalakan lagi:
-
-```powershell
-Start-ScheduledTask -TaskName "DMS Kepser"
-```
+Untuk mematikan lalu menyalakan lagi, misalnya setelah mengubah `.env`, tutup jendela **DMS Kepser** itu, lalu klik dua kali
+`D:\dms-kepser\start-dms.cmd`.
 
 ## 10. Uji dengan restart
 
 Langkah ini **jangan dilewati**.
 
 1. Restart server.
-2. Login ke Windows. Docker baru menyala setelah ada yang login.
+2. Login ke Windows dengan akun yang sama. Docker dan DMS baru menyala setelah itu.
 3. Tunggu 3 menit.
 4. Dari **komputer lain**, buka `http://<alamat IP server>:3000`, lalu **login** sebagai `dev.admin`.
 
 Harus benar-benar login, bukan hanya melihat halamannya. Halaman login tetap terbuka walau basis datanya mati.
 
-> Setiap kali server menyala lagi, misalnya setelah listrik padam, harus ada yang login ke Windows. Beri tahu petugas di kantor.
+> Setiap kali server menyala lagi, misalnya setelah listrik padam, harus ada yang login ke Windows dengan akun ini,
+> dan jendela **DMS Kepser** tidak boleh ditutup. Beri tahu petugas di kantor.
 
 ## 11. Akun asli dan data awal
 
@@ -353,8 +350,7 @@ Kerjakan setelah langkah 10 lolos. Ikuti `panduan-instalasi-server-satker.md` **
 | Di server bisa login, dari komputer lain kembali ke halaman login | `DMS_SESSION_COOKIE_SECURE=false` tidak ada di `.env` | Tambahkan, lalu matikan dan nyalakan aplikasi |
 | Di server terbuka, dari komputer lain tidak | Firewall, jaringan *Public*, atau alamat IP salah | Ulangi langkah 8; periksa IP |
 | `Terlalu banyak percobaan login` | Salah kata sandi 5 kali | Tunggu 15 menit |
-| `Register-ScheduledTask : Access is denied` | PowerShell tidak dibuka sebagai Administrator | Buka ulang sebagai Administrator |
-| Tugas `DMS Kepser` tidak mau berjalan | Akun Windows tidak diizinkan menjalankan tugas di latar belakang | Buat tugasnya lewat layar Task Scheduler: `panduan-instalasi-server-satker.md` langkah 8 |
+| `Kode: 0` di langkah 9, atau jendela DMS langsung hilang | Aplikasi gagal menyala, atau port 3000 masih dipakai jendela dari langkah 7 | Tutup jendela langkah 7, klik dua kali `start-dms.cmd`. Bila tetap, lihat `logs\dms.log` |
 
 **Ingin mengulang basis data dari awal**, misalnya karena `password authentication failed`? Perintah ini **menghapus seluruh isi basis data
 secara permanen**. Pakai hanya selama DMS belum dipakai dan belum ada data yang diisi:
@@ -375,7 +371,7 @@ isi `.env`.
 - [ ] Akun ADMIN asli sudah ada, `dev.admin` dan `dev.multirole` sudah nonaktif.
 - [ ] Satu alur dokumen penuh sudah dicoba.
 - [ ] Cadangan pertama sudah ada di disk lain.
-- [ ] Petugas tahu bahwa setelah server menyala harus ada yang login ke Windows.
+- [ ] Petugas tahu bahwa setelah server menyala harus ada yang login ke Windows, dan jendela DMS tidak boleh ditutup.
 
-Masalah login di kemudian hari: `panduan-instalasi-server-satker.md` langkah 14. Memperbarui ke versi baru: langkah 13. Semua perintahnya berlaku
+Di panduan itu, "End" dan "Run" di Task Scheduler berarti menutup jendela DMS dan menjalankan `start-dms.cmd`. Masalah login di kemudian hari: `panduan-instalasi-server-satker.md` langkah 14. Memperbarui ke versi baru: langkah 13. Semua perintahnya berlaku
 untuk server ini, hanya port basis datanya **5433**.
